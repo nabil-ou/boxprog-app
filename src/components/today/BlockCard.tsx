@@ -7,8 +7,9 @@ import {
   Ribbon,
   Timer,
   Users,
+  type LucideIcon,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -22,7 +23,7 @@ import Animated, {
 import { AppIcon } from "@/components/AppIcon";
 import { mapBlockToSetup, setupParamsToQuery } from "@/lib/chrono/mapBlock";
 import { resolvePrShortcodes } from "@/lib/records";
-import { blockSubtitle, blockTitle, levelText } from "@/lib/scoring";
+import { blockSubtitle, blockTitle, levelOwnText, levelText } from "@/lib/scoring";
 import {
   BorderRadius,
   FontSize,
@@ -35,6 +36,8 @@ import {
   tint,
 } from "@/lib/theme";
 import {
+  boxLevels,
+  singleLevelKind,
   feedbackOn,
   type Block,
   type BoxPublic,
@@ -48,9 +51,117 @@ import { usePersonalRecords } from "@/providers/RecordsProvider";
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const TIP_MS = 220;
 
+function Disclosure({
+  label,
+  body,
+  initiallyOpen,
+  resetKey,
+  tone,
+  icon,
+}: {
+  label: string;
+  body: string;
+  initiallyOpen: boolean;
+  resetKey: string;
+  tone: "tip" | "level";
+  icon?: LucideIcon;
+}) {
+  const c = useBrand();
+  const reduced = useReducedMotion();
+  const [open, setOpen] = useState(initiallyOpen);
+  const [height, setHeight] = useState(0);
+  const measured = useSharedValue(0);
+  const progress = useSharedValue(initiallyOpen ? 1 : 0);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    setOpen(initiallyOpen);
+    progress.set(initiallyOpen ? 1 : 0);
+  }, [resetKey, initiallyOpen, progress]);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    const to = next ? 1 : 0;
+    progress.set(reduced ? to : withTiming(to, { duration: TIP_MS, easing: EASE_OUT }));
+  };
+
+  const bodyStyle = useAnimatedStyle(() => ({
+    height: progress.get() * measured.get(),
+    opacity: progress.get(),
+    transform: [{ translateY: interpolate(progress.get(), [0, 1], [-4, 0]) }],
+    overflow: "hidden" as const,
+  }));
+
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${interpolate(progress.get(), [0, 1], [0, 180])}deg` }],
+  }));
+
+  const tip = tone === "tip";
+  const ink = tip ? c.primary : c.muted;
+  const textStyle = [tip ? styles.tipBody : styles.levelBody, { color: c.text }];
+
+  return (
+    <Pressable
+      onPress={toggle}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      style={({ pressed }) => [
+        tip ? styles.tip : styles.level,
+        tip
+          ? {
+              backgroundColor: tint(c.primary, 0.92, c.background),
+              borderColor: tint(c.primary, 0.78, c.background),
+            }
+          : { borderColor: c.border },
+        { transform: [{ scale: pressed ? 0.985 : 1 }] },
+      ]}
+    >
+      <View style={styles.disclosureRow}>
+        {icon ? (
+          <View style={[styles.tipIcon, { backgroundColor: tint(c.primary, 0.82, c.background) }]}>
+            <AppIcon icon={icon} size={13} color={ink} />
+          </View>
+        ) : null}
+        <Text style={[styles.disclosureLabel, { color: c.text }]}>{label}</Text>
+        <Animated.View style={chevronStyle}>
+          <AppIcon icon={ChevronDown} size={14} color={ink} />
+        </Animated.View>
+      </View>
+      <View>
+        <View
+          style={styles.measure}
+          pointerEvents="none"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onLayout={(e) => {
+            const next = Math.ceil(e.nativeEvent.layout.height);
+            measured.set(next);
+            setHeight((current) => (current === next ? current : next));
+          }}
+        >
+          <Text style={textStyle}>{body}</Text>
+        </View>
+        {open && height === 0 ? (
+          <Text style={textStyle}>{body}</Text>
+        ) : (
+          <Animated.View style={bodyStyle}>
+            <Text style={textStyle}>{body}</Text>
+          </Animated.View>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 export function BlockCard({
   block,
-  level,
+  memberLevel,
   kindColors,
   box,
   myScore,
@@ -60,9 +171,9 @@ export function BlockCard({
   onScores,
 }: {
   block: Block;
-  level: Level;
+  memberLevel: Level;
   kindColors?: KindColors | null;
-  box: Pick<BoxPublic, "feedback_kinds">;
+  box: Pick<BoxPublic, "feedback_kinds" | "elite_level">;
   myScore?: number;
   scoreCount?: number;
   myFeedback?: Feedback;
@@ -70,11 +181,28 @@ export function BlockCard({
   onScores: () => void;
 }) {
   const c = useBrand();
-  const reduced = useReducedMotion();
-  const [tipOpen, setTipOpen] = useState(false);
   const subtitle = blockSubtitle(block);
   const { bestByMovement } = usePersonalRecords();
-  const body = resolvePrShortcodes(levelText(block, level), bestByMovement);
+  const versions = singleLevelKind(block.kind)
+    ? [
+        {
+          level: memberLevel,
+          text: resolvePrShortcodes(levelText(block, memberLevel), bestByMovement).trim(),
+        },
+      ].filter((section) => section.text)
+    : boxLevels(box)
+        .map((level) => ({
+          level,
+          text: resolvePrShortcodes(levelOwnText(block, level), bestByMovement).trim(),
+        }))
+        .filter((section) => section.text);
+  const plain = versions.length === 1 ? versions[0].text : "";
+  const sections = versions.length > 1 ? versions : [];
+  const defaultLevel = sections.some((section) => section.level === memberLevel)
+    ? memberLevel
+    : sections.some((section) => section.level === "RX")
+      ? "RX"
+      : (sections[0]?.level ?? null);
   const tip = block.tip ? resolvePrShortcodes(block.tip, bestByMovement) : "";
   const kind = kindColor(block.kind, kindColors);
   const withFeedback = feedbackOn(block, box);
@@ -82,42 +210,6 @@ export function BlockCard({
   const canNote = scored || withFeedback;
   const noteDone = scored ? myScore !== undefined : Boolean(myFeedback);
   const noteLabel = noteDone ? "Modifier" : "Noter";
-
-  const tipProgress = useSharedValue(0);
-  const tipHeight = useSharedValue(0);
-
-  useEffect(() => {
-    setTipOpen(false);
-    tipProgress.value = 0;
-  }, [block.id, tipProgress]);
-
-  useEffect(() => {
-    tipProgress.value = reduced
-      ? tipOpen
-        ? 1
-        : 0
-      : withTiming(tipOpen ? 1 : 0, { duration: TIP_MS, easing: EASE_OUT });
-  }, [tipOpen, reduced, tipProgress]);
-
-  const tipBodyStyle = useAnimatedStyle(() => ({
-    height: tipProgress.value * tipHeight.value,
-    opacity: tipProgress.value,
-    transform: [
-      { translateY: interpolate(tipProgress.value, [0, 1], [-4, 0]) },
-    ],
-    overflow: "hidden" as const,
-  }));
-
-  const chevronStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: `${interpolate(tipProgress.value, [0, 1], [0, 180])}deg` },
-    ],
-  }));
-
-  const tipInk = c.primary;
-  const tipWash = tint(c.primary, 0.92, c.background);
-  const tipBorder = tint(c.primary, 0.78, c.background);
-  const tipIconBg = tint(c.primary, 0.82, c.background);
   const editFill = tint(c.accent, 0.88, c.background);
   const editBorder = tint(c.accent, 0.55, c.background);
 
@@ -143,11 +235,15 @@ export function BlockCard({
                   accessibilityLabel="Lancer le chrono"
                   hitSlop={10}
                   onPress={() => {
-                    const mapped = mapBlockToSetup(block.timer_format, block.minutes);
+                    const mapped = mapBlockToSetup(block.timer_format, block.minutes, block.timer_plan);
                     if (!mapped) return;
                     router.push({
                       pathname: "/(tabs)/chrono/setup",
-                      params: { ...setupParamsToQuery(mapped), returnTo: "wod" },
+                      params: {
+                        ...setupParamsToQuery(mapped),
+                        ...(mapped.mix ? { name: blockTitle(block) } : {}),
+                        returnTo: "wod",
+                      },
                     });
                   }}
                   style={({ pressed }) => [
@@ -169,54 +265,29 @@ export function BlockCard({
             <AppIcon icon={Ribbon} size={16} color={c.accent} />
           </View>
         ) : null}
-        {body ? (
-          <Text style={[styles.body, { color: c.text }]}>{body}</Text>
+        {plain ? (
+          <Text style={[styles.body, { color: c.text }]}>{plain}</Text>
         ) : null}
+        {sections.map((section) => (
+          <Disclosure
+            key={section.level}
+            label={section.level}
+            body={section.text}
+            initiallyOpen={section.level === defaultLevel}
+            resetKey={block.id}
+            tone="level"
+          />
+        ))}
 
-        {block.tip ? (
-          <Pressable
-            onPress={() => setTipOpen((o) => !o)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: tipOpen }}
-            style={({ pressed }) => [
-              styles.tip,
-              {
-                backgroundColor: tipWash,
-                borderColor: tipBorder,
-                transform: [{ scale: pressed ? 0.985 : 1 }],
-              },
-            ]}
-          >
-            <View style={styles.tipRow}>
-              <View style={[styles.tipIcon, { backgroundColor: tipIconBg }]}>
-                <AppIcon icon={Lightbulb} size={13} color={tipInk} />
-              </View>
-              <Text style={[styles.tipLabel, { color: c.text }]}>
-                Coach tip
-              </Text>
-              <Animated.View style={chevronStyle}>
-                <AppIcon icon={ChevronDown} size={14} color={tipInk} />
-              </Animated.View>
-            </View>
-            <View>
-              <View
-                style={styles.tipMeasure}
-                pointerEvents="none"
-                onLayout={(e) => {
-                  tipHeight.value = e.nativeEvent.layout.height;
-                }}
-              >
-                <Text style={[styles.tipBody, { color: c.text }]}>
-                  {tip}
-                </Text>
-              </View>
-              <Animated.View style={tipBodyStyle}>
-                <Text style={[styles.tipBody, { color: c.text }]}>
-                  {tip}
-                </Text>
-              </Animated.View>
-            </View>
-          </Pressable>
+        {tip ? (
+          <Disclosure
+            label="Coach tip"
+            body={tip}
+            initiallyOpen={false}
+            resetKey={block.id}
+            tone="tip"
+            icon={Lightbulb}
+          />
         ) : null}
 
         {canNote ? (
@@ -350,7 +421,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.S,
     paddingHorizontal: Spacing.S,
   },
-  tipRow: {
+  level: {
+    borderRadius: BorderRadius.M,
+    borderWidth: 1,
+    paddingVertical: Spacing.S,
+    paddingHorizontal: Spacing.S,
+  },
+  disclosureRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.XS,
@@ -362,14 +439,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  tipLabel: {
+  disclosureLabel: {
     flex: 1,
     fontFamily: font.medium,
     fontSize: FontSize.XS,
     fontWeight: FontWeight.MEDIUM,
     lineHeight: 16,
   },
-  tipMeasure: {
+  measure: {
     position: "absolute",
     left: 0,
     right: 0,
@@ -382,6 +459,13 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.SEMI_BOLD,
     lineHeight: 18,
     paddingLeft: 30,
+    paddingTop: Spacing.XS,
+  },
+  levelBody: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.XS,
+    fontWeight: FontWeight.SEMI_BOLD,
+    lineHeight: 18,
     paddingTop: Spacing.XS,
   },
   actions: {

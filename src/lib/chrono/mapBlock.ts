@@ -1,5 +1,5 @@
-import type { ChronoMode } from '@/lib/chrono/types';
-import type { TimerFormat } from '@/lib/types';
+import type { ChronoMode, MixBlock } from '@/lib/chrono/types';
+import type { TimerFormat, TimerPhase } from '@/lib/types';
 
 export type SetupParams = {
   mode: ChronoMode;
@@ -10,11 +10,30 @@ export type SetupParams = {
   tw?: number;
   tr?: number;
   tn?: number;
+  mix?: MixBlock[];
 };
 
+function phaseToMix(p: TimerPhase): MixBlock {
+  const s = Math.max(1, Math.round(p.seconds) || 1);
+  const m = Math.max(1, Math.round(s / 60));
+  if (p.kind === 'amrap') return { m: 'amrap', v: m };
+  if (p.kind === 'fortime') return { m: 'fort', v: m };
+  if (p.kind === 'emom') return { m: 'emom', v: m, iv: 60 };
+  if (p.kind === 'rest') return { m: 'rest', v: s };
+  return { m: 'int', v: 1, iv: s, rs: 0 };
+}
+
 /** Map a programming block timer to chrono setup params. */
-export function mapBlockToSetup(timerFormat: TimerFormat, minutes: number): SetupParams | null {
+export function mapBlockToSetup(
+  timerFormat: TimerFormat,
+  minutes: number,
+  plan?: TimerPhase[] | null,
+): SetupParams | null {
   if (!timerFormat) return null;
+  if (timerFormat === 'custom') {
+    if (!plan?.length) return null;
+    return { mode: 'mix', mix: plan.map(phaseToMix) };
+  }
   const m = Math.max(1, Math.round(minutes) || 1);
   if (timerFormat === 'amrap') return { mode: 'amrap', amrap: Math.min(90, m) };
   if (timerFormat === 'fortime') return { mode: 'fort', cap: Math.min(90, m) };
@@ -32,5 +51,6 @@ export function setupParamsToQuery(p: SetupParams): Record<string, string> {
   if (p.tw != null) q.tw = String(p.tw);
   if (p.tr != null) q.tr = String(p.tr);
   if (p.tn != null) q.tn = String(p.tn);
+  if (p.mix) q.mix = JSON.stringify(p.mix);
   return q;
 }

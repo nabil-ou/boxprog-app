@@ -1,7 +1,13 @@
 export type Role = 'owner' | 'admin' | 'coach' | 'member';
 export type MemberStatus = 'active' | 'pending' | 'blocked';
 export type Level = 'Elite' | 'RX' | 'Inter' | 'Scaled';
-export type TimerFormat = '' | 'amrap' | 'emom' | 'fortime' | 'tabata';
+export type TimerFormat = '' | 'amrap' | 'emom' | 'fortime' | 'tabata' | 'custom';
+export type TimerPhaseKind = 'amrap' | 'emom' | 'fortime' | 'effort' | 'rest';
+export interface TimerPhase {
+  kind: TimerPhaseKind;
+  seconds: number;
+  label?: string;
+}
 export type ScoreType = '' | 'rounds' | 'time' | 'load';
 /** Type par défaut ou type personnalisé de la box. */
 export type BlockKind = string;
@@ -68,6 +74,8 @@ export interface Block {
   kind: BlockKind;
   timer_format: TimerFormat;
   minutes: number;
+  /** Phases du chrono personnalisé ; vide hors format custom. */
+  timer_plan?: TimerPhase[];
   /** Absent tant que la migration n'est pas appliquée. */
   elite?: string;
   rx: string;

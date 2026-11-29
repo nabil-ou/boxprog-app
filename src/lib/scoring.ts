@@ -7,6 +7,7 @@ const FORMATS: Record<TimerFormat, string> = {
   emom: 'EMOM',
   fortime: 'For Time',
   tabata: 'Tabata',
+  custom: 'Chrono personnalisé',
 };
 
 export const fmtClock = (s: number) => {
@@ -43,8 +44,21 @@ export function levelText(b: Pick<Block, 'rx' | 'scaled' | 'beginner' | 'elite'>
   return (l === 'Elite' ? b.elite : l === 'Inter' ? b.scaled : l === 'Scaled' ? b.beginner : b.rx) || b.rx;
 }
 
+/** Texte saisi pour ce niveau, sans repli sur RX. Vide si le coach n'a rien écrit. */
+export function levelOwnText(b: Pick<Block, 'rx' | 'scaled' | 'beginner' | 'elite'>, l: Level): string {
+  const raw = l === 'Elite' ? b.elite : l === 'Inter' ? b.scaled : l === 'Scaled' ? b.beginner : b.rx;
+  return raw?.trim() ?? '';
+}
+
 export const blockTitle = (b: Block) => b.kind;
 
-export function blockSubtitle(b: Pick<Block, 'timer_format' | 'minutes'>): string {
-  return b.timer_format ? FORMATS[b.timer_format] + (b.timer_format !== 'tabata' ? ` ${b.minutes}'` : '') : '';
+export function blockSubtitle(b: Pick<Block, 'timer_format' | 'minutes' | 'timer_plan'>): string {
+  if (!b.timer_format) return '';
+  if (b.timer_format === 'custom') {
+    const plan = b.timer_plan || [];
+    const secs = plan.reduce((s, p) => s + Math.max(0, p.seconds || 0), 0);
+    const mins = Math.max(1, Math.round(secs / 60));
+    return `Chrono · ${plan.length} phase${plan.length > 1 ? 's' : ''} · ${mins}'`;
+  }
+  return FORMATS[b.timer_format] + (b.timer_format !== 'tabata' ? ` ${b.minutes}'` : '');
 }

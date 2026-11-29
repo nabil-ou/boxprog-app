@@ -29,7 +29,7 @@ export default function ChronoSetupScreen() {
   useEffect(() => {
     if (params.mode) applySetupParams(params);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.mode, params.amrap, params.cap, params.iv, params.rounds, params.tw, params.tr, params.tn]);
+  }, [params.mode, params.amrap, params.cap, params.iv, params.rounds, params.tw, params.tr, params.tn, params.mix]);
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>

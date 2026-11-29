@@ -46,6 +46,14 @@ export function useChronoConfig() {
 
 function paramsToMix(params: Record<string, string | undefined>): MixBlock[] | null {
   const mode = params.mode as ChronoMode | undefined;
+  if (mode === 'mix' && params.mix) {
+    try {
+      const mix = JSON.parse(params.mix) as MixBlock[];
+      return Array.isArray(mix) && mix.length ? mix : null;
+    } catch {
+      return null;
+    }
+  }
   if (!mode || mode === 'mix') return null;
   const num = (k: string, fallback: number) => {
     const v = Number(params[k]);
@@ -122,7 +130,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
       setActiveFavId(null);
       const asMix = paramsToMix(params);
       if (asMix) {
-        const title = MODE_NAMES[(params.mode as ChronoMode) || 'amrap'] || '';
+        const title = params.name || MODE_NAMES[(params.mode as ChronoMode) || 'amrap'] || '';
         setSessionName(title);
         commit({ ...cfg, mode: 'mix', mix: asMix });
         return;
