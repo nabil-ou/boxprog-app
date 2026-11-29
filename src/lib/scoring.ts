@@ -50,7 +50,7 @@ export function levelOwnText(b: Pick<Block, 'rx' | 'scaled' | 'beginner' | 'elit
   return raw?.trim() ?? '';
 }
 
-export const blockTitle = (b: Block) => b.kind;
+export const blockTitle = (b: Pick<Block, 'title' | 'kind'>) => b.title.trim() || b.kind;
 
 export function blockSubtitle(b: Pick<Block, 'timer_format' | 'minutes' | 'timer_plan'>): string {
   if (!b.timer_format) return '';
