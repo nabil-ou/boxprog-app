@@ -17,7 +17,8 @@ async function ensureAudio() {
   audioReady = true;
 }
 
-function toneWavBase64(freq: number, durationSec: number, volume = 0.4): string {
+/** Square-ish beep: louder and more piercing than a pure sine (gym floor). */
+function toneWavBase64(freq: number, durationSec: number, volume = 0.9): string {
   const sampleRate = 22050;
   const n = Math.floor(sampleRate * durationSec);
   const dataSize = n * 2;
@@ -42,14 +43,19 @@ function toneWavBase64(freq: number, durationSec: number, volume = 0.4): string 
   writeStr(36, 'data');
   view.setUint32(40, dataSize, true);
 
-  const attack = Math.floor(sampleRate * 0.008);
-  const release = Math.floor(sampleRate * 0.03);
+  const attack = Math.floor(sampleRate * 0.004);
+  const release = Math.floor(sampleRate * 0.02);
   for (let i = 0; i < n; i++) {
     const t = i / sampleRate;
     let env = 1;
     if (i < attack) env = i / attack;
     else if (i > n - release) env = Math.max(0, (n - i) / release);
-    const sample = Math.sin(2 * Math.PI * freq * t) * volume * env;
+    // Fundamental + odd harmonics ≈ square wave, cuts through ambient noise better.
+    const wave =
+      Math.sin(2 * Math.PI * freq * t) +
+      (1 / 3) * Math.sin(2 * Math.PI * freq * 3 * t) +
+      (1 / 5) * Math.sin(2 * Math.PI * freq * 5 * t);
+    const sample = (wave / (1 + 1 / 3 + 1 / 5)) * volume * env;
     view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, sample * 32767)), true);
   }
 
@@ -61,11 +67,11 @@ function toneWavBase64(freq: number, durationSec: number, volume = 0.4): string 
 
 const SOURCES = {
   /** Last 3 seconds — short sharp tick */
-  tick: { uri: `data:audio/wav;base64,${toneWavBase64(1100, 0.09, 0.45)}` } as AVPlaybackSource,
+  tick: { uri: `data:audio/wav;base64,${toneWavBase64(1100, 0.1, 0.95)}` } as AVPlaybackSource,
   /** GO / top départ — higher double-feel longer tone */
-  go: { uri: `data:audio/wav;base64,${toneWavBase64(880, 0.22, 0.5)}` } as AVPlaybackSource,
+  go: { uri: `data:audio/wav;base64,${toneWavBase64(880, 0.28, 0.95)}` } as AVPlaybackSource,
   /** Fin de séance — lower longer tone */
-  end: { uri: `data:audio/wav;base64,${toneWavBase64(420, 0.35, 0.55)}` } as AVPlaybackSource,
+  end: { uri: `data:audio/wav;base64,${toneWavBase64(420, 0.4, 0.95)}` } as AVPlaybackSource,
 };
 
 async function play(source: AVPlaybackSource) {
