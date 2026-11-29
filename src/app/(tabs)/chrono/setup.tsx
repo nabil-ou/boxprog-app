@@ -65,7 +65,7 @@ export default function ChronoSetupScreen() {
           onSessionName={setSessionName}
           onChange={patch}
           onMix={setMix}
-          onStart={() => router.push('/(tabs)/chrono/run')}
+          onStart={() => router.push('/chrono-run')}
           isFavorite={activeFavId !== null}
           isDirty={favDirty}
           onSaveFavorite={() => saveFavorite()}

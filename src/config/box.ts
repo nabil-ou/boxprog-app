@@ -7,3 +7,6 @@ export const BRAND_FALLBACK = {
   primary: '#17253F',
   accent: '#CDB887',
 };
+
+/** Logo affiché sous le compteur de rounds du chrono (image 2:1, fond transparent). */
+export const CHRONO_LOGO = require('../../assets/images/chrono-logo.png');

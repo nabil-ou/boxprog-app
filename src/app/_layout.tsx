@@ -17,9 +17,11 @@ import { ActivityIndicator, Image, Text, TextInput, View } from 'react-native';
 import 'react-native-reanimated';
 
 import { BRAND_FALLBACK } from '@/config/box';
+import { LED } from '@/lib/chrono/display';
 import { font } from '@/lib/theme';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { BoxProvider, useBox, useBrand } from '@/providers/BoxProvider';
+import { ChronoProvider } from '@/providers/ChronoProvider';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 
 export { ErrorBoundary } from 'expo-router';
@@ -57,7 +59,9 @@ export default function RootLayout() {
       {fontsLoaded ? (
         <AuthProvider>
           <BoxProvider>
-            <RootStack />
+            <ChronoProvider>
+              <RootStack />
+            </ChronoProvider>
           </BoxProvider>
         </AuthProvider>
       ) : (
@@ -146,6 +150,15 @@ function RootStack() {
         <Stack.Protected guard={!recovering && access === 'active'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="communications" />
+          <Stack.Screen
+            name="chrono-run"
+            options={{
+              presentation: 'fullScreenModal',
+              animation: 'fade',
+              gestureEnabled: false,
+              contentStyle: { backgroundColor: LED.bg },
+            }}
+          />
           <Stack.Screen
             name="scores/[blockId]"
             options={{
