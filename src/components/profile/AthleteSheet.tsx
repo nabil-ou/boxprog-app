@@ -1,20 +1,11 @@
 import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Button } from '@/components/Button';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { Field } from '@/components/Field';
@@ -110,7 +101,7 @@ export function AthleteSheet({
     <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={dismiss}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={styles.fill} onPress={dismiss} accessibilityLabel="Fermer" />
+          <HapticPressable style={styles.fill} onPress={dismiss} accessibilityLabel="Fermer" />
         </Animated.View>
         <Animated.View
           style={[
@@ -120,13 +111,13 @@ export function AthleteSheet({
           ]}>
           <View style={styles.head}>
             <Text style={[styles.title, { color: c.text }]}>Ma fiche</Text>
-            <Pressable
+            <HapticPressable
               onPress={dismiss}
               hitSlop={12}
               accessibilityLabel="Fermer"
               style={[styles.closeBtn, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
               <AppIcon icon={X} size={18} color={c.muted} />
-            </Pressable>
+            </HapticPressable>
           </View>
           <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <ScrollView
@@ -159,7 +150,7 @@ export function AthleteSheet({
               </View>
               <View style={styles.field}>
                 <Text style={[styles.label, { color: c.text }]}>Date de naissance</Text>
-                <Pressable
+                <HapticPressable
                   accessibilityRole="button"
                   accessibilityLabel="Choisir la date de naissance"
                   onPress={() => setDateOpen(true)}
@@ -167,11 +158,11 @@ export function AthleteSheet({
                   <Text style={{ color: birth ? c.text : c.muted, fontFamily: font.regular, fontSize: FontSize.S }}>
                     {birth ? mediumDate(birth) : 'Choisir'}
                   </Text>
-                </Pressable>
+                </HapticPressable>
                 {birth ? (
-                  <Pressable accessibilityRole="button" onPress={() => setBirth('')} hitSlop={6}>
+                  <HapticPressable accessibilityRole="button" onPress={() => setBirth('')} hitSlop={6}>
                     <Text style={{ color: c.muted, fontFamily: font.medium, fontSize: FontSize.XS }}>Effacer la date</Text>
-                  </Pressable>
+                  </HapticPressable>
                 ) : (
                   <Text style={{ color: c.muted, fontSize: FontSize.XS, lineHeight: 16 }}>
                     L’âge affiché se calcule à partir de cette date.

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { SessionSlotRow } from '@/components/booking/SessionSlotRow';
 import { SessionTypeChips } from '@/components/booking/SessionTypeChips';
@@ -93,7 +94,7 @@ export default function BookSessionScreen() {
         <Text style={[t.titleSection, styles.dayTitle]} numberOfLines={1}>
           {dayLabel}
         </Text>
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           accessibilityLabel="Filtres"
           accessibilityState={{ expanded: filtersOpen }}
@@ -107,7 +108,7 @@ export default function BookSessionScreen() {
             },
           ]}>
           <AppIcon icon={SlidersHorizontal} size={18} color={filtersOpen ? c.onPrimary : c.text} />
-        </Pressable>
+        </HapticPressable>
       </View>
 
       {filtersOpen && filters.length > 1 ? (

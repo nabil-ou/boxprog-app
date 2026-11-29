@@ -1,5 +1,6 @@
 import { ChevronRight, Plus, Star, Timer, X } from "lucide-react-native";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { HapticPressable } from '@/components/HapticPressable';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { APP_ICON_STROKE, AppIcon } from "@/components/AppIcon";
@@ -76,7 +77,7 @@ export function ModeHome({
 
         <View style={styles.grid}>
           {HOME_FORMATS.map((f) => (
-            <Pressable
+            <HapticPressable
               key={f.id}
               accessibilityRole="button"
               onPress={() => onSelect(f.id)}
@@ -97,11 +98,11 @@ export function ModeHome({
               <Text style={[styles.cardDesc, { color: c.muted }]}>
                 {f.desc}
               </Text>
-            </Pressable>
+            </HapticPressable>
           ))}
         </View>
 
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           onPress={onCreate}
           style={({ pressed }) => [
@@ -132,7 +133,7 @@ export function ModeHome({
             color={c.onPrimaryMuted}
             strokeWidth={APP_ICON_STROKE}
           />
-        </Pressable>
+        </HapticPressable>
 
         {favorites.length > 0 ? (
           <View style={styles.favSection}>
@@ -140,7 +141,7 @@ export function ModeHome({
               Mes favoris
             </Text>
             {favorites.map((fav) => (
-              <Pressable
+              <HapticPressable
                 key={fav.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Ouvrir ${fav.name}`}
@@ -172,7 +173,7 @@ export function ModeHome({
                     {favoriteSummary(fav)}
                   </Text>
                 </View>
-                <Pressable
+                <HapticPressable
                   accessibilityRole="button"
                   accessibilityLabel={`Supprimer ${fav.name}`}
                   hitSlop={8}
@@ -183,8 +184,8 @@ export function ModeHome({
                   ]}
                 >
                   <X size={16} color={c.muted} strokeWidth={APP_ICON_STROKE} />
-                </Pressable>
-              </Pressable>
+                </HapticPressable>
+              </HapticPressable>
             ))}
           </View>
         ) : null}

@@ -1,20 +1,11 @@
 import { router } from 'expo-router';
 import { Camera, Settings, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  ActionSheetIOS,
-  ActivityIndicator,
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { FormError } from '@/components/FormError';
@@ -188,13 +179,13 @@ export default function ProfileScreen() {
         title="Profil"
         icon={User}
         right={
-          <Pressable
+          <HapticPressable
             accessibilityRole="button"
             accessibilityLabel="Réglages"
             hitSlop={8}
             onPress={() => router.push('/(tabs)/profil/reglages')}>
             <Settings size={22} color={c.onPrimary} strokeWidth={APP_ICON_STROKE} />
-          </Pressable>
+          </HapticPressable>
         }
       />
       <ScrollView
@@ -206,7 +197,7 @@ export default function ProfileScreen() {
         ) : athlete ? (
           <>
             <View style={[styles.card, styles.identity, softShadow, { backgroundColor: c.surface }]}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Photo de profil" onPress={onPhoto} disabled={photoBusy}>
+              <HapticPressable accessibilityRole="button" accessibilityLabel="Photo de profil" onPress={onPhoto} disabled={photoBusy}>
                 <Avatar name={name} uri={athlete.avatarUrl} size={96} />
                 <View style={[styles.badge, { backgroundColor: c.accent, borderColor: c.surface }]}>
                   {photoBusy ? (
@@ -215,7 +206,7 @@ export default function ProfileScreen() {
                     <Camera size={14} color={c.onAccent} strokeWidth={APP_ICON_STROKE} />
                   )}
                 </View>
-              </Pressable>
+              </HapticPressable>
               <Text style={[styles.name, { color: athlete.fullName.trim() ? c.text : c.muted }]}>{name}</Text>
               {session?.user.email ? <Text style={{ color: c.muted }}>{session.user.email}</Text> : null}
               <Text style={[styles.role, { color: c.muted }]}>
@@ -224,7 +215,7 @@ export default function ProfileScreen() {
               {showDisplay ? <Text style={[styles.display, { color: c.secondary }]}>Au classement : {display}</Text> : null}
             </View>
 
-            <Pressable
+            <HapticPressable
               accessibilityRole="button"
               accessibilityLabel="Modifier la fiche"
               onPress={() => setEditing(true)}
@@ -241,7 +232,7 @@ export default function ProfileScreen() {
                   <Text style={[styles.statLabel, { color: c.muted }]}>{stat.label}</Text>
                 </View>
               ))}
-            </Pressable>
+            </HapticPressable>
 
             <Button label="Modifier ma fiche" variant="outline" onPress={() => setEditing(true)} />
 

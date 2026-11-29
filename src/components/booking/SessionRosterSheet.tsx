@@ -1,18 +1,11 @@
 import { Clock, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
 import {
   loadRoster,
@@ -96,7 +89,7 @@ export function SessionRosterSheet({
     <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={close}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
+          <HapticPressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
         </Animated.View>
         <Animated.View
           style={[
@@ -115,13 +108,13 @@ export function SessionRosterSheet({
               <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
               <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
             </View>
-            <Pressable
+            <HapticPressable
               onPress={close}
               hitSlop={12}
               accessibilityLabel="Fermer"
               style={[styles.closeBtn, softShadow, { backgroundColor: c.raised, borderColor: c.border }]}>
               <AppIcon icon={X} size={18} color={c.muted} />
-            </Pressable>
+            </HapticPressable>
           </View>
 
           <ScrollView

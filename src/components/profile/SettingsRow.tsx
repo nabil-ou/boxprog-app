@@ -1,8 +1,9 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { APP_ICON_STROKE, AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -40,13 +41,14 @@ export function SettingsRow({
   );
   if (!onPress) return body;
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
+      haptic={destructive ? 'medium' : 'light'}
       onPress={onPress}
       disabled={busy}
       style={({ pressed }) => ({ opacity: pressed || busy ? 0.7 : 1 })}>
       {body}
-    </Pressable>
+    </HapticPressable>
   );
 }
 

@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { Calendar } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { BoxLogoButton } from '@/components/BoxLogoButton';
 import { DateScroller } from '@/components/today/DateScroller';
 import { DayPickerModal } from '@/components/today/DayPickerModal';
@@ -45,7 +46,7 @@ export function TodayHeader({
             {trackName}
           </Text>
         </View>
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           accessibilityLabel="Choisir une date"
           onPress={() => setPickerOpen(true)}
@@ -55,7 +56,7 @@ export function TodayHeader({
             { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 },
           ]}>
           <AppIcon icon={Calendar} size={18} color={c.text} />
-        </Pressable>
+        </HapticPressable>
       </View>
       <DateScroller value={day} today={today} onChange={onDayChange} />
       <DayPickerModal

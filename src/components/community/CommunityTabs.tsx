@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -17,7 +18,7 @@ export function CommunityTabs({ value, onChange }: { value: CommunityTab; onChan
       {TABS.map((tab) => {
         const on = tab.value === value;
         return (
-          <Pressable
+          <HapticPressable
             key={tab.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
@@ -31,7 +32,7 @@ export function CommunityTabs({ value, onChange }: { value: CommunityTab; onChan
               {tab.label}
             </Text>
             <View style={[styles.underline, { backgroundColor: on ? c.accent : 'transparent' }]} />
-          </Pressable>
+          </HapticPressable>
         );
       })}
     </View>

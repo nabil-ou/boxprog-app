@@ -1,8 +1,9 @@
 import { Flame } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { ChipGroup } from '@/components/Chip';
 import { compareScores, showScore } from '@/lib/scoring';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, textStyles, tint } from '@/lib/theme';
@@ -113,10 +114,10 @@ export function Leaderboard({
                     <Text style={[styles.bumpCount, { color: c.muted }]}>{r.bumps.length}</Text>
                   </View>
                 ) : (
-                  <Pressable onPress={() => onBump(r)} hitSlop={8} style={styles.bumpBtn}>
+                  <HapticPressable onPress={() => onBump(r)} hitSlop={8} style={styles.bumpBtn}>
                     <AppIcon icon={Flame} size={14} color={bumped ? c.accent : c.muted} />
                     <Text style={[styles.bumpCount, { color: bumped ? c.accent : c.muted }]}>{r.bumps.length}</Text>
-                  </Pressable>
+                  </HapticPressable>
                 )}
               </View>
             );

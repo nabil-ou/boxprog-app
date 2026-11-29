@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import {
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from "react-native";
+import { FlatList, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import {
   addDays,
   dayNum,
@@ -204,7 +196,7 @@ function DayCell({
   const label = selected ? c.accent : c.onPrimaryMuted;
 
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
@@ -241,7 +233,7 @@ function DayCell({
           {dayNum(day)}
         </Text>
       </View>
-    </Pressable>
+    </HapticPressable>
   );
 }
 

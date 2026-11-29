@@ -1,20 +1,12 @@
 import { router } from 'expo-router';
 import { Check, ChevronRight, Clock, Dumbbell, Info, X } from 'lucide-react-native';
 import { useEffect } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
 import { sessionDurationMin, type Session } from '@/lib/booking';
 import { longDate } from '@/lib/dates';
@@ -149,7 +141,7 @@ export function SessionDetailSheet({
     <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={close}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
+          <HapticPressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
         </Animated.View>
         <Animated.View
           style={[
@@ -168,13 +160,13 @@ export function SessionDetailSheet({
               <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
               <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
             </View>
-            <Pressable
+            <HapticPressable
               onPress={close}
               hitSlop={12}
               accessibilityLabel="Fermer"
               style={[styles.closeBtn, softShadow, { backgroundColor: c.raised, borderColor: c.border }]}>
               <AppIcon icon={X} size={18} color={c.muted} />
-            </Pressable>
+            </HapticPressable>
           </View>
 
           <ScrollView
@@ -234,7 +226,7 @@ export function SessionDetailSheet({
             </View>
 
             {session.hasProgramming ? (
-              <Pressable
+              <HapticPressable
                 accessibilityRole="button"
                 onPress={goToWod}
                 style={({ pressed }) => [
@@ -244,7 +236,7 @@ export function SessionDetailSheet({
                 <AppIcon icon={Dumbbell} size={18} color={c.primary} />
                 <Text style={[styles.wodLinkText, { color: c.text }]}>Voir le contenu de la séance</Text>
                 <AppIcon icon={ChevronRight} size={18} color={c.muted} />
-              </Pressable>
+              </HapticPressable>
             ) : null}
 
             <View style={styles.infoRow}>
@@ -255,7 +247,7 @@ export function SessionDetailSheet({
             </View>
           </ScrollView>
 
-          <Pressable
+          <HapticPressable
             accessibilityRole="button"
             accessibilityState={{ disabled: cta.disabled }}
             disabled={cta.disabled}
@@ -286,7 +278,7 @@ export function SessionDetailSheet({
             {!cta.disabled && !cta.danger ? (
               <AppIcon icon={ChevronRight} size={18} color={c.onPrimary} />
             ) : null}
-          </Pressable>
+          </HapticPressable>
         </Animated.View>
       </View>
     </Modal>

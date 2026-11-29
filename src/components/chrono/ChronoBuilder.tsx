@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import {
   Check,
   ChevronRight,
@@ -12,9 +11,10 @@ import {
   X,
 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Stepper } from '@/components/chrono/Stepper';
 import { MIX_BLOCK_META, mixTotalSeconds } from '@/lib/chrono/defaults';
 import { durationStep, fmt, intervalStep } from '@/lib/chrono/format';
@@ -99,7 +99,6 @@ export function ChronoBuilder({
 
   const confirmSaved = (save: () => void) => {
     save();
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setJustSaved(true);
     if (savedTimer.current) clearTimeout(savedTimer.current);
     savedTimer.current = setTimeout(() => setJustSaved(false), 1600);
@@ -198,7 +197,7 @@ export function ChronoBuilder({
                   <Text style={[styles.blockType, { color: c.text }]}>{meta.n}</Text>
                   <Text style={[styles.blockDur, { color: c.muted }]}>{blockDurationLabel(b)}</Text>
                 </View>
-                <Pressable
+                <HapticPressable
                   accessibilityLabel={open ? 'Replier' : 'Éditer'}
                   hitSlop={8}
                   onPress={() => setExpanded(open ? null : i)}
@@ -208,8 +207,8 @@ export function ChronoBuilder({
                   ) : (
                     <Pencil size={16} color={c.muted} strokeWidth={APP_ICON_STROKE} />
                   )}
-                </Pressable>
-                <Pressable
+                </HapticPressable>
+                <HapticPressable
                   accessibilityLabel="Supprimer"
                   hitSlop={8}
                   onPress={() => {
@@ -218,7 +217,7 @@ export function ChronoBuilder({
                   }}
                   style={[styles.iconBtn, { borderColor: c.border, backgroundColor: c.raised }]}>
                   <X size={16} color={c.muted} strokeWidth={APP_ICON_STROKE} />
-                </Pressable>
+                </HapticPressable>
               </View>
 
               {open && b.m !== 'up' ? (
@@ -301,7 +300,7 @@ export function ChronoBuilder({
         {pickerOpen ? (
           <View style={[styles.picker, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
             {ADDABLE.map((k) => (
-              <Pressable
+              <HapticPressable
                 key={k}
                 onPress={() => addBlock(k)}
                 style={({ pressed }) => [
@@ -309,11 +308,11 @@ export function ChronoBuilder({
                   { borderBottomColor: c.border, opacity: pressed ? 0.75 : 1 },
                 ]}>
                 <Text style={[styles.pickerTxt, { color: c.text }]}>+ {MIX_BLOCK_META[k].n}</Text>
-              </Pressable>
+              </HapticPressable>
             ))}
           </View>
         ) : (
-          <Pressable
+          <HapticPressable
             onPress={() => setPickerOpen(true)}
             style={({ pressed }) => [
               styles.addDashed,
@@ -325,12 +324,12 @@ export function ChronoBuilder({
             ]}>
             <Plus size={18} color={c.accent} strokeWidth={APP_ICON_STROKE} />
             <Text style={[styles.addTxt, { color: c.accent }]}>Ajouter un bloc</Text>
-          </Pressable>
+          </HapticPressable>
         )}
       </View>
 
       <View style={[styles.settings, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <Pressable
+        <HapticPressable
           onPress={() => setCdOpen((v) => !v)}
           style={[styles.setRow, { borderBottomColor: c.border }]}>
           <Timer size={18} color={c.muted} strokeWidth={APP_ICON_STROKE} />
@@ -343,7 +342,7 @@ export function ChronoBuilder({
           ) : (
             <ChevronRight size={16} color={c.muted} strokeWidth={APP_ICON_STROKE} />
           )}
-        </Pressable>
+        </HapticPressable>
         {cdOpen ? (
           <View style={[styles.cdPad, { borderBottomColor: c.border }]}>
             <Stepper
@@ -365,7 +364,7 @@ export function ChronoBuilder({
         </View>
       </View>
 
-      <Pressable
+      <HapticPressable
         accessibilityRole="button"
         disabled={!mix.length}
         onPress={onStart}
@@ -378,9 +377,9 @@ export function ChronoBuilder({
         ]}>
         <Play size={16} color={c.onAccent} strokeWidth={APP_ICON_STROKE} fill={c.onAccent} />
         <Text style={[styles.ctaTxt, { color: c.onAccent }]}>{ctaLabel}</Text>
-      </Pressable>
+      </HapticPressable>
 
-      <Pressable
+      <HapticPressable
         accessibilityRole="button"
         disabled={!mix.length}
         onPress={() => confirmSaved(onSaveFavorite)}
@@ -405,16 +404,16 @@ export function ChronoBuilder({
         <Text style={[styles.favTxt, { color: c.text }]}>
           {justSaved ? 'Enregistré' : isFavorite ? 'Mettre à jour le favori' : 'Enregistrer en favori'}
         </Text>
-      </Pressable>
+      </HapticPressable>
 
       {isFavorite && isDirty && mix.length > 0 ? (
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           hitSlop={8}
           onPress={() => confirmSaved(onSaveAsNew)}
           style={({ pressed }) => [styles.saveAsNew, { opacity: pressed ? 0.6 : 1 }]}>
           <Text style={[styles.saveAsNewTxt, { color: c.muted }]}>Enregistrer comme nouveau</Text>
-        </Pressable>
+        </HapticPressable>
       ) : null}
     </View>
   );

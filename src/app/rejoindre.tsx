@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BrandScreen } from '@/components/BrandScreen';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { FormError } from '@/components/FormError';
@@ -76,14 +77,14 @@ export default function JoinScreen() {
         {SEXES.map(([value, label]) => {
           const on = sex === value;
           return (
-            <Pressable
+            <HapticPressable
               key={value}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               onPress={() => setSex(on ? null : value)}
               style={[styles.chip, { borderColor: on ? c.ink : c.border, backgroundColor: on ? c.ink : c.surface }]}>
               <Text style={{ color: on ? '#FFFFFF' : c.text, fontWeight: '600' }}>{label}</Text>
-            </Pressable>
+            </HapticPressable>
           );
         })}
       </View>

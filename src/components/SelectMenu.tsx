@@ -1,8 +1,9 @@
 import { Check, ChevronDown } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, FontWeight, Height, Spacing, font, softShadow } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -27,7 +28,7 @@ export function SelectMenu<T extends string>({
 
   return (
     <>
-      <Pressable
+      <HapticPressable
         accessibilityRole="button"
         accessibilityLabel={`${title} : ${label}`}
         onPress={() => setOpen(true)}
@@ -40,18 +41,18 @@ export function SelectMenu<T extends string>({
           {label}
         </Text>
         <AppIcon icon={ChevronDown} size={18} color={c.text} />
-      </Pressable>
+      </HapticPressable>
 
       <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
         <View style={styles.root}>
-          <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Fermer" />
+          <HapticPressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Fermer" />
           <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, maxHeight: height * 0.6 }]}>
             <Text style={[styles.title, { color: c.muted }]}>{title}</Text>
             <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
               {options.map((opt, i) => {
                 const on = opt.value === value;
                 return (
-                  <Pressable
+                  <HapticPressable
                     key={opt.value}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
@@ -69,7 +70,7 @@ export function SelectMenu<T extends string>({
                       {opt.label}
                     </Text>
                     {on ? <AppIcon icon={Check} size={18} color={c.accent} /> : null}
-                  </Pressable>
+                  </HapticPressable>
                 );
               })}
             </ScrollView>

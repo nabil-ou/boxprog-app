@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, Height, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -23,7 +24,7 @@ export function Stepper({
 
   return (
     <View style={styles.row}>
-      <Pressable
+      <HapticPressable
         accessibilityLabel="Moins"
         onPress={onMinus}
         style={({ pressed }) => [
@@ -35,9 +36,9 @@ export function Stepper({
           },
         ]}>
         <Text style={[styles.btnTxt, { color: text }]}>−</Text>
-      </Pressable>
+      </HapticPressable>
       <Text style={[styles.out, { color: text }]}>{value}</Text>
-      <Pressable
+      <HapticPressable
         accessibilityLabel="Plus"
         onPress={onPlus}
         style={({ pressed }) => [
@@ -49,7 +50,7 @@ export function Stepper({
           },
         ]}>
         <Text style={[styles.btnTxt, { color: text }]}>+</Text>
-      </Pressable>
+      </HapticPressable>
     </View>
   );
 }

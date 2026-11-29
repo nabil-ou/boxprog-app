@@ -1,21 +1,11 @@
 import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Button } from '@/components/Button';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { Field } from '@/components/Field';
@@ -123,7 +113,7 @@ export function PrAddSheet({
     <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={close}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
+          <HapticPressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
         </Animated.View>
 
         <Animated.View
@@ -140,13 +130,13 @@ export function PrAddSheet({
             <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
               {movement.name}
             </Text>
-            <Pressable
+            <HapticPressable
               onPress={close}
               hitSlop={12}
               accessibilityLabel="Fermer"
               style={[styles.closeBtn, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
               <AppIcon icon={X} size={18} color={c.muted} />
-            </Pressable>
+            </HapticPressable>
           </View>
 
           <KeyboardAvoidingView
@@ -195,7 +185,7 @@ export function PrAddSheet({
 
               <View style={styles.wrap}>
                 <Text style={[styles.label, { color: c.text }]}>Date</Text>
-                <Pressable
+                <HapticPressable
                   accessibilityRole="button"
                   accessibilityLabel="Modifier la date"
                   onPress={() => setDateOpen(true)}
@@ -205,7 +195,7 @@ export function PrAddSheet({
                     { borderColor: c.border, backgroundColor: c.surface },
                   ]}>
                   <Text style={[styles.dateTxt, { color: c.text }]}>{formatPrDate(date)}</Text>
-                </Pressable>
+                </HapticPressable>
               </View>
 
               <Button label={editing ? 'Mettre à jour' : 'Enregistrer'} onPress={save} busy={busy} />

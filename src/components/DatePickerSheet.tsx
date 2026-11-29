@@ -1,9 +1,10 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { HapticPressable } from '@/components/HapticPressable';
 import { iso, parse, todayIso, yearsAgo } from '@/lib/dates';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -74,7 +75,7 @@ export function DatePickerSheet({
   return (
     <Modal visible animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
+        <HapticPressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
         <View
           style={[
             styles.sheet,

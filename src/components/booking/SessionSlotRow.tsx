@@ -1,7 +1,8 @@
 import { Check, ChevronRight, Users } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import type { Session } from '@/lib/booking';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, tint } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -56,7 +57,7 @@ export function SessionSlotRow({
     );
 
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
@@ -89,7 +90,7 @@ export function SessionSlotRow({
         </View>
         <AppIcon icon={ChevronRight} size={18} color={c.muted} />
       </View>
-    </Pressable>
+    </HapticPressable>
   );
 }
 

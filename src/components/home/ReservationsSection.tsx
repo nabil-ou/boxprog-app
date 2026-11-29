@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Calendar, ChevronRight } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { ReservationCard } from '@/components/home/ReservationCard';
 import { reservationFromSession } from '@/components/home/mock';
@@ -63,10 +64,10 @@ export function ReservationsSection() {
     <View style={styles.section}>
       <View style={styles.header}>
         <Text style={t.titleSection}>Mes réservations</Text>
-        <Pressable accessibilityRole="button" hitSlop={8} style={styles.seeAll} onPress={openBooking}>
+        <HapticPressable accessibilityRole="button" hitSlop={8} style={styles.seeAll} onPress={openBooking}>
           <Text style={[styles.seeAllText, { color: c.accent }]}>Tout voir</Text>
           <AppIcon icon={ChevronRight} size={14} color={c.accent} />
-        </Pressable>
+        </HapticPressable>
       </View>
 
       {loading ? null : error ? (
@@ -84,7 +85,7 @@ export function ReservationsSection() {
         </ScrollView>
       )}
 
-      <Pressable
+      <HapticPressable
         accessibilityRole="button"
         onPress={openBooking}
         style={({ pressed }) => [
@@ -95,7 +96,7 @@ export function ReservationsSection() {
         <AppIcon icon={Calendar} size={18} color={c.accent} />
         <Text style={[styles.ctaLabel, { color: c.onPrimary }]}>Réserver une séance</Text>
         <AppIcon icon={ChevronRight} size={18} color={c.onPrimary} />
-      </Pressable>
+      </HapticPressable>
 
       {selected ? (
         <SessionDetailSheet

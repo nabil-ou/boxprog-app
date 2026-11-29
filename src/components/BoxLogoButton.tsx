@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { initials } from '@/components/Avatar';
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, FontWeight, font, softShadow } from '@/lib/theme';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
@@ -9,7 +10,7 @@ export function BoxLogoButton({ onPress, label = 'Ouvrir le menu' }: { onPress: 
   const c = useBrand();
 
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -25,7 +26,7 @@ export function BoxLogoButton({ onPress, label = 'Ouvrir le menu' }: { onPress: 
           <Text style={[styles.monogramText, { color: c.onAccent }]}>{initials(box.name)}</Text>
         </View>
       )}
-    </Pressable>
+    </HapticPressable>
   );
 }
 

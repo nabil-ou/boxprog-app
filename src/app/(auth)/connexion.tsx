@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { BrandScreen } from '@/components/BrandScreen';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { FormError } from '@/components/FormError';
@@ -51,13 +52,13 @@ export default function SignInScreen() {
         returnKeyType="go"
         onSubmitEditing={submit}
       />
-      <Pressable
+      <HapticPressable
         accessibilityRole="button"
         hitSlop={8}
         onPress={() => router.push({ pathname: '/mot-de-passe-oublie', params: { email: email.trim() } })}
         style={styles.forgot}>
         <Text style={[styles.forgotText, { color: c.link }]}>Mot de passe oublié ?</Text>
-      </Pressable>
+      </HapticPressable>
       <FormError message={error ?? linkError} />
       <Button label="Se connecter" onPress={submit} busy={busy} disabled={!email.trim() || !password} />
       <Button label="Créer mon compte" variant="ghost" onPress={() => router.push('/inscription')} />

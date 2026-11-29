@@ -1,8 +1,9 @@
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Field, type FieldProps } from '@/components/Field';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -20,14 +21,14 @@ export function PasswordField(props: Omit<FieldProps, 'secureTextEntry' | 'right
       autoCorrect={false}
       spellCheck={false}
       right={
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           accessibilityLabel={shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
           onPress={() => setShown((s) => !s)}
           hitSlop={6}
           style={({ pressed }) => [styles.toggle, { opacity: pressed ? 0.6 : 1 }]}>
           <AppIcon icon={shown ? EyeOff : Eye} size={22} color={c.muted} />
-        </Pressable>
+        </HapticPressable>
       }
     />
   );

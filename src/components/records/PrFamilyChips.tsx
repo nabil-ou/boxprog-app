@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import type { PrFamily, PrFamilyId } from '@/lib/records';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -24,7 +25,7 @@ export function PrFamilyChips({
       {chips.map((chip) => {
         const active = chip.id === value;
         return (
-          <Pressable
+          <HapticPressable
             key={chip.id}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
@@ -38,7 +39,7 @@ export function PrFamilyChips({
               },
             ]}>
             <Text style={[styles.label, { color: active ? c.onPrimary : c.text }]}>{chip.label}</Text>
-          </Pressable>
+          </HapticPressable>
         );
       })}
     </ScrollView>

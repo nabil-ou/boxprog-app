@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { FeaturedCard } from '@/components/home/FeaturedCard';
 import { useCommunications } from '@/hooks/useCommunications';
 import { HOME_FEATURED_LIMIT, toFeatured } from '@/lib/communications';
@@ -23,14 +24,14 @@ export function FeaturedSection() {
       <View style={styles.header}>
         <Text style={t.titleSection}>À la une à la box</Text>
         {items && items.length > HOME_FEATURED_LIMIT ? (
-          <Pressable
+          <HapticPressable
             accessibilityRole="button"
             hitSlop={8}
             style={styles.seeAll}
             onPress={() => router.push('/communications')}>
             <Text style={[styles.seeAllText, { color: c.accent }]}>Tout voir</Text>
             <AppIcon icon={ChevronRight} size={14} color={c.accent} />
-          </Pressable>
+          </HapticPressable>
         ) : null}
       </View>
 

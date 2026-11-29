@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import type { MockReservation } from '@/components/home/mock';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -10,7 +11,7 @@ export function ReservationCard({ item, onPress }: { item: MockReservation; onPr
   const c = useBrand();
 
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
@@ -38,7 +39,7 @@ export function ReservationCard({ item, onPress }: { item: MockReservation; onPr
         <Text style={[styles.time, { color: c.text }]}>{item.time}</Text>
       </View>
       <Text style={[styles.meta, { color: c.muted }]}>{item.meta}</Text>
-    </Pressable>
+    </HapticPressable>
   );
 }
 

@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -12,6 +12,7 @@ import Animated, {
 import type { EdgeInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { SegmentColon, SegmentDisplay, segmentWidth } from '@/components/chrono/SevenSegment';
 import { CHRONO_LOGO } from '@/config/box';
 import { LED, clockValue, hasRounds, phaseColor, roundValue } from '@/lib/chrono/display';
@@ -67,7 +68,7 @@ export function RunStage({
   const blinkStyle = useAnimatedStyle(() => ({ opacity: blink.value }));
 
   return (
-    <Pressable
+    <HapticPressable
       // Keep the close button individually reachable by VoiceOver.
       accessible={false}
       disabled={done}
@@ -77,14 +78,14 @@ export function RunStage({
         { paddingLeft: padL, paddingRight: padR, paddingTop: padT, paddingBottom: padB },
       ]}>
       <View style={styles.top}>
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           accessibilityLabel="Fermer le chrono"
           onPress={onClose}
           hitSlop={14}
           style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}>
           <X size={34} color={LED.text} strokeWidth={APP_ICON_STROKE} />
-        </Pressable>
+        </HapticPressable>
       </View>
 
       <View style={styles.center}>
@@ -108,7 +109,7 @@ export function RunStage({
           />
         </View>
       </View>
-    </Pressable>
+    </HapticPressable>
   );
 }
 

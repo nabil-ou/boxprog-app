@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from "@/components/AppIcon";
 import { PR_CATEGORIES, type PrCategory } from "@/lib/records";
 import { BorderRadius, FontSize, Spacing, font, softShadow } from "@/lib/theme";
@@ -19,7 +20,7 @@ export function PrCategoryRow({
       {PR_CATEGORIES.map((cat) => {
         const active = cat.id === value;
         return (
-          <Pressable
+          <HapticPressable
             key={cat.id}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
@@ -45,7 +46,7 @@ export function PrCategoryRow({
             >
               {cat.label}
             </Text>
-          </Pressable>
+          </HapticPressable>
         );
       })}
     </View>

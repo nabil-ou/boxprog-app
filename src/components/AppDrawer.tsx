@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { CalendarDays, Check, Timer, User } from 'lucide-react-native';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, textStyles, tint } from '@/lib/theme';
 import type { Track } from '@/lib/types';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
@@ -38,7 +39,7 @@ export function AppDrawer({
   return (
     <Modal visible={open} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
+        <HapticPressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
         <View
           style={[
             styles.panel,
@@ -52,7 +53,7 @@ export function AppDrawer({
           <Text style={t.titleSection}>Menu</Text>
           <View style={styles.list}>
             {isStaff ? (
-              <Pressable
+              <HapticPressable
                 accessibilityRole="button"
                 onPress={() => go('/(tabs)/planning')}
                 style={({ pressed }) => [
@@ -61,9 +62,9 @@ export function AppDrawer({
                 ]}>
                 <AppIcon icon={CalendarDays} size={18} color={c.primary} />
                 <Text style={[styles.name, { color: c.text }]}>Planning</Text>
-              </Pressable>
+              </HapticPressable>
             ) : null}
-            <Pressable
+            <HapticPressable
               accessibilityRole="button"
               onPress={() => go('/(tabs)/chrono')}
               style={({ pressed }) => [
@@ -72,8 +73,8 @@ export function AppDrawer({
               ]}>
               <AppIcon icon={Timer} size={18} color={c.primary} />
               <Text style={[styles.name, { color: c.text }]}>Chrono</Text>
-            </Pressable>
-            <Pressable
+            </HapticPressable>
+            <HapticPressable
               accessibilityRole="button"
               onPress={() => go('/(tabs)/profil')}
               style={({ pressed }) => [
@@ -82,7 +83,7 @@ export function AppDrawer({
               ]}>
               <AppIcon icon={User} size={18} color={c.primary} />
               <Text style={[styles.name, { color: c.text }]}>Profil</Text>
-            </Pressable>
+            </HapticPressable>
           </View>
 
           {showTracks ? (
@@ -93,7 +94,7 @@ export function AppDrawer({
                 {tracks!.map((track) => {
                   const active = track.id === selectedId;
                   return (
-                    <Pressable
+                    <HapticPressable
                       key={track.id}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
@@ -118,7 +119,7 @@ export function AppDrawer({
                         {track.name}
                       </Text>
                       {active ? <AppIcon icon={Check} size={18} color={c.primary} /> : null}
-                    </Pressable>
+                    </HapticPressable>
                   );
                 })}
               </View>

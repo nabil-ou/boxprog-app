@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import type { FeaturedCommunication } from '@/lib/communications';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -13,7 +14,7 @@ export function FeaturedCard({ item }: { item: FeaturedCommunication }) {
   const open = () => router.push(`/communications/${item.id}`);
 
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
       onPress={open}
       style={({ pressed }) => [
@@ -49,7 +50,7 @@ export function FeaturedCard({ item }: { item: FeaturedCommunication }) {
           <AppIcon icon={ArrowRight} size={14} color={c.primary} />
         </View>
       </View>
-    </Pressable>
+    </HapticPressable>
   );
 }
 

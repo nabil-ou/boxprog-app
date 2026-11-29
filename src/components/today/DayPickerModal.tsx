@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { addDays, addMonths, monthGrid, monthTitle, startOfMonth, todayIso } from '@/lib/dates';
 import { BorderRadius, FontSize, FontWeight, Height, Spacing, font, softShadow, textStyles } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -49,24 +50,24 @@ export function DayPickerModal({
   return (
     <Modal visible={open} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
+        <HapticPressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
         <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border }]}>
           <View style={styles.head}>
-            <Pressable
+            <HapticPressable
               onPress={() => canPrev && setMonth(prevMonth)}
               disabled={!canPrev}
               hitSlop={10}
               style={[styles.navBtn, softShadow, { backgroundColor: c.surface, borderColor: c.border, opacity: canPrev ? 1 : 0.3 }]}>
               <AppIcon icon={ChevronLeft} size={18} color={c.text} />
-            </Pressable>
+            </HapticPressable>
             <Text style={t.titleSection}>{monthTitle(month)}</Text>
-            <Pressable
+            <HapticPressable
               onPress={() => canNext && setMonth(nextMonth)}
               disabled={!canNext}
               hitSlop={10}
               style={[styles.navBtn, softShadow, { backgroundColor: c.surface, borderColor: c.border, opacity: canNext ? 1 : 0.3 }]}>
               <AppIcon icon={ChevronRight} size={18} color={c.text} />
-            </Pressable>
+            </HapticPressable>
           </View>
 
           <View style={styles.dowRow}>
@@ -87,7 +88,7 @@ export function DayPickerModal({
                   const disabled = (minDate && day < minDate) || (maxDate && day > maxDate);
                   return (
                     <View key={day} style={styles.slot}>
-                      <Pressable
+                      <HapticPressable
                         disabled={!!disabled}
                         onPress={() => {
                           onSelect(day);
@@ -110,7 +111,7 @@ export function DayPickerModal({
                           {Number(day.slice(8))}
                         </Text>
                         {isToday && !selected ? <View style={[styles.todayDot, { backgroundColor: c.muted }]} /> : null}
-                      </Pressable>
+                      </HapticPressable>
                     </View>
                   );
                 })}
@@ -118,7 +119,7 @@ export function DayPickerModal({
             ))}
           </View>
 
-          <Pressable
+          <HapticPressable
             onPress={() => {
               onSelect(today);
               onClose();
@@ -128,7 +129,7 @@ export function DayPickerModal({
               { backgroundColor: c.raised, borderColor: c.border, opacity: pressed ? 0.85 : 1 },
             ]}>
             <Text style={[t.label, { color: c.text }]}>Aujourd’hui</Text>
-          </Pressable>
+          </HapticPressable>
         </View>
       </View>
     </Modal>

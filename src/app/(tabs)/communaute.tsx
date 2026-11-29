@@ -1,10 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { Info, MessageCircle } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppDrawer } from '@/components/AppDrawer';
+import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from '@/components/AppIcon';
 import { BookingRanking } from '@/components/community/BookingRanking';
 import { CommunityTabs, type CommunityTab } from '@/components/community/CommunityTabs';
@@ -179,14 +180,14 @@ function RankingTab({ boxId }: { boxId: string }) {
           value={kind}
           onChange={changeKind}
         />
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           accessibilityLabel="Comment c’est compté"
           hitSlop={10}
           onPress={showInfo}
           style={styles.info}>
           <AppIcon icon={Info} size={24} color={c.text} />
-        </Pressable>
+        </HapticPressable>
       </View>
 
       {error ? (

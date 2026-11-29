@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
 import { useReminderSync } from '@/hooks/useReminderSync';
+import { tapLight } from '@/lib/haptics';
 import { TAB_BAR_CONTENT, tabBarStyle } from '@/lib/tabBar';
 import { FontSize, FontWeight, font } from '@/lib/theme';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
@@ -27,6 +28,11 @@ export default function TabLayout() {
   return (
     <RecordsProvider>
       <Tabs
+        screenListeners={{
+          tabPress: () => {
+            tapLight();
+          },
+        }}
         screenOptions={{
           headerTitle: box.name,
           headerStyle: { backgroundColor: c.surface },

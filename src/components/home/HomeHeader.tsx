@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
+import { HapticPressable } from '@/components/HapticPressable';
 import { BoxLogoButton } from '@/components/BoxLogoButton';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -33,7 +34,7 @@ export function HomeHeader({
         <Text style={[styles.greeting, { color: c.onPrimary }]} numberOfLines={1}>
           {greeting}
         </Text>
-        <Pressable
+        <HapticPressable
           accessibilityRole="button"
           accessibilityLabel="Profil"
           onPress={() => router.push('/(tabs)/profil')}
@@ -42,7 +43,7 @@ export function HomeHeader({
             { borderColor: c.secondary, opacity: pressed ? 0.85 : 1 },
           ]}>
           <Avatar name={fullName || firstName || '?'} uri={avatarUrl} size={AVATAR_SIZE - 4} />
-        </Pressable>
+        </HapticPressable>
       </View>
     </View>
   );

@@ -10,7 +10,8 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from 'react-native';
+import { HapticPressable } from '@/components/HapticPressable';
 import Animated, {
   Easing,
   interpolate,
@@ -106,7 +107,7 @@ function Disclosure({
   const textStyle = [tip ? styles.tipBody : styles.levelBody, { color: c.text }];
 
   return (
-    <Pressable
+    <HapticPressable
       onPress={toggle}
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
@@ -155,7 +156,7 @@ function Disclosure({
           </Animated.View>
         )}
       </View>
-    </Pressable>
+    </HapticPressable>
   );
 }
 
@@ -230,7 +231,7 @@ export function BlockCard({
             <View style={styles.metaRow}>
               <Text style={[styles.meta, { color: c.text, flex: 1 }]}>{subtitle}</Text>
               {block.timer_format ? (
-                <Pressable
+                <HapticPressable
                   accessibilityRole="button"
                   accessibilityLabel="Lancer le chrono"
                   hitSlop={10}
@@ -255,7 +256,7 @@ export function BlockCard({
                     },
                   ]}>
                   <AppIcon icon={Timer} size={16} color={c.accent} />
-                </Pressable>
+                </HapticPressable>
               ) : null}
             </View>
           ) : null}
@@ -292,7 +293,7 @@ export function BlockCard({
 
         {canNote ? (
           <View style={styles.actions}>
-            <Pressable
+            <HapticPressable
               onPress={onNote}
               style={({ pressed }) => [
                 styles.action,
@@ -324,9 +325,9 @@ export function BlockCard({
               >
                 {noteLabel}
               </Text>
-            </Pressable>
+            </HapticPressable>
             {scored ? (
-              <Pressable
+              <HapticPressable
                 onPress={onScores}
                 style={({ pressed }) => [
                   styles.action,
@@ -347,7 +348,7 @@ export function BlockCard({
                 >
                   {scoreCount || 0} score{(scoreCount || 0) > 1 ? "s" : ""}
                 </Text>
-              </Pressable>
+              </HapticPressable>
             ) : null}
           </View>
         ) : null}

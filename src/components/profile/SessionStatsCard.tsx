@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp, Trophy } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { RewardsList } from '@/components/profile/RewardsList';
 import {
   loadRewards,
@@ -86,7 +87,7 @@ export function SessionStatsCard({ boxId }: { boxId: string }) {
             ))}
           </View>
           {stats.next ? (
-            <Pressable
+            <HapticPressable
               accessibilityRole="button"
               accessibilityLabel={`Prochain palier ${rewardName(stats.next)} : ${stats.total} séances sur ${stats.next.threshold}`}
               accessibilityHint={showRewards ? 'Masquer les paliers' : 'Voir tous les paliers'}
@@ -111,7 +112,7 @@ export function SessionStatsCard({ boxId }: { boxId: string }) {
                   ]}
                 />
               </View>
-            </Pressable>
+            </HapticPressable>
           ) : null}
           {stats.next && showRewards ? (
             <View style={[styles.rewards, { borderTopColor: c.border }]}>
@@ -119,7 +120,7 @@ export function SessionStatsCard({ boxId }: { boxId: string }) {
             </View>
           ) : null}
           {stats.monthRank != null && stats.month > 0 ? (
-            <Pressable
+            <HapticPressable
               accessibilityRole="button"
               accessibilityLabel="Voir le classement"
               onPress={() => router.push('/(tabs)/communaute')}
@@ -129,7 +130,7 @@ export function SessionStatsCard({ boxId }: { boxId: string }) {
                 {rankLabel(stats.monthRank)} du classement ce mois
               </Text>
               <AppIcon icon={ChevronRight} size={16} color={c.muted} />
-            </Pressable>
+            </HapticPressable>
           ) : null}
         </>
       )}

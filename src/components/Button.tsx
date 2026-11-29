@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, FontWeight, Height, Spacing, font, softShadow } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -22,7 +23,7 @@ export function Button({ label, onPress, variant = 'primary', busy, disabled, on
   const borderColor = primary ? c.accent : outline ? c.border : 'transparent';
 
   return (
-    <Pressable
+    <HapticPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
@@ -42,7 +43,7 @@ export function Button({ label, onPress, variant = 'primary', busy, disabled, on
       ) : (
         <Text style={[styles.label, { color: fg, fontFamily: font.medium }]}>{label}</Text>
       )}
-    </Pressable>
+    </HapticPressable>
   );
 }
 

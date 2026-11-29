@@ -2,10 +2,11 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { KeyRound, LogOut, Mail, Trash2, UserMinus } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Stepper } from '@/components/chrono/Stepper';
+import { HapticPressable } from '@/components/HapticPressable';
 import { Field } from '@/components/Field';
 import { FormError } from '@/components/FormError';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
@@ -246,9 +247,9 @@ export default function SettingsScreen() {
           ) : null}
           {reminderNote ? <Text style={[styles.hint, { color: c.danger }]}>{reminderNote}</Text> : null}
           {blocked ? (
-            <Pressable accessibilityRole="button" onPress={() => openAppSettings()}>
+            <HapticPressable accessibilityRole="button" onPress={() => openAppSettings()}>
               <Text style={[styles.link, { color: c.link }]}>Ouvrir les réglages</Text>
-            </Pressable>
+            </HapticPressable>
           ) : null}
         </Section>
 
@@ -301,7 +302,7 @@ function Segment<T extends string>({
       {options.map((opt) => {
         const on = opt.value === value;
         return (
-          <Pressable
+          <HapticPressable
             key={opt.value || 'empty'}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
@@ -310,7 +311,7 @@ function Segment<T extends string>({
             <Text style={{ color: on ? c.onPrimary : c.text, fontFamily: font.medium, fontSize: FontSize.XS, textAlign: 'center' }}>
               {opt.label}
             </Text>
-          </Pressable>
+          </HapticPressable>
         );
       })}
     </View>

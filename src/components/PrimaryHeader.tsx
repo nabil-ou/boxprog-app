@@ -2,10 +2,11 @@ import { StatusBar } from 'expo-status-bar';
 import type { LucideIcon } from 'lucide-react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { HapticPressable } from '@/components/HapticPressable';
 import { BoxLogoButton } from '@/components/BoxLogoButton';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -34,9 +35,9 @@ export function PrimaryHeader({
         {onOpenMenu ? (
           <BoxLogoButton onPress={onOpenMenu} />
         ) : onBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Retour" onPress={onBack} hitSlop={8}>
+          <HapticPressable accessibilityRole="button" accessibilityLabel="Retour" onPress={onBack} hitSlop={8}>
             <ChevronLeft size={22} color={c.onPrimary} strokeWidth={APP_ICON_STROKE} />
-          </Pressable>
+          </HapticPressable>
         ) : Icon ? (
           <Icon size={22} color={c.accent} strokeWidth={APP_ICON_STROKE} />
         ) : (

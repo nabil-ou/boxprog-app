@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from "@/components/AppIcon";
 import {
   formatPrValue,
@@ -61,7 +62,7 @@ export function PrRecordList({
             const pr = values[m.id];
             const last = i === items.length - 1;
             return (
-              <Pressable
+              <HapticPressable
                 key={m.id}
                 accessibilityRole="button"
                 onPress={() => router.push(`/(tabs)/records/${m.id}`)}
@@ -86,7 +87,7 @@ export function PrRecordList({
                   </Text>
                   <AppIcon icon={ChevronRight} size={16} color={c.muted} />
                 </View>
-              </Pressable>
+              </HapticPressable>
             );
           })}
         </View>

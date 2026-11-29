@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -18,7 +19,7 @@ export function ChipGroup<T extends string>({
       {options.map((opt) => {
         const on = opt.value === value;
         return (
-          <Pressable
+          <HapticPressable
             key={opt.value}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
@@ -42,7 +43,7 @@ export function ChipGroup<T extends string>({
               ]}>
               {opt.label}
             </Text>
-          </Pressable>
+          </HapticPressable>
         );
       })}
     </View>

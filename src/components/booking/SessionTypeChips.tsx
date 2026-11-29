@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
+import { HapticPressable } from '@/components/HapticPressable';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -19,7 +20,7 @@ export function SessionTypeChips({
       {options.map((chip) => {
         const active = chip.value === value;
         return (
-          <Pressable
+          <HapticPressable
             key={chip.value}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
@@ -33,7 +34,7 @@ export function SessionTypeChips({
               },
             ]}>
             <Text style={[styles.label, { color: active ? c.onPrimary : c.text }]}>{chip.label}</Text>
-          </Pressable>
+          </HapticPressable>
         );
       })}
     </ScrollView>
