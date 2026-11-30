@@ -33,7 +33,7 @@ export function reservationFromSession(session: Session): MockReservation {
     id: `${session.id}-${session.day}`,
     sessionId: session.id,
     tag: dayTag(session.day),
-    status: session.status === 'waitlist' ? 'Liste d’attente' : 'Confirmé',
+    status: session.status === 'waitlist' ? 'Inscrit en liste d’attente' : 'Confirmé',
     title: session.type,
     time: session.start,
     meta: `${duration} min${coach}`,

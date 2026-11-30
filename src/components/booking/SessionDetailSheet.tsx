@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Check, ChevronRight, Clock, Dumbbell, Info, X } from 'lucide-react-native';
+import { Check, ChevronRight, Clock, Dumbbell, Hourglass, Info, X } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -23,6 +23,7 @@ import {
 import { useBrand } from '@/providers/BoxProvider';
 
 const SUCCESS = '#16A34A';
+const WAITING = '#EA580C';
 
 type Done = (session: Session) => void | boolean | Promise<void | boolean>;
 
@@ -197,6 +198,26 @@ export function SessionDetailSheet({
 
             <View style={[styles.divider, { backgroundColor: c.border }]} />
 
+            {session.status === 'booked' ? (
+              <View style={[styles.myStatus, { backgroundColor: tint(SUCCESS, 0.88, c.raised) }]}>
+                <AppIcon icon={Check} size={18} color={SUCCESS} />
+                <View style={styles.myStatusText}>
+                  <Text style={[styles.myStatusTitle, { color: SUCCESS }]}>Tu es inscrit</Text>
+                  <Text style={[styles.myStatusBody, { color: c.muted }]}>Ta place est confirmée pour cette séance.</Text>
+                </View>
+              </View>
+            ) : session.status === 'waitlist' ? (
+              <View style={[styles.myStatus, { backgroundColor: tint(WAITING, 0.88, c.raised) }]}>
+                <AppIcon icon={Hourglass} size={18} color={WAITING} />
+                <View style={styles.myStatusText}>
+                  <Text style={[styles.myStatusTitle, { color: WAITING }]}>Tu es inscrit sur la liste d’attente</Text>
+                  <Text style={[styles.myStatusBody, { color: c.muted }]}>
+                    Tu n’as pas encore de place. Tu seras inscrit si une place se libère.
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
             <View style={styles.capacityBlock}>
               <View style={styles.participantsHead}>
                 <Text style={[styles.sectionLabel, { color: c.text }]}>Inscrits</Text>
@@ -204,15 +225,8 @@ export function SessionDetailSheet({
                   {session.capacity == null ? session.booked : `${session.booked} / ${session.capacity}`}
                 </Text>
               </View>
-              {session.status === 'booked' ? (
-                <View style={styles.statusRow}>
-                  <AppIcon icon={Check} size={14} color={SUCCESS} />
-                  <Text style={[styles.spotsOk, { color: SUCCESS }]}>Tu es inscrit</Text>
-                </View>
-              ) : session.status === 'waitlist' ? (
-                <Text style={[styles.spotsWarn, { color: c.accent }]}>Tu es en liste d’attente</Text>
-              ) : session.status === 'full' ? (
-                <Text style={[styles.spotsWarn, { color: c.accent }]}>Complet · liste d’attente</Text>
+              {session.status === 'booked' || session.status === 'waitlist' ? null : session.status === 'full' ? (
+                <Text style={[styles.spotsWarn, { color: WAITING }]}>Complet · liste d’attente</Text>
               ) : remaining == null ? (
                 <Text style={[styles.spotsOk, { color: SUCCESS }]}>Ouvert</Text>
               ) : (
@@ -223,6 +237,10 @@ export function SessionDetailSheet({
               {session.waitlist > 0 && session.status !== 'waitlist' ? (
                 <Text style={[styles.spotsWarn, { color: c.muted }]}>
                   {session.waitlist} en liste d’attente
+                </Text>
+              ) : session.status === 'waitlist' && session.waitlist > 0 ? (
+                <Text style={[styles.spotsWarn, { color: c.muted }]}>
+                  {session.waitlist} personne{session.waitlist > 1 ? 's' : ''} sur la liste d’attente
                 </Text>
               ) : null}
             </View>
@@ -385,6 +403,28 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
   },
+  myStatus: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.S,
+    paddingVertical: Spacing.S,
+    paddingHorizontal: Spacing.M,
+    borderRadius: BorderRadius.L,
+  },
+  myStatusText: {
+    flex: 1,
+    gap: 2,
+  },
+  myStatusTitle: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.S,
+    fontWeight: FontWeight.SEMI_BOLD,
+  },
+  myStatusBody: {
+    fontFamily: font.regular,
+    fontSize: FontSize.XS,
+    lineHeight: 18,
+  },
   capacityBlock: {
     gap: Spacing.XS,
   },
@@ -402,11 +442,6 @@ const styles = StyleSheet.create({
     fontFamily: font.semibold,
     fontSize: FontSize.S,
     fontWeight: FontWeight.SEMI_BOLD,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   spotsOk: {
     fontFamily: font.medium,

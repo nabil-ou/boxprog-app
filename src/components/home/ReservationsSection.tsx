@@ -9,6 +9,7 @@ import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { ReservationCard } from '@/components/home/ReservationCard';
 import { reservationFromSession } from '@/components/home/mock';
 import { bookClass, cancelClass, loadMyBookings, type Session } from '@/lib/booking';
+import { longDate } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, textStyles } from '@/lib/theme';
 import { useBox, useBrand } from '@/providers/BoxProvider';
@@ -17,8 +18,10 @@ export function ReservationsSection() {
   const c = useBrand();
   const t = textStyles(c);
   const { box, access } = useBox();
+  const openList = () => router.push('/reservations');
   const openBooking = () => router.push('/(tabs)/reserver');
   const [sessions, setSessions] = useState<Session[]>([]);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -49,9 +52,31 @@ export function ReservationsSection() {
   const cards = useMemo(() => sessions.map(reservationFromSession), [sessions]);
   const selected = sessions.find((s) => `${s.id}-${s.day}` === selectedId) ?? null;
 
-  const change = async (fn: (slotId: string, day: string) => Promise<void>, session: Session) => {
+  const onBooked = async (session: Session) => {
     try {
-      await fn(session.id, session.day);
+      const status = await bookClass(session.id, session.day);
+      await reload();
+      if (status === 'waitlist') {
+        Alert.alert(
+          'Inscrit sur la liste d’attente',
+          `Tu es inscrit sur la liste d’attente pour ${session.type} le ${longDate(session.day)} à ${session.start}. Tu n’as pas encore de place : tu seras confirmé si une place se libère.`,
+        );
+      } else {
+        Alert.alert(
+          'Réservation confirmée',
+          `${session.type} le ${longDate(session.day)} à ${session.start}.`,
+        );
+      }
+      return true;
+    } catch (e) {
+      Alert.alert('Réservation impossible', errMsg(e));
+      return false;
+    }
+  };
+
+  const onCancel = async (session: Session) => {
+    try {
+      await cancelClass(session.id, session.day);
       await reload();
       return true;
     } catch (e) {
@@ -64,7 +89,7 @@ export function ReservationsSection() {
     <View style={styles.section}>
       <View style={styles.header}>
         <Text style={t.titleSection}>Mes réservations</Text>
-        <HapticPressable accessibilityRole="button" hitSlop={8} style={styles.seeAll} onPress={openBooking}>
+        <HapticPressable accessibilityRole="button" hitSlop={8} style={styles.seeAll} onPress={openList}>
           <Text style={[styles.seeAllText, { color: c.accent }]}>Tout voir</Text>
           <AppIcon icon={ChevronRight} size={14} color={c.accent} />
         </HapticPressable>
@@ -103,8 +128,8 @@ export function ReservationsSection() {
           key={`${selected.id}-${selected.day}`}
           session={selected}
           onClose={() => setSelectedId(null)}
-          onBooked={(session) => change(bookClass, session)}
-          onCancel={(session) => change(cancelClass, session)}
+          onBooked={onBooked}
+          onCancel={onCancel}
         />
       ) : null}
     </View>

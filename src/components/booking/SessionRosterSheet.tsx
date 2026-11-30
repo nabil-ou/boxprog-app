@@ -1,6 +1,6 @@
-import { Clock, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Check, Clock, UserPlus, X } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,8 +8,11 @@ import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
 import {
+  admitFromWaitlist,
   loadRoster,
+  markAttendance,
   sessionDurationMin,
+  type AttendanceState,
   type RosterEntry,
   type Session,
 } from '@/lib/booking';
@@ -27,6 +30,8 @@ import {
 } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
+const SUCCESS = '#16A34A';
+
 export function SessionRosterSheet({
   session,
   onClose,
@@ -43,41 +48,67 @@ export function SessionRosterSheet({
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const duration = sessionDurationMin(session.start, session.end);
   const booked = roster.filter((r) => r.status === 'booked');
   const waitlist = roster.filter((r) => r.status === 'waitlist');
+  const occupying = booked.filter((r) => r.attendance !== 'absent').length;
+  const presentCount = booked.filter((r) => r.attendance === 'present').length;
+  const hasRoom = session.capacity == null || occupying < session.capacity;
+
+  const reload = useCallback(async () => {
+    setError('');
+    try {
+      setRoster(await loadRoster(session.id, session.day));
+    } catch (e) {
+      setRoster([]);
+      setError(errMsg(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [session.id, session.day]);
 
   useEffect(() => {
     progress.value = withTiming(1, { duration: 280 });
   }, [progress]);
 
   useEffect(() => {
-    let alive = true;
     setLoading(true);
-    setError('');
-    loadRoster(session.id, session.day)
-      .then((rows) => {
-        if (!alive) return;
-        setRoster(rows);
-      })
-      .catch((e) => {
-        if (!alive) return;
-        setRoster([]);
-        setError(errMsg(e));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [session.id, session.day]);
+    void reload();
+  }, [reload]);
 
   const close = () => {
     progress.value = withTiming(0, { duration: 220 }, (finished) => {
       if (finished) runOnJS(onClose)();
     });
+  };
+
+  const runAction = async (key: string, fn: () => Promise<void>) => {
+    if (busyId) return;
+    setBusyId(key);
+    try {
+      await fn();
+      await reload();
+    } catch (e) {
+      Alert.alert('Appel impossible', errMsg(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const setAttendance = (person: RosterEntry, state: AttendanceState) => {
+    if (!person.userId) return;
+    void runAction(`${person.userId}-${state}`, () =>
+      markAttendance(session.id, session.day, person.userId!, state),
+    );
+  };
+
+  const admit = (person: RosterEntry) => {
+    if (!person.userId) return;
+    void runAction(`admit-${person.userId}`, () =>
+      admitFromWaitlist(session.id, session.day, person.userId!),
+    );
   };
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
@@ -104,7 +135,7 @@ export function SessionRosterSheet({
 
           <View style={styles.head}>
             <View style={styles.headText}>
-              <Text style={[styles.eyebrow, { color: c.accent }]}>SÉANCE</Text>
+              <Text style={[styles.eyebrow, { color: c.accent }]}>APPEL</Text>
               <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
               <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
             </View>
@@ -154,15 +185,21 @@ export function SessionRosterSheet({
                     <Text style={[styles.sectionLabel, { color: c.text }]}>Inscrits</Text>
                     <Text style={[styles.capacity, { color: c.text }]}>
                       {session.capacity == null
-                        ? String(booked.length)
-                        : `${booked.length} / ${session.capacity}`}
+                        ? `${presentCount} présent${presentCount > 1 ? 's' : ''}`
+                        : `${presentCount} présent${presentCount > 1 ? 's' : ''} · ${occupying} / ${session.capacity}`}
                     </Text>
                   </View>
                   {booked.length === 0 ? (
                     <Text style={[styles.emptyInline, { color: c.muted }]}>Aucun inscrit</Text>
                   ) : (
                     booked.map((person, index) => (
-                      <PersonRow key={`booked-${person.displayName}-${index}`} person={person} />
+                      <BookedRow
+                        key={person.userId ?? `trial-${person.displayName}-${index}`}
+                        person={person}
+                        busy={busyId != null}
+                        onPresent={() => setAttendance(person, 'present')}
+                        onAbsent={() => setAttendance(person, 'absent')}
+                      />
                     ))
                   )}
                 </View>
@@ -176,7 +213,14 @@ export function SessionRosterSheet({
                     <Text style={[styles.emptyInline, { color: c.muted }]}>Personne en attente</Text>
                   ) : (
                     waitlist.map((person, index) => (
-                      <PersonRow key={`wait-${person.displayName}-${index}`} person={person} rank={index + 1} />
+                      <WaitlistRow
+                        key={person.userId ?? `wait-${person.displayName}-${index}`}
+                        person={person}
+                        rank={index + 1}
+                        canAdmit={hasRoom && Boolean(person.userId)}
+                        busy={busyId != null}
+                        onAdmit={() => admit(person)}
+                      />
                     ))
                   )}
                 </View>
@@ -189,17 +233,117 @@ export function SessionRosterSheet({
   );
 }
 
-function PersonRow({ person, rank }: { person: RosterEntry; rank?: number }) {
+function BookedRow({
+  person,
+  busy,
+  onPresent,
+  onAbsent,
+}: {
+  person: RosterEntry;
+  busy: boolean;
+  onPresent: () => void;
+  onAbsent: () => void;
+}) {
+  const c = useBrand();
+  const isTrial = !person.userId;
+  const present = person.attendance === 'present';
+  const absent = person.attendance === 'absent';
+
+  return (
+    <View style={styles.personRow}>
+      <Avatar name={person.displayName} uri={person.avatarUrl} size={36} />
+      <View style={styles.personText}>
+        <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
+          {person.displayName}
+        </Text>
+        {isTrial ? (
+          <Text style={[styles.personHint, { color: c.muted }]}>Essai</Text>
+        ) : present ? (
+          <Text style={[styles.personHint, { color: SUCCESS }]}>Présent</Text>
+        ) : absent ? (
+          <Text style={[styles.personHint, { color: c.danger }]}>Absent</Text>
+        ) : (
+          <Text style={[styles.personHint, { color: c.muted }]}>Pas encore d’appel</Text>
+        )}
+      </View>
+      {!isTrial ? (
+        <View style={styles.actions}>
+          <HapticPressable
+            accessibilityRole="button"
+            accessibilityLabel="Présent"
+            disabled={busy}
+            onPress={onPresent}
+            style={[
+              styles.actionBtn,
+              {
+                backgroundColor: present ? SUCCESS : c.raised,
+                borderColor: present ? SUCCESS : c.border,
+                opacity: busy ? 0.6 : 1,
+              },
+            ]}>
+            <AppIcon icon={Check} size={16} color={present ? '#fff' : c.text} />
+          </HapticPressable>
+          <HapticPressable
+            accessibilityRole="button"
+            accessibilityLabel="Absent"
+            disabled={busy}
+            onPress={onAbsent}
+            style={[
+              styles.actionBtn,
+              {
+                backgroundColor: absent ? c.danger : c.raised,
+                borderColor: absent ? c.danger : c.border,
+                opacity: busy ? 0.6 : 1,
+              },
+            ]}>
+            <AppIcon icon={X} size={16} color={absent ? '#fff' : c.text} />
+          </HapticPressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function WaitlistRow({
+  person,
+  rank,
+  canAdmit,
+  busy,
+  onAdmit,
+}: {
+  person: RosterEntry;
+  rank: number;
+  canAdmit: boolean;
+  busy: boolean;
+  onAdmit: () => void;
+}) {
   const c = useBrand();
   return (
     <View style={styles.personRow}>
-      {rank != null ? (
-        <Text style={[styles.rank, { color: c.muted }]}>{rank}</Text>
-      ) : null}
+      <Text style={[styles.rank, { color: c.muted }]}>{rank}</Text>
       <Avatar name={person.displayName} uri={person.avatarUrl} size={36} />
       <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
         {person.displayName}
       </Text>
+      <HapticPressable
+        accessibilityRole="button"
+        accessibilityLabel="Faire entrer"
+        accessibilityState={{ disabled: !canAdmit || busy }}
+        disabled={!canAdmit || busy}
+        onPress={onAdmit}
+        style={[
+          styles.admitBtn,
+          softShadow,
+          {
+            backgroundColor: canAdmit ? c.primary : c.raised,
+            opacity: busy ? 0.6 : 1,
+          },
+        ]}>
+        <AppIcon icon={UserPlus} size={14} color={canAdmit ? c.onPrimary : c.muted} />
+        <Text style={[styles.admitLabel, { color: canAdmit ? c.onPrimary : c.muted }]}>
+          Faire entrer
+        </Text>
+      </HapticPressable>
     </View>
   );
 }
@@ -310,6 +454,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: Spacing.XXS,
+    gap: Spacing.S,
   },
   sectionLabel: {
     fontFamily: font.semibold,
@@ -317,15 +462,21 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.SEMI_BOLD,
   },
   capacity: {
+    flexShrink: 1,
     fontFamily: font.semibold,
-    fontSize: FontSize.S,
+    fontSize: FontSize.XS,
     fontWeight: FontWeight.SEMI_BOLD,
+    textAlign: 'right',
   },
   personRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.S,
-    minHeight: 44,
+    minHeight: 52,
+  },
+  personText: {
+    flex: 1,
+    gap: 2,
   },
   rank: {
     width: 20,
@@ -339,6 +490,35 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: FontSize.S,
     fontWeight: FontWeight.MEDIUM,
+  },
+  personHint: {
+    fontFamily: font.regular,
+    fontSize: FontSize.XXS + 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: Spacing.XS,
+  },
+  actionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.FULL,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  admitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.S,
+    minHeight: 36,
+    borderRadius: BorderRadius.L,
+  },
+  admitLabel: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.XXS + 1,
+    fontWeight: FontWeight.SEMI_BOLD,
   },
   empty: {
     textAlign: 'center',

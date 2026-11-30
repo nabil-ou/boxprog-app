@@ -150,6 +150,8 @@ function RootStack() {
         <Stack.Protected guard={!recovering && access === 'active'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="communications" />
+          <Stack.Screen name="reservations" />
+
           <Stack.Screen
             name="chrono-run"
             options={{

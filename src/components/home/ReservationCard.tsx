@@ -1,15 +1,20 @@
-import { Check } from 'lucide-react-native';
+import { Check, Clock } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
 import type { MockReservation } from '@/components/home/mock';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
+import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, tint } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
+
+const SUCCESS = '#16A34A';
+const WAITING = '#EA580C';
 
 export function ReservationCard({ item, onPress }: { item: MockReservation; onPress?: () => void }) {
   const c = useBrand();
-
+  const confirmed = item.status === 'Confirmé';
+  const statusColor = confirmed ? SUCCESS : WAITING;
+  const statusIcon = confirmed ? Check : Clock;
   return (
     <HapticPressable
       accessibilityRole="button"
@@ -18,9 +23,9 @@ export function ReservationCard({ item, onPress }: { item: MockReservation; onPr
         styles.card,
         softShadow,
         {
-          backgroundColor: c.surface,
-          borderColor: c.border,
-          borderLeftColor: c.accent,
+          backgroundColor: confirmed ? c.surface : tint(WAITING, 0.92, c.surface),
+          borderColor: confirmed ? c.border : tint(WAITING, 0.7, c.border),
+          borderLeftColor: statusColor,
           opacity: pressed ? 0.92 : 1,
         },
       ]}>
@@ -29,8 +34,8 @@ export function ReservationCard({ item, onPress }: { item: MockReservation; onPr
           <Text style={[styles.tagText, { color: c.onPrimary }]}>{item.tag}</Text>
         </View>
         <View style={styles.status}>
-          <AppIcon icon={Check} size={14} color={item.status === 'Confirmé' ? '#16A34A' : c.accent} />
-          <Text style={[styles.statusText, { color: item.status === 'Confirmé' ? '#16A34A' : c.accent }]}>{item.status}</Text>
+          <AppIcon icon={statusIcon} size={14} color={statusColor} />
+          <Text style={[styles.statusText, { color: statusColor }]}>{item.status}</Text>
         </View>
       </View>
 
@@ -70,11 +75,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   status: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 4,
+    minWidth: 0,
   },
   statusText: {
+    flexShrink: 1,
     fontFamily: font.medium,
     fontSize: FontSize.XXS,
     fontWeight: FontWeight.MEDIUM,

@@ -71,9 +71,31 @@ export default function BookSessionScreen() {
   const dayLabel = day === today ? 'Aujourd’hui' : longDate(day);
   const open = selected ? shown.find((s) => s.id === selected.id && s.day === selected.day) ?? selected : null;
 
-  const change = async (fn: (slotId: string, day: string) => Promise<void>, session: Session) => {
+  const onBooked = async (session: Session) => {
     try {
-      await fn(session.id, session.day);
+      const status = await bookClass(session.id, session.day);
+      await reload();
+      if (status === 'waitlist') {
+        Alert.alert(
+          'Inscrit sur la liste d’attente',
+          `Tu es inscrit sur la liste d’attente pour ${session.type} le ${longDate(session.day)} à ${session.start}. Tu n’as pas encore de place : tu seras confirmé si une place se libère.`,
+        );
+      } else {
+        Alert.alert(
+          'Réservation confirmée',
+          `${session.type} le ${longDate(session.day)} à ${session.start}.`,
+        );
+      }
+      return true;
+    } catch (e) {
+      Alert.alert('Réservation impossible', errMsg(e));
+      return false;
+    }
+  };
+
+  const onCancel = async (session: Session) => {
+    try {
+      await cancelClass(session.id, session.day);
       await reload();
       return true;
     } catch (e) {
@@ -141,8 +163,8 @@ export default function BookSessionScreen() {
           key={`${open.id}-${open.day}`}
           session={open}
           onClose={() => setSelected(null)}
-          onBooked={(session) => change(bookClass, session)}
-          onCancel={(session) => change(cancelClass, session)}
+          onBooked={onBooked}
+          onCancel={onCancel}
         />
       ) : null}
     </View>

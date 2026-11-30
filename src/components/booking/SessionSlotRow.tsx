@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Users } from 'lucide-react-native';
+import { Check, ChevronRight, Clock, Users } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -8,6 +8,7 @@ import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, tint } f
 import { useBrand } from '@/providers/BoxProvider';
 
 const SUCCESS = '#16A34A';
+const WAITING = '#EA580C';
 
 export function SessionSlotRow({
   item,
@@ -23,7 +24,11 @@ export function SessionSlotRow({
   const waiting = variant === 'member' && item.status === 'waitlist';
   const full = item.capacity != null && item.booked >= item.capacity;
   const remaining = item.capacity == null ? null : item.capacity - item.booked;
-  const bg = booked ? tint(SUCCESS, 0.9, c.surface) : c.surface;
+  const bg = booked
+    ? tint(SUCCESS, 0.9, c.surface)
+    : waiting
+      ? tint(WAITING, 0.9, c.surface)
+      : c.surface;
 
   const subtitle =
     variant === 'staff' ? (
@@ -34,7 +39,7 @@ export function SessionSlotRow({
             : `${item.booked}/${item.capacity} place${item.capacity > 1 ? 's' : ''}`}
         </Text>
         {item.waitlist > 0 ? (
-          <Text style={[styles.waitlist, { color: c.accent }]}>
+          <Text style={[styles.waitlist, { color: WAITING }]}>
             {item.waitlist} en liste d’attente
           </Text>
         ) : null}
@@ -45,9 +50,12 @@ export function SessionSlotRow({
         <Text style={[styles.bookedLabel, { color: SUCCESS }]}>Réservé</Text>
       </View>
     ) : waiting ? (
-      <Text style={[styles.waitlist, { color: c.accent }]}>Liste d’attente</Text>
+      <View style={styles.statusRow}>
+        <AppIcon icon={Clock} size={14} color={WAITING} />
+        <Text style={[styles.bookedLabel, { color: WAITING }]}>Inscrit en liste d’attente</Text>
+      </View>
     ) : full ? (
-      <Text style={[styles.waitlist, { color: c.accent }]}>Complet · liste d’attente</Text>
+      <Text style={[styles.waitlist, { color: WAITING }]}>Complet · liste d’attente</Text>
     ) : remaining == null ? (
       <Text style={[styles.spots, { color: c.muted }]}>Ouvert</Text>
     ) : (
@@ -65,7 +73,11 @@ export function SessionSlotRow({
         softShadow,
         {
           backgroundColor: bg,
-          borderColor: booked ? tint(SUCCESS, 0.7, c.border) : c.border,
+          borderColor: booked
+            ? tint(SUCCESS, 0.7, c.border)
+            : waiting
+              ? tint(WAITING, 0.7, c.border)
+              : c.border,
           opacity: pressed ? 0.92 : 1,
         },
       ]}>

@@ -107,9 +107,10 @@ export function loadMyBookings(boxId: string) {
   return rows(supabase.rpc('my_bookings', { p_box: boxId }));
 }
 
-export async function bookClass(slotId: string, day: string) {
-  const { error } = await supabase.rpc('book_class', { p_slot: slotId, p_day: day });
+export async function bookClass(slotId: string, day: string): Promise<'booked' | 'waitlist'> {
+  const { data, error } = await supabase.rpc('book_class', { p_slot: slotId, p_day: day });
   if (error) throw error;
+  return data === 'waitlist' ? 'waitlist' : 'booked';
 }
 
 export async function cancelClass(slotId: string, day: string) {
@@ -119,16 +120,23 @@ export async function cancelClass(slotId: string, day: string) {
 
 export type RosterStatus = 'booked' | 'waitlist';
 
+export type AttendanceState = 'present' | 'absent';
+
 export type RosterEntry = {
+  /** Null pour un essai (pas d’appel). */
+  userId: string | null;
   displayName: string;
   avatarUrl: string | null;
   status: RosterStatus;
+  attendance: AttendanceState | null;
 };
 
 type RosterRow = {
+  user_id: string | null;
   display_name: string | null;
   avatar_url: string | null;
   status: string;
+  attendance: string | null;
 };
 
 /** Liste des inscrits et de la liste d’attente — réservée au staff (RPC session_roster). */
@@ -139,11 +147,41 @@ export async function loadRoster(slotId: string, day: string): Promise<RosterEnt
     .map((r) => {
       const status = r.status === 'waitlist' ? 'waitlist' : r.status === 'booked' ? 'booked' : null;
       if (!status) return null;
+      const attendance =
+        r.attendance === 'present' || r.attendance === 'absent' ? r.attendance : null;
       return {
+        userId: r.user_id,
         displayName: r.display_name?.trim() || 'Adhérent',
         avatarUrl: r.avatar_url,
         status,
+        attendance,
       } satisfies RosterEntry;
     })
     .filter((r): r is RosterEntry => r != null);
+}
+
+/** Appel staff : marque un inscrit présent ou absent. */
+export async function markAttendance(
+  slotId: string,
+  day: string,
+  userId: string,
+  state: AttendanceState,
+) {
+  const { error } = await supabase.rpc('mark_attendance', {
+    p_slot: slotId,
+    p_day: day,
+    p_user: userId,
+    p_state: state,
+  });
+  if (error) throw error;
+}
+
+/** Fait entrer un adhérent de la liste d’attente (booked + present) s’il reste une place. */
+export async function admitFromWaitlist(slotId: string, day: string, userId: string) {
+  const { error } = await supabase.rpc('admit_from_waitlist', {
+    p_slot: slotId,
+    p_day: day,
+    p_user: userId,
+  });
+  if (error) throw error;
 }
