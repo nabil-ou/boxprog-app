@@ -111,8 +111,10 @@ export function SessionDetailSheet({
   };
 
   const goToWod = () => {
+    const params: { day: string; trackId?: string } = { day: session.day };
+    if (session.trackId) params.trackId = session.trackId;
     close();
-    router.push('/(tabs)/wod');
+    router.push({ pathname: '/(tabs)/wod', params });
   };
 
   const cta =

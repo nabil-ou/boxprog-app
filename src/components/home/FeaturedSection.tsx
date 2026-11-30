@@ -16,8 +16,7 @@ export function FeaturedSection() {
   const box = useActiveBox();
   const { items, error } = useCommunications(box.id);
   const featured = (items ?? []).slice(0, HOME_FEATURED_LIMIT).map((item) => toFeatured(item, box.name));
-
-  if (!error && (items === null || items.length === 0)) return null;
+  const loading = items === null && !error;
 
   return (
     <View style={styles.section}>
@@ -35,8 +34,10 @@ export function FeaturedSection() {
         ) : null}
       </View>
 
-      {error ? (
+      {loading ? null : error ? (
         <Text style={[styles.empty, { color: c.muted }]}>{error}</Text>
+      ) : featured.length === 0 ? (
+        <Text style={[styles.empty, { color: c.muted }]}>Tu es à jour — rien de nouveau pour l’instant.</Text>
       ) : (
         <View style={styles.list}>
           {featured.map((item) => (

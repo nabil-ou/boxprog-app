@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppDrawer } from '@/components/AppDrawer';
@@ -32,11 +32,24 @@ export default function WodScreen() {
   const c = useBrand();
   const t = textStyles(c);
   const today = todayIso();
+  const params = useLocalSearchParams<{ day?: string; trackId?: string }>();
   const [day, setDay] = useState(today);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [sheetBlock, setSheetBlock] = useState<Block | null>(null);
   const memberLevel = boxLevel(box, box.my_level);
+
+  const paramDay = typeof params.day === 'string' ? params.day : Array.isArray(params.day) ? params.day[0] : undefined;
+  const paramTrackId =
+    typeof params.trackId === 'string' ? params.trackId : Array.isArray(params.trackId) ? params.trackId[0] : undefined;
+
+  useEffect(() => {
+    if (paramDay) setDay(paramDay);
+    if (paramTrackId) {
+      setSelectedTrackId(paramTrackId);
+      storeTrackId(box.id, paramTrackId);
+    }
+  }, [paramDay, paramTrackId, box.id]);
 
   const monday = mondayOf(day);
   const { tracks } = useTracks(box.id, session?.user.id);

@@ -8,6 +8,8 @@ export type Session = {
   id: string;
   day: string;
   type: string;
+  /** Piste liée au créneau (pour ouvrir la bonne prog depuis une réservation). */
+  trackId: string | null;
   start: string;
   end: string;
   booked: number;
@@ -23,6 +25,7 @@ type SessionRow = {
   id: string;
   day: string;
   track_name: string;
+  track_id?: string | null;
   start_time: string;
   end_time: string;
   capacity: number | null;
@@ -52,7 +55,7 @@ export function isSessionUpcoming(day: string, start: string, now = new Date()):
   return start >= nowHm;
 }
 
-function toSession(r: SessionRow): Session {
+function toSession(r: SessionRow, trackId: string | null = null): Session {
   const capacity = r.capacity;
   const booked = Number(r.booked) || 0;
   const waitlist = Number(r.waitlist) || 0;
@@ -64,6 +67,7 @@ function toSession(r: SessionRow): Session {
     id: r.id,
     day: String(r.day).slice(0, 10),
     type: r.track_name,
+    trackId: r.track_id ?? trackId,
     start: hm(r.start_time),
     end: hm(r.end_time),
     booked,
@@ -76,10 +80,23 @@ function toSession(r: SessionRow): Session {
   };
 }
 
+/** Les RPC exposent le libellé affiché, pas toujours le track_id — on le complète via class_slots. */
+async function attachTrackIds(list: SessionRow[]): Promise<Session[]> {
+  const missing = [...new Set(list.filter((r) => !r.track_id).map((r) => r.id))];
+  const byId = new Map<string, string>();
+  if (missing.length) {
+    const { data } = await supabase.from('class_slots').select('id, track_id').in('id', missing);
+    for (const row of data || []) {
+      if (row.track_id) byId.set(row.id, row.track_id);
+    }
+  }
+  return list.map((r) => toSession(r, r.track_id ?? byId.get(r.id) ?? null));
+}
+
 async function rows(call: PromiseLike<{ data: unknown; error: { message?: string } | null }>): Promise<Session[]> {
   const { data, error } = await call;
   if (error) throw error;
-  return ((data || []) as SessionRow[]).map(toSession);
+  return attachTrackIds((data || []) as SessionRow[]);
 }
 
 export function loadSessions(boxId: string, day: string) {
