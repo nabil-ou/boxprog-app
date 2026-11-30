@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CalendarDays, Check, Timer, User } from 'lucide-react-native';
+import { CalendarDays, Check, User } from 'lucide-react-native';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,7 +31,7 @@ export function AppDrawer({
   const showTracks = Boolean(tracks?.length && onSelectTrack);
   const isStaff = Boolean(box.my_role && STAFF_ROLES.has(box.my_role));
 
-  const go = (href: '/(tabs)/planning' | '/(tabs)/chrono' | '/(tabs)/profil') => {
+  const go = (href: '/(tabs)/planning' | '/(tabs)/profil') => {
     onClose();
     router.push(href);
   };
@@ -69,16 +69,6 @@ export function AppDrawer({
                 <Text style={[styles.name, { color: c.text }]}>Planning</Text>
               </HapticPressable>
             ) : null}
-            <HapticPressable
-              accessibilityRole="button"
-              onPress={() => go('/(tabs)/chrono')}
-              style={({ pressed }) => [
-                styles.row,
-                { backgroundColor: pressed ? c.raised : 'transparent', opacity: pressed ? 0.9 : 1 },
-              ]}>
-              <AppIcon icon={Timer} size={18} color={c.primary} />
-              <Text style={[styles.name, { color: c.text }]}>Chrono</Text>
-            </HapticPressable>
             <HapticPressable
               accessibilityRole="button"
               onPress={() => go('/(tabs)/profil')}

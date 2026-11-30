@@ -117,7 +117,7 @@ export default function CommunityScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Communauté" onOpenMenu={() => setDrawerOpen(true)} />
+      <PrimaryHeader title="Leaderboard" onOpenMenu={() => setDrawerOpen(true)} />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
