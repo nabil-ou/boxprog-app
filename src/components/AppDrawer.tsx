@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { CalendarDays, Check, Timer, User } from 'lucide-react-native';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -50,6 +50,11 @@ export function AppDrawer({
               borderRightColor: c.border,
             },
           ]}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}>
           <Text style={t.titleSection}>Menu</Text>
           <View style={styles.list}>
             {isStaff ? (
@@ -125,6 +130,7 @@ export function AppDrawer({
               </View>
             </>
           ) : null}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -148,8 +154,13 @@ const styles = StyleSheet.create({
     width: '78%',
     maxWidth: 320,
     paddingHorizontal: Spacing.M,
-    gap: Spacing.XS,
     borderRightWidth: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    gap: Spacing.XS,
   },
   list: {
     gap: Spacing.XXS,
