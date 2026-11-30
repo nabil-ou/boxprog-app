@@ -43,6 +43,8 @@ export interface BoxPublic {
   my_sex: 'F' | 'H' | null;
   my_level: Level | null;
   my_premium: boolean | null;
+  /** Absent tant que la migration n'est pas appliquée : public. */
+  my_profile_public?: boolean | null;
 }
 
 export type CycleMode = 'general' | 'own' | 'none';

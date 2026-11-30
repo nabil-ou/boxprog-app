@@ -33,6 +33,7 @@ export type RewardEntry = {
 
 export type RankEntry = {
   rank: number;
+  userId: string;
   displayName: string;
   avatarUrl: string | null;
   sessions: number;
@@ -110,6 +111,7 @@ type RewardRow = {
 
 type RankRow = {
   rank: number;
+  user_id?: string | null;
   display_name: string | null;
   avatar_url: string | null;
   sessions: number;
@@ -157,6 +159,7 @@ export async function loadRanks(boxId: string, period: RankPeriod): Promise<Rank
   if (error) throw error;
   return ((data || []) as RankRow[]).map((r) => ({
     rank: Number(r.rank) || 0,
+    userId: r.user_id ?? '',
     displayName: r.display_name?.trim() || 'Adhérent',
     avatarUrl: r.avatar_url,
     sessions: Number(r.sessions) || 0,

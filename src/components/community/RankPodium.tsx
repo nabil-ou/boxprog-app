@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { Avatar } from '@/components/Avatar';
+import { HapticPressable } from '@/components/HapticPressable';
 import { sessionsLabel, type RankEntry } from '@/lib/bookingStats';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, onColor } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -13,7 +14,15 @@ const STEP = [70, 52, 40] as const;
 const ORDER = [1, 0, 2] as const;
 
 /** `top` : les trois premiers, dans l'ordre (null = place libre). */
-export function RankPodium({ title, top }: { title: string; top: (RankEntry | null)[] }) {
+export function RankPodium({
+  title,
+  top,
+  onSelect,
+}: {
+  title: string;
+  top: (RankEntry | null)[];
+  onSelect?: (entry: RankEntry) => void;
+}) {
   const c = useBrand();
   const line = mix(c.primary, c.onPrimary, 0.25);
   const empty = top.every((e) => !e);
@@ -30,8 +39,9 @@ export function RankPodium({ title, top }: { title: string; top: (RankEntry | nu
             const entry = top[place] ?? null;
             const size = SIZE[place];
             const medal = MEDALS[place];
-            return (
-              <View key={place} style={styles.column}>
+            const open = entry?.userId && onSelect ? () => onSelect(entry) : undefined;
+            const column = (
+              <>
                 {place === 0 ? <Rays color={medal} /> : null}
                 <View style={styles.avatarWrap}>
                   {entry ? (
@@ -70,7 +80,18 @@ export function RankPodium({ title, top }: { title: string; top: (RankEntry | nu
                     <Text style={[styles.sessions, { color: c.accent }]}>{sessionsLabel(entry.sessions)}</Text>
                   ) : null}
                 </View>
-              </View>
+              </>
+            );
+            if (!open) return <View key={place} style={styles.column}>{column}</View>;
+            return (
+              <HapticPressable
+                key={place}
+                accessibilityRole="button"
+                accessibilityLabel={`Voir le profil de ${entry?.displayName ?? ''}`}
+                onPress={open}
+                style={styles.column}>
+                {column}
+              </HapticPressable>
             );
           })}
         </View>

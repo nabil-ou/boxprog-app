@@ -12,6 +12,7 @@ import { FormError } from '@/components/FormError';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SettingsRow } from '@/components/profile/SettingsRow';
 import { openAppSettings } from '@/lib/avatar';
+import { tapLight } from '@/lib/haptics';
 import {
   ensureReminderPermission,
   formatReminderTime,
@@ -50,11 +51,13 @@ export default function SettingsScreen() {
   const [reminder, setReminder] = useState<ReminderPref>(loadReminder);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [profilePublic, setProfilePublic] = useState(box.my_profile_public !== false);
 
   const { my_level: myLevel, elite_level: eliteLevel } = box;
   useEffect(() => setLevel(boxLevel({ elite_level: eliteLevel }, myLevel)), [myLevel, eliteLevel]);
   useEffect(() => setSex(box.my_sex ?? ''), [box.my_sex]);
   useEffect(() => setName(box.my_display_name || ''), [box.my_display_name]);
+  useEffect(() => setProfilePublic(box.my_profile_public !== false), [box.my_profile_public]);
 
   const userId = session?.user.id;
 
@@ -88,6 +91,25 @@ export default function SettingsScreen() {
       .eq('user_id', userId);
     if (updateError) {
       setSex(previous);
+      setError(errMsg(updateError));
+      return;
+    }
+    reload();
+  };
+
+  const chooseProfilePublic = async (next: boolean) => {
+    if (!userId || next === profilePublic) return;
+    tapLight();
+    const previous = profilePublic;
+    setProfilePublic(next);
+    setError(null);
+    const { error: updateError } = await supabase
+      .from('memberships')
+      .update({ profile_public: next })
+      .eq('box_id', box.id)
+      .eq('user_id', userId);
+    if (updateError) {
+      setProfilePublic(previous);
       setError(errMsg(updateError));
       return;
     }
@@ -215,6 +237,22 @@ export default function SettingsScreen() {
             <Text style={[styles.label, { color: c.text }]}>Niveau par défaut</Text>
             <Text style={[styles.hint, { color: c.muted }]}>La séance du jour s’ouvrira à ce niveau.</Text>
             <Segment options={boxLevels(box).map((l) => ({ value: l, label: l }))} value={level} onChange={chooseLevel} />
+          </View>
+          <View style={styles.switchRow}>
+            <View style={styles.flex}>
+              <Text style={[styles.label, { color: c.text }]}>Profil public</Text>
+              <Text style={[styles.hint, { color: c.muted }]}>
+                Les adhérents de la box voient tes PR et tes badges. Désactive pour les masquer : seuls ton nom et ta
+                photo restent visibles.
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Profil public"
+              value={profilePublic}
+              onValueChange={chooseProfilePublic}
+              trackColor={{ false: c.border, true: c.accent }}
+              thumbColor="#FFFFFF"
+            />
           </View>
           <FormError message={error} />
         </Section>

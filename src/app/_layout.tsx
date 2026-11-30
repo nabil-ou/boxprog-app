@@ -159,6 +159,7 @@ function RootStack() {
               contentStyle: { backgroundColor: LED.bg },
             }}
           />
+          <Stack.Screen name="adherent" />
           <Stack.Screen
             name="scores/[blockId]"
             options={{

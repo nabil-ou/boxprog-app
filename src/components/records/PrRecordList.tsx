@@ -23,11 +23,14 @@ export function PrRecordList({
   title,
   groups,
   values,
+  onOpen,
 }: {
   title: string;
   groups: { family: PrFamily; items: PrMovement[] }[];
   /** Meilleure valeur déjà enregistrée, par id de mouvement. */
   values: Record<string, number>;
+  /** Remplace l’ouverture de la fiche perso. */
+  onOpen?: (movementId: string) => void;
 }) {
   const c = useBrand();
 
@@ -65,7 +68,7 @@ export function PrRecordList({
               <HapticPressable
                 key={m.id}
                 accessibilityRole="button"
-                onPress={() => router.push(`/(tabs)/records/${m.id}`)}
+                onPress={() => (onOpen ? onOpen(m.id) : router.push(`/(tabs)/records/${m.id}`))}
                 style={({ pressed }) => [
                   styles.row,
                   !last && {

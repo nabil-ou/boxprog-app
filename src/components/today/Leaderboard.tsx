@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Flame } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -79,35 +80,41 @@ export function Leaderboard({
                   i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
                   isMe && { backgroundColor: tint(c.primary, 0.94, c.background) },
                 ]}>
-                <Text
-                  style={[
-                    styles.rank,
-                    {
-                      color: rank === 1 ? c.accent : c.muted,
-                      fontFamily: font.semibold,
-                      fontVariant: ['tabular-nums'],
-                    },
-                  ]}>
-                  {rank}
-                </Text>
-                <View style={styles.meta}>
-                  <View style={styles.nameRow}>
-                    <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                      {name}
-                      {isMe ? ' (toi)' : ''}
-                    </Text>
-                    <View style={[styles.tag, { backgroundColor: c.raised }]}>
-                      <Text style={[styles.tagText, { color: c.muted }]}>{r.level}</Text>
+                <HapticPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Voir le profil de ${name}`}
+                  onPress={() => router.push(`/adherent/${r.user_id}`)}
+                  style={styles.main}>
+                  <Text
+                    style={[
+                      styles.rank,
+                      {
+                        color: rank === 1 ? c.accent : c.muted,
+                        fontFamily: font.semibold,
+                        fontVariant: ['tabular-nums'],
+                      },
+                    ]}>
+                    {rank}
+                  </Text>
+                  <View style={styles.meta}>
+                    <View style={styles.nameRow}>
+                      <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+                        {name}
+                        {isMe ? ' (toi)' : ''}
+                      </Text>
+                      <View style={[styles.tag, { backgroundColor: c.raised }]}>
+                        <Text style={[styles.tagText, { color: c.muted }]}>{r.level}</Text>
+                      </View>
                     </View>
                   </View>
-                </View>
-                <Text
-                  style={[
-                    styles.value,
-                    { color: c.text, fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
-                  ]}>
-                  {showScore(scoreType, r.value)}
-                </Text>
+                  <Text
+                    style={[
+                      styles.value,
+                      { color: c.text, fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
+                    ]}>
+                    {showScore(scoreType, r.value)}
+                  </Text>
+                </HapticPressable>
                 {isMe ? (
                   <View style={styles.bumpBtn}>
                     <AppIcon icon={Flame} size={14} color={c.muted} />
@@ -145,9 +152,15 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  main: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.XS,
     paddingVertical: Spacing.S,
-    paddingHorizontal: Spacing.S,
+    paddingLeft: Spacing.S,
   },
   rank: {
     width: 28,
@@ -190,6 +203,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 4,
+    paddingRight: Spacing.S,
+    paddingVertical: Spacing.S,
   },
   bumpCount: {
     fontSize: FontSize.XS,

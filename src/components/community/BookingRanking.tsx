@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { HapticPressable } from '@/components/HapticPressable';
 import type { RankEntry } from '@/lib/bookingStats';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, textStyles, tint } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
 /** Classement hors podium. */
-export function BookingRanking({ rows }: { rows: RankEntry[] }) {
+export function BookingRanking({ rows, onSelect }: { rows: RankEntry[]; onSelect?: (entry: RankEntry) => void }) {
   const c = useBrand();
   const t = textStyles(c);
   if (!rows.length) return null;
@@ -20,9 +21,14 @@ export function BookingRanking({ rows }: { rows: RankEntry[] }) {
       <View style={[styles.list, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
         {rows.map((r, i) => {
           const ranked = r.sessions > 0;
+          const open = r.userId && onSelect ? () => onSelect(r) : undefined;
           return (
-            <View
-              key={`${r.rank}-${r.displayName}-${i}`}
+            <HapticPressable
+              key={r.userId || `${r.rank}-${r.displayName}-${i}`}
+              accessibilityRole={open ? 'button' : undefined}
+              accessibilityLabel={open ? `Voir le profil de ${r.displayName}` : undefined}
+              disabled={!open}
+              onPress={open}
               style={[
                 styles.row,
                 i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
@@ -35,7 +41,7 @@ export function BookingRanking({ rows }: { rows: RankEntry[] }) {
                 {r.isMe ? ' (toi)' : ''}
               </Text>
               <Text style={[styles.value, { color: ranked ? c.text : c.muted }]}>{r.sessions}</Text>
-            </View>
+            </HapticPressable>
           );
         })}
       </View>

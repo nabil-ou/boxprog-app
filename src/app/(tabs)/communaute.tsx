@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Info, MessageCircle } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -196,9 +196,20 @@ function RankingTab({ boxId }: { boxId: string }) {
         <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.L }} />
       ) : (
         <>
-          <RankPodium title={podiumTitle(period)} top={top} />
+          <RankPodium
+            title={podiumTitle(period)}
+            top={top}
+            onSelect={(entry) => {
+              if (entry.userId) router.push(`/adherent/${entry.userId}`);
+            }}
+          />
           {me ? <MyRankCard entry={me} /> : null}
-          <BookingRanking rows={rest} />
+          <BookingRanking
+            rows={rest}
+            onSelect={(entry) => {
+              if (entry.userId) router.push(`/adherent/${entry.userId}`);
+            }}
+          />
         </>
       )}
     </ScrollView>
