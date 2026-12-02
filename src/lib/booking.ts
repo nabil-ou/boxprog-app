@@ -19,6 +19,8 @@ export type Session = {
   coachName: string;
   coachAvatarUrl: string | null;
   hasProgramming: boolean;
+  /** Résultat de l’appel staff (historique) ; null tant que l’appel n’est pas fait. */
+  attendance: AttendanceState | null;
 };
 
 type SessionRow = {
@@ -35,6 +37,7 @@ type SessionRow = {
   coach_name: string | null;
   coach_avatar_url: string | null;
   has_programming: boolean;
+  attendance?: string | null;
 };
 
 const hm = (t: string) => t.slice(0, 5);
@@ -77,6 +80,7 @@ function toSession(r: SessionRow, trackId: string | null = null): Session {
     coachName: r.coach_name?.trim() || '',
     coachAvatarUrl: r.coach_avatar_url,
     hasProgramming: Boolean(r.has_programming),
+    attendance: r.attendance === 'present' || r.attendance === 'absent' ? r.attendance : null,
   };
 }
 
@@ -105,6 +109,11 @@ export function loadSessions(boxId: string, day: string) {
 
 export function loadMyBookings(boxId: string) {
   return rows(supabase.rpc('my_bookings', { p_box: boxId }));
+}
+
+/** Réservations dont la séance a commencé, de la plus récente à la plus ancienne. */
+export function loadMyBookingHistory(boxId: string) {
+  return rows(supabase.rpc('my_booking_history', { p_box: boxId }));
 }
 
 export async function bookClass(slotId: string, day: string): Promise<'booked' | 'waitlist'> {

@@ -33,11 +33,14 @@ export function SessionDetailSheet({
   onClose,
   onBooked,
   onCancel,
+  readOnly = false,
 }: {
   session: Session;
   onClose: () => void;
   onBooked?: Done;
   onCancel?: Done;
+  /** Séance passée : consultation seule, sans réserver ni se désinscrire. */
+  readOnly?: boolean;
 }) {
   const c = useBrand();
   const t = textStyles(c);
@@ -155,7 +158,7 @@ export function SessionDetailSheet({
             danger: false,
           };
 
-  const ctaButton = (
+  const ctaButton = readOnly ? null : (
     <HapticPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: cta.disabled }}
@@ -250,7 +253,7 @@ export function SessionDetailSheet({
 
             <View style={[styles.divider, { backgroundColor: c.border }]} />
 
-            {session.status === 'booked' ? (
+            {readOnly ? null : session.status === 'booked' ? (
               <View style={[styles.myStatus, { backgroundColor: tint(SUCCESS, 0.88, c.raised) }]}>
                 <AppIcon icon={Check} size={18} color={SUCCESS} />
                 <View style={styles.myStatusText}>
@@ -277,7 +280,7 @@ export function SessionDetailSheet({
                   {session.capacity == null ? session.booked : `${session.booked} / ${session.capacity}`}
                 </Text>
               </View>
-              {session.status === 'booked' || session.status === 'waitlist' ? null : session.status === 'full' ? (
+              {readOnly || session.status === 'booked' || session.status === 'waitlist' ? null : session.status === 'full' ? (
                 <Text style={[styles.spotsWarn, { color: WAITING }]}>Complet · liste d’attente</Text>
               ) : remaining == null ? (
                 <Text style={[styles.spotsOk, { color: SUCCESS }]}>Ouvert</Text>
@@ -286,7 +289,7 @@ export function SessionDetailSheet({
                   {remaining} place{remaining > 1 ? 's' : ''} disponible{remaining > 1 ? 's' : ''}
                 </Text>
               )}
-              {session.waitlist > 0 && session.status !== 'waitlist' ? (
+              {readOnly ? null : session.waitlist > 0 && session.status !== 'waitlist' ? (
                 <Text style={[styles.spotsWarn, { color: c.muted }]}>
                   {session.waitlist} en liste d’attente
                 </Text>
@@ -311,12 +314,14 @@ export function SessionDetailSheet({
               </HapticPressable>
             ) : null}
 
-            <View style={styles.infoRow}>
-              <AppIcon icon={Info} size={16} color={c.muted} />
-              <Text style={[styles.infoText, { color: c.muted }]}>
-                Les conditions d’annulation sont précisées par la box.
-              </Text>
-            </View>
+            {readOnly ? null : (
+              <View style={styles.infoRow}>
+                <AppIcon icon={Info} size={16} color={c.muted} />
+                <Text style={[styles.infoText, { color: c.muted }]}>
+                  Les conditions d’annulation sont précisées par la box.
+                </Text>
+              </View>
+            )}
           </ScrollView>
 
           {ctaButton}

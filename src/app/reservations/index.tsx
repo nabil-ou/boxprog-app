@@ -8,17 +8,41 @@ import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { SessionSlotRow } from '@/components/booking/SessionSlotRow';
-import { bookClass, cancelClass, loadMyBookings, type Session } from '@/lib/booking';
+import {
+  bookClass,
+  cancelClass,
+  isSessionUpcoming,
+  loadMyBookingHistory,
+  loadMyBookings,
+  type Session,
+} from '@/lib/booking';
 import { addDays, longDate, todayIso } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, textStyles } from '@/lib/theme';
 import { useBox, useBrand } from '@/providers/BoxProvider';
 
+type DayGroup = { day: string; items: Session[] };
+
 function dayHeading(day: string, today: string): string {
   if (day === today) return 'Aujourd’hui';
   if (day === addDays(today, 1)) return 'Demain';
-  return longDate(day);
+  if (day === addDays(today, -1)) return 'Hier';
+  const label = longDate(day);
+  return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${day.slice(0, 4)}`;
 }
+
+/** Regroupe par jour en gardant l’ordre de la liste reçue. */
+function groupByDay(list: Session[]): DayGroup[] {
+  const groups: DayGroup[] = [];
+  for (const session of list) {
+    const last = groups[groups.length - 1];
+    if (last?.day === session.day) last.items.push(session);
+    else groups.push({ day: session.day, items: [session] });
+  }
+  return groups;
+}
+
+const sameSlot = (a: Session, b: Session) => a.id === b.id && a.day === b.day;
 
 export default function ReservationsScreen() {
   const c = useBrand();
@@ -26,22 +50,23 @@ export default function ReservationsScreen() {
   const insets = useSafeAreaInsets();
   const { box, access } = useBox();
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [selected, setSelected] = useState<Session | null>(null);
+  const [history, setHistory] = useState<Session[]>([]);
+  const [selected, setSelected] = useState<{ session: Session; past: boolean } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const byDay = useMemo(() => {
-    const sorted = [...sessions].sort((a, b) =>
-      a.day === b.day ? a.start.localeCompare(b.start) : a.day.localeCompare(b.day),
-    );
-    const groups: { day: string; items: Session[] }[] = [];
-    for (const session of sorted) {
-      const last = groups[groups.length - 1];
-      if (last?.day === session.day) last.items.push(session);
-      else groups.push({ day: session.day, items: [session] });
-    }
-    return groups;
-  }, [sessions]);
+  const upcoming = useMemo(
+    () =>
+      sessions
+        .filter((s) => isSessionUpcoming(s.day, s.start))
+        .sort((a, b) =>
+          a.day === b.day ? a.start.localeCompare(b.start) : a.day.localeCompare(b.day),
+        ),
+    [sessions],
+  );
+
+  const upcomingByDay = useMemo(() => groupByDay(upcoming), [upcoming]);
+  const historyByDay = useMemo(() => groupByDay(history), [history]);
 
   const today = todayIso();
 
@@ -49,14 +74,18 @@ export default function ReservationsScreen() {
     if (access === 'loading') return;
     if (!box || access !== 'active') {
       setSessions([]);
+      setHistory([]);
       setLoading(false);
       return;
     }
     try {
-      setSessions(await loadMyBookings(box.id));
+      const [next, past] = await Promise.all([loadMyBookings(box.id), loadMyBookingHistory(box.id)]);
+      setSessions(next);
+      setHistory(past);
       setError('');
     } catch (e) {
       setSessions([]);
+      setHistory([]);
       setError(errMsg(e));
     } finally {
       setLoading(false);
@@ -71,7 +100,8 @@ export default function ReservationsScreen() {
 
   const open =
     selected != null
-      ? sessions.find((s) => s.id === selected.id && s.day === selected.day) ?? selected
+      ? (selected.past ? history : upcoming).find((s) => sameSlot(s, selected.session)) ??
+        selected.session
       : null;
 
   const onBooked = async (session: Session) => {
@@ -107,6 +137,21 @@ export default function ReservationsScreen() {
     }
   };
 
+  const renderGroups = (groups: DayGroup[], past: boolean) =>
+    groups.map(({ day, items }) => (
+      <View key={day} style={styles.dayGroup}>
+        <Text style={[t.label, { color: c.muted }]}>{dayHeading(day, today)}</Text>
+        {items.map((item) => (
+          <SessionSlotRow
+            key={`${item.id}-${item.day}`}
+            item={item}
+            variant={past ? 'history' : 'member'}
+            onPress={() => setSelected({ session: item, past })}
+          />
+        ))}
+      </View>
+    ));
+
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
       {loading ? (
@@ -120,44 +165,48 @@ export default function ReservationsScreen() {
           showsVerticalScrollIndicator={false}>
           {error ? (
             <Text style={[t.body, styles.message, { color: c.muted }]}>{error}</Text>
-          ) : byDay.length === 0 ? (
-            <Text style={[t.body, styles.message, { color: c.muted }]}>
-              Aucune réservation à venir.
-            </Text>
           ) : (
-            byDay.map(({ day, items }) => (
-              <View key={day} style={styles.dayGroup}>
-                <Text style={t.titleSection}>{dayHeading(day, today)}</Text>
-                {items.map((item) => (
-                  <SessionSlotRow
-                    key={`${item.id}-${item.day}`}
-                    item={item}
-                    onPress={() => setSelected(item)}
-                  />
-                ))}
+            <>
+              <View style={styles.section}>
+                <Text style={t.titleSection}>À venir</Text>
+                {upcomingByDay.length === 0 ? (
+                  <Text style={[t.body, { color: c.muted }]}>Aucune réservation à venir.</Text>
+                ) : (
+                  renderGroups(upcomingByDay, false)
+                )}
               </View>
-            ))
-          )}
 
-          <HapticPressable
-            accessibilityRole="button"
-            onPress={() => router.push('/(tabs)/reserver')}
-            style={({ pressed }) => [
-              styles.cta,
-              softShadow,
-              { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
-            ]}>
-            <AppIcon icon={Calendar} size={18} color={c.accent} />
-            <Text style={[styles.ctaLabel, { color: c.onPrimary }]}>Réserver une séance</Text>
-            <AppIcon icon={ChevronRight} size={18} color={c.onPrimary} />
-          </HapticPressable>
+              <HapticPressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(tabs)/reserver')}
+                style={({ pressed }) => [
+                  styles.cta,
+                  softShadow,
+                  { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
+                ]}>
+                <AppIcon icon={Calendar} size={18} color={c.accent} />
+                <Text style={[styles.ctaLabel, { color: c.onPrimary }]}>Réserver une séance</Text>
+                <AppIcon icon={ChevronRight} size={18} color={c.onPrimary} />
+              </HapticPressable>
+
+              <View style={styles.section}>
+                <Text style={t.titleSection}>Historique</Text>
+                {historyByDay.length === 0 ? (
+                  <Text style={[t.body, { color: c.muted }]}>Aucune séance passée pour l’instant.</Text>
+                ) : (
+                  renderGroups(historyByDay, true)
+                )}
+              </View>
+            </>
+          )}
         </ScrollView>
       )}
 
-      {open ? (
+      {open && selected ? (
         <SessionDetailSheet
           key={`${open.id}-${open.day}`}
           session={open}
+          readOnly={selected.past}
           onClose={() => setSelected(null)}
           onBooked={onBooked}
           onCancel={onCancel}
@@ -174,6 +223,9 @@ const styles = StyleSheet.create({
     padding: Spacing.M,
     gap: Spacing.L,
   },
+  section: {
+    gap: Spacing.M,
+  },
   dayGroup: {
     gap: Spacing.S,
   },
@@ -184,7 +236,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.M,
   },
   cta: {
-    marginTop: Spacing.XS,
     minHeight: 52,
     borderRadius: BorderRadius.L,
     paddingHorizontal: Spacing.M,

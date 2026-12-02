@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Clock, Users } from 'lucide-react-native';
+import { Check, ChevronRight, Clock, Users, X } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -17,7 +17,7 @@ export function SessionSlotRow({
 }: {
   item: Session;
   onPress?: () => void;
-  variant?: 'member' | 'staff';
+  variant?: 'member' | 'staff' | 'history';
 }) {
   const c = useBrand();
   const booked = variant === 'member' && item.status === 'booked';
@@ -31,7 +31,26 @@ export function SessionSlotRow({
       : c.surface;
 
   const subtitle =
-    variant === 'staff' ? (
+    variant === 'history' ? (
+      item.status === 'waitlist' ? (
+        <View style={styles.statusRow}>
+          <AppIcon icon={Clock} size={14} color={c.muted} />
+          <Text style={[styles.bookedLabel, { color: c.muted }]}>Resté en liste d’attente</Text>
+        </View>
+      ) : item.attendance === 'absent' ? (
+        <View style={styles.statusRow}>
+          <AppIcon icon={X} size={14} color={c.danger} />
+          <Text style={[styles.bookedLabel, { color: c.danger }]}>Absent</Text>
+        </View>
+      ) : item.attendance === 'present' ? (
+        <View style={styles.statusRow}>
+          <AppIcon icon={Check} size={14} color={SUCCESS} />
+          <Text style={[styles.bookedLabel, { color: SUCCESS }]}>Présent</Text>
+        </View>
+      ) : (
+        <Text style={[styles.spots, { color: c.muted }]}>Réservé</Text>
+      )
+    ) : variant === 'staff' ? (
       <>
         <Text style={[styles.spots, { color: c.muted }]}>
           {item.capacity == null

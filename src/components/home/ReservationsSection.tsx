@@ -8,7 +8,7 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { ReservationCard } from '@/components/home/ReservationCard';
 import { reservationFromSession } from '@/components/home/mock';
-import { bookClass, cancelClass, loadMyBookings, type Session } from '@/lib/booking';
+import { bookClass, cancelClass, isSessionUpcoming, loadMyBookings, type Session } from '@/lib/booking';
 import { longDate } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, textStyles } from '@/lib/theme';
@@ -49,8 +49,12 @@ export function ReservationsSection() {
     }, [reload]),
   );
 
-  const cards = useMemo(() => sessions.map(reservationFromSession), [sessions]);
-  const selected = sessions.find((s) => `${s.id}-${s.day}` === selectedId) ?? null;
+  const upcoming = useMemo(
+    () => sessions.filter((s) => isSessionUpcoming(s.day, s.start)),
+    [sessions],
+  );
+  const cards = useMemo(() => upcoming.map(reservationFromSession), [upcoming]);
+  const selected = upcoming.find((s) => `${s.id}-${s.day}` === selectedId) ?? null;
 
   const onBooked = async (session: Session) => {
     try {
