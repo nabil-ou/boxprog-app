@@ -80,7 +80,7 @@ export default function PlanningScreen() {
       <PrimaryHeader title="Planning" back />
 
       <View style={[styles.scrollerBand, { backgroundColor: c.primary }]}>
-        <DateScroller value={day} today={today} minDate={today} onChange={setDay} />
+        <DateScroller value={day} today={today} onChange={setDay} />
       </View>
 
       <View style={styles.dayRow}>
