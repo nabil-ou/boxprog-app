@@ -9,17 +9,19 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { HapticPressable } from '@/components/HapticPressable';
 import Animated, {
   Easing,
+  ReduceMotion,
   interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { AppIcon } from "@/components/AppIcon";
 import { mapBlockToSetup, setupParamsToQuery } from "@/lib/chrono/mapBlock";
@@ -33,6 +35,7 @@ import {
   Spacing,
   font,
   kindColor,
+  mix,
   softShadow,
   tint,
 } from "@/lib/theme";
@@ -51,6 +54,7 @@ import { usePersonalRecords } from "@/providers/RecordsProvider";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const TIP_MS = 220;
+const BLOCK_TOGGLE = { duration: 220, easing: EASE_OUT, reduceMotion: ReduceMotion.System };
 
 function Disclosure({
   label,
@@ -104,7 +108,7 @@ function Disclosure({
 
   const tip = tone === "tip";
   const ink = tip ? c.primary : c.muted;
-  const textStyle = [tip ? styles.tipBody : styles.levelBody, { color: c.text }];
+  const textStyle = [tip ? styles.tipBody : styles.levelBody, { color: mix(c.text, c.muted, 0.5) }];
 
   return (
     <HapticPressable
@@ -185,6 +189,7 @@ export function BlockCard({
   preview?: boolean;
 }) {
   const c = useBrand();
+  const copy = mix(c.text, c.muted, 0.5);
   const subtitle = blockSubtitle(block);
   const { bestByMovement } = usePersonalRecords();
   const versions = singleLevelKind(block.kind)
@@ -216,6 +221,42 @@ export function BlockCard({
   const noteLabel = noteDone ? "Modifier" : "Noter";
   const editFill = tint(c.accent, 0.88, c.background);
   const editBorder = tint(c.accent, 0.55, c.background);
+  const hasDetails = Boolean(plain || sections.length || tip || canNote);
+  const [open, setOpen] = useState(true);
+  const [phase, setPhase] = useState<"idle" | "animating">("idle");
+  const measured = useSharedValue(0);
+  const progress = useSharedValue(1);
+  const resting = open && phase === "idle";
+
+  const finishToggle = useCallback(() => {
+    setPhase("idle");
+  }, []);
+
+  const toggle = () => {
+    if (!hasDetails) return;
+    const next = !open;
+    setOpen(next);
+    setPhase("animating");
+    progress.set(
+      withTiming(next ? 1 : 0, BLOCK_TOGGLE, (finished) => {
+        if (finished) scheduleOnRN(finishToggle);
+      }),
+    );
+  };
+
+  const onContentLayout = (e: LayoutChangeEvent) => {
+    const next = Math.ceil(e.nativeEvent.layout.height);
+    if (next > 0 && Math.abs(next - measured.get()) > 1) measured.set(next);
+  };
+
+  const clipStyle = useAnimatedStyle(() => ({
+    height: progress.get() * measured.get(),
+    overflow: "hidden" as const,
+  }));
+
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${interpolate(progress.get(), [0, 1], [0, 180])}deg` }],
+  }));
 
   return (
     <View
@@ -227,12 +268,35 @@ export function BlockCard({
       <View style={[styles.rail, { backgroundColor: kind }]} />
       <View style={styles.inner}>
         <View style={[styles.head, block.premium && styles.headPremium]}>
-          <Text style={[styles.title, { color: c.text }]}>
-            {blockTitle(block)}
-          </Text>
+          <HapticPressable
+            accessibilityRole={hasDetails ? "button" : undefined}
+            accessibilityState={hasDetails ? { expanded: open } : undefined}
+            accessibilityLabel={blockTitle(block)}
+            accessibilityHint={hasDetails ? "Affiche ou masque le contenu du bloc" : undefined}
+            disabled={!hasDetails}
+            haptic={hasDetails ? "light" : "none"}
+            onPress={toggle}>
+            <View style={styles.titleRow}>
+              <Text style={[styles.title, { color: c.text, flex: 1 }]}>
+                {blockTitle(block)}
+              </Text>
+              {hasDetails ? (
+                <Animated.View style={[styles.chevron, chevronStyle]}>
+                  <AppIcon icon={ChevronDown} size={18} color={c.muted} />
+                </Animated.View>
+              ) : null}
+            </View>
+          </HapticPressable>
           {subtitle ? (
             <View style={styles.metaRow}>
-              <Text style={[styles.meta, { color: c.text, flex: 1 }]}>{subtitle}</Text>
+              <HapticPressable
+                accessibilityRole={hasDetails ? "button" : undefined}
+                accessibilityState={hasDetails ? { expanded: open } : undefined}
+                disabled={!hasDetails}
+                onPress={toggle}
+                style={styles.metaTap}>
+                <Text style={[styles.meta, { color: c.text }]}>{subtitle}</Text>
+              </HapticPressable>
               {block.timer_format && !preview ? (
                 <HapticPressable
                   accessibilityRole="button"
@@ -269,8 +333,11 @@ export function BlockCard({
             <AppIcon icon={Ribbon} size={16} color={c.accent} />
           </View>
         ) : null}
+        {hasDetails ? (
+          <Animated.View style={resting ? undefined : clipStyle} pointerEvents={open ? "auto" : "none"}>
+            <View onLayout={onContentLayout} style={[styles.details, !resting && styles.detailsFloat]}>
         {plain ? (
-          <Text style={[styles.body, { color: c.text }]}>{plain}</Text>
+          <Text style={[styles.body, { color: copy }]}>{plain}</Text>
         ) : null}
         {sections.map((section) => (
           <Disclosure
@@ -355,6 +422,9 @@ export function BlockCard({
             ) : null}
           </View>
         ) : null}
+            </View>
+          </Animated.View>
+        ) : null}
       </View>
     </View>
   );
@@ -374,10 +444,27 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.M,
     paddingVertical: Spacing.M,
-    gap: Spacing.S,
   },
   head: {
     gap: 4,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.XS,
+  },
+  chevron: {
+    marginTop: 3,
+  },
+  details: {
+    gap: Spacing.S,
+    paddingTop: Spacing.S,
+  },
+  detailsFloat: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
   },
   headPremium: {
     paddingRight: 24,
@@ -393,6 +480,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.XS,
+  },
+  metaTap: {
+    flex: 1,
   },
   meta: {
     fontFamily: font.regular,

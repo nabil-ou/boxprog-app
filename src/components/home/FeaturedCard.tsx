@@ -10,7 +10,6 @@ import { useBrand } from '@/providers/BoxProvider';
 
 export function FeaturedCard({ item }: { item: FeaturedCommunication }) {
   const c = useBrand();
-  const onImage = item.coverUrl ? '#FFFFFF' : c.onPrimary;
   const open = () => router.push(`/communications/${item.id}`);
 
   return (
@@ -26,17 +25,11 @@ export function FeaturedCard({ item }: { item: FeaturedCommunication }) {
         {item.coverUrl ? (
           <Image source={{ uri: item.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         ) : null}
-        {item.coverUrl ? <View style={styles.scrim} /> : null}
         {item.badge ? (
           <View style={[styles.badge, { backgroundColor: 'rgba(0,0,0,0.45)' }]}>
             <Text style={[styles.badgeText, { color: '#FFFFFF' }]}>{item.badge}</Text>
           </View>
-        ) : (
-          <View />
-        )}
-        <Text style={[styles.imageTitle, { color: onImage }]} numberOfLines={2}>
-          {item.title}
-        </Text>
+        ) : null}
       </View>
 
       <View style={styles.body}>
@@ -63,11 +56,6 @@ const styles = StyleSheet.create({
   image: {
     height: 140,
     padding: Spacing.M,
-    justifyContent: 'space-between',
-  },
-  scrim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.28)',
   },
   badge: {
     alignSelf: 'flex-start',
@@ -80,11 +68,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.XXS,
     fontWeight: FontWeight.SEMI_BOLD,
     letterSpacing: 0.4,
-  },
-  imageTitle: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.L,
-    fontWeight: FontWeight.SEMI_BOLD,
   },
   body: {
     padding: Spacing.M,
