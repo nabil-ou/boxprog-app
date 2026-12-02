@@ -1,34 +1,20 @@
 import { router } from 'expo-router';
-import { CalendarDays, Check, User } from 'lucide-react-native';
+import { CalendarDays, User } from 'lucide-react-native';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, textStyles, tint } from '@/lib/theme';
-import type { Track } from '@/lib/types';
+import { BorderRadius, FontSize, FontWeight, Spacing, font, textStyles } from '@/lib/theme';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 const STAFF_ROLES = new Set(['owner', 'admin', 'coach']);
 
-export function AppDrawer({
-  open,
-  onClose,
-  tracks,
-  selectedId,
-  onSelectTrack,
-}: {
-  open: boolean;
-  onClose: () => void;
-  tracks?: Track[];
-  selectedId?: string | null;
-  onSelectTrack?: (track: Track) => void;
-}) {
+export function AppDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const c = useBrand();
   const t = textStyles(c);
   const box = useActiveBox();
   const insets = useSafeAreaInsets();
-  const showTracks = Boolean(tracks?.length && onSelectTrack);
   const isStaff = Boolean(box.my_role && STAFF_ROLES.has(box.my_role));
 
   const go = (href: '/(tabs)/planning' | '/(tabs)/profil') => {
@@ -80,46 +66,6 @@ export function AppDrawer({
               <Text style={[styles.name, { color: c.text }]}>Profil</Text>
             </HapticPressable>
           </View>
-
-          {showTracks ? (
-            <>
-              <Text style={[t.titleSection, { marginTop: Spacing.L }]}>Programmations</Text>
-              <Text style={[t.body, { marginBottom: Spacing.XS }]}>Choisis la piste à afficher</Text>
-              <View style={styles.list}>
-                {tracks!.map((track) => {
-                  const active = track.id === selectedId;
-                  return (
-                    <HapticPressable
-                      key={track.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => onSelectTrack!(track)}
-                      style={({ pressed }) => [
-                        styles.row,
-                        {
-                          backgroundColor: active
-                            ? tint(c.primary, 0.92, c.background)
-                            : pressed
-                              ? c.raised
-                              : 'transparent',
-                          opacity: pressed ? 0.9 : 1,
-                        },
-                      ]}>
-                      <View style={[styles.dot, { backgroundColor: track.color || c.accent }]} />
-                      <Text
-                        style={[
-                          styles.name,
-                          { color: c.text, fontFamily: active ? font.medium : font.regular },
-                        ]}>
-                        {track.name}
-                      </Text>
-                      {active ? <AppIcon icon={Check} size={18} color={c.primary} /> : null}
-                    </HapticPressable>
-                  );
-                })}
-              </View>
-            </>
-          ) : null}
           </ScrollView>
         </View>
       </View>
@@ -163,11 +109,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.S,
     borderRadius: BorderRadius.M,
     minHeight: 48,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   name: {
     flex: 1,

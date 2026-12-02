@@ -70,7 +70,6 @@ export default function WodScreen() {
   const selectTrack = (next: Track) => {
     setSelectedTrackId(next.id);
     storeTrackId(box.id, next.id);
-    setDrawerOpen(false);
   };
 
   const closeSheet = () => {
@@ -82,7 +81,9 @@ export default function WodScreen() {
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <TodayHeader
-        trackName={track?.name || 'Programmation'}
+        tracks={tracks || []}
+        selectedTrackId={trackId}
+        onSelectTrack={selectTrack}
         day={day}
         today={today}
         onDayChange={setDay}
@@ -114,13 +115,7 @@ export default function WodScreen() {
         )}
       </ScrollView>
 
-      <AppDrawer
-        open={drawerOpen}
-        tracks={tracks || []}
-        selectedId={trackId}
-        onSelectTrack={selectTrack}
-        onClose={() => setDrawerOpen(false)}
-      />
+      <AppDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       {sheetBlock ? (
         <BlockSheet

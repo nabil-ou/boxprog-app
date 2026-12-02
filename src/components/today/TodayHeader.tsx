@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { Calendar } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -9,25 +9,30 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { BoxLogoButton } from '@/components/BoxLogoButton';
 import { DateScroller } from '@/components/today/DateScroller';
 import { DayPickerModal } from '@/components/today/DayPickerModal';
+import { TrackPicker } from '@/components/today/TrackPicker';
 import { addDays, mondayOf } from '@/lib/dates';
-import { BorderRadius, Spacing, softShadow, textStyles } from '@/lib/theme';
+import { BorderRadius, Spacing, softShadow } from '@/lib/theme';
+import type { Track } from '@/lib/types';
 import { useBrand } from '@/providers/BoxProvider';
 
 export function TodayHeader({
-  trackName,
+  tracks,
+  selectedTrackId,
+  onSelectTrack,
   day,
   today,
   onDayChange,
   onOpenMenu,
 }: {
-  trackName: string;
+  tracks: Track[];
+  selectedTrackId: string | null;
+  onSelectTrack: (track: Track) => void;
   day: string;
   today: string;
   onDayChange: (day: string) => void;
   onOpenMenu: () => void;
 }) {
   const c = useBrand();
-  const t = textStyles(c);
   const insets = useSafeAreaInsets();
   const [pickerOpen, setPickerOpen] = useState(false);
   const { minDate, maxDate } = useMemo(() => {
@@ -41,10 +46,13 @@ export function TodayHeader({
       <StatusBar style={c.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
       <View style={styles.top}>
         <BoxLogoButton onPress={onOpenMenu} label="Ouvrir le menu" />
-        <View style={styles.titleWrap} pointerEvents="none">
-          <Text style={[t.titleSection, { color: c.onPrimary }]} numberOfLines={1}>
-            {trackName}
-          </Text>
+        <View style={styles.titleWrap}>
+          <TrackPicker
+            tracks={tracks}
+            selectedId={selectedTrackId}
+            fallbackLabel="Programmation"
+            onSelect={onSelectTrack}
+          />
         </View>
         <HapticPressable
           accessibilityRole="button"
@@ -78,7 +86,7 @@ const styles = StyleSheet.create({
     gap: Spacing.XS,
   },
   top: {
-    height: 48,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.M,
@@ -95,6 +103,6 @@ const styles = StyleSheet.create({
   titleWrap: {
     flex: 1,
     alignItems: 'center',
-    paddingHorizontal: Spacing.XS,
+    paddingHorizontal: Spacing.S,
   },
 });
