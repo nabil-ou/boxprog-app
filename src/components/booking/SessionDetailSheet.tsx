@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
 import { Check, ChevronRight, Clock, Dumbbell, Hourglass, Info, X } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
+import { SessionContentPanel } from '@/components/booking/SessionContentPanel';
+import { useSheetDrag } from '@/hooks/useSheetDrag';
 import { sessionDurationMin, type Session } from '@/lib/booking';
 import { longDate } from '@/lib/dates';
 import {
@@ -43,6 +44,8 @@ export function SessionDetailSheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const progress = useSharedValue(0);
+  const contentProgress = useSharedValue(0);
+  const [contentOpen, setContentOpen] = useState(false);
 
   const duration = sessionDurationMin(session.start, session.end);
   const remaining = session.capacity == null ? null : Math.max(0, session.capacity - session.booked);
@@ -56,6 +59,7 @@ export function SessionDetailSheet({
       if (finished) runOnJS(onClose)();
     });
   };
+  const { dragY, dragProps } = useSheetDrag(close);
 
   const finish = (fn?: Done) => {
     void Promise.resolve(fn?.(session)).then((ok) => {
@@ -63,9 +67,11 @@ export function SessionDetailSheet({
     });
   };
 
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: progress.value * (1 - Math.min(dragY.value / height, 1)),
+  }));
   const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - progress.value) * height }],
+    transform: [{ translateY: (1 - progress.value) * height + dragY.value }],
   }));
 
   const confirmBook = () => {
@@ -111,11 +117,20 @@ export function SessionDetailSheet({
     );
   };
 
-  const goToWod = () => {
-    const params: { day: string; trackId?: string } = { day: session.day };
-    if (session.trackId) params.trackId = session.trackId;
-    close();
-    router.push({ pathname: '/(tabs)/wod', params });
+  const openContent = () => {
+    setContentOpen(true);
+    contentProgress.value = withTiming(1, { duration: 280 });
+  };
+
+  const closeContent = () => {
+    contentProgress.value = withTiming(0, { duration: 220 }, (finished) => {
+      if (finished) runOnJS(setContentOpen)(false);
+    });
+  };
+
+  const onRequestClose = () => {
+    if (contentOpen) closeContent();
+    else close();
   };
 
   const cta =
@@ -140,8 +155,43 @@ export function SessionDetailSheet({
             danger: false,
           };
 
+  const ctaButton = (
+    <HapticPressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: cta.disabled }}
+      disabled={cta.disabled}
+      onPress={cta.onPress}
+      style={({ pressed }) => [
+        styles.cta,
+        softShadow,
+        cta.danger
+          ? {
+              backgroundColor: c.surface,
+              borderWidth: 1.5,
+              borderColor: c.danger,
+              opacity: pressed ? 0.9 : 1,
+            }
+          : {
+              backgroundColor: cta.disabled ? c.raised : c.primary,
+              borderWidth: 0,
+              opacity: cta.disabled ? 1 : pressed ? 0.9 : 1,
+            },
+      ]}>
+      <Text
+        style={[
+          styles.ctaLabel,
+          { color: cta.danger ? c.danger : cta.disabled ? c.muted : c.onPrimary },
+        ]}>
+        {cta.label}
+      </Text>
+      {!cta.disabled && !cta.danger ? (
+        <AppIcon icon={ChevronRight} size={18} color={c.onPrimary} />
+      ) : null}
+    </HapticPressable>
+  );
+
   return (
-    <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={close}>
+    <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={onRequestClose}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <HapticPressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
@@ -155,21 +205,23 @@ export function SessionDetailSheet({
               paddingBottom: Math.max(insets.bottom, Spacing.M),
             },
           ]}>
-          <View style={[styles.handle, { backgroundColor: c.border }]} />
+          <View style={styles.grab} {...dragProps}>
+            <View style={[styles.handle, { backgroundColor: c.border }]} />
 
-          <View style={styles.head}>
-            <View style={styles.headText}>
-              <Text style={[styles.eyebrow, { color: c.accent }]}>SÉANCE</Text>
-              <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
-              <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
+            <View style={styles.head}>
+              <View style={styles.headText}>
+                <Text style={[styles.eyebrow, { color: c.accent }]}>SÉANCE</Text>
+                <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
+                <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
+              </View>
+              <HapticPressable
+                onPress={close}
+                hitSlop={12}
+                accessibilityLabel="Fermer"
+                style={[styles.closeBtn, softShadow, { backgroundColor: c.raised, borderColor: c.border }]}>
+                <AppIcon icon={X} size={18} color={c.muted} />
+              </HapticPressable>
             </View>
-            <HapticPressable
-              onPress={close}
-              hitSlop={12}
-              accessibilityLabel="Fermer"
-              style={[styles.closeBtn, softShadow, { backgroundColor: c.raised, borderColor: c.border }]}>
-              <AppIcon icon={X} size={18} color={c.muted} />
-            </HapticPressable>
           </View>
 
           <ScrollView
@@ -248,7 +300,7 @@ export function SessionDetailSheet({
             {session.hasProgramming ? (
               <HapticPressable
                 accessibilityRole="button"
-                onPress={goToWod}
+                onPress={openContent}
                 style={({ pressed }) => [
                   styles.wodLink,
                   { borderColor: c.border, backgroundColor: c.raised, opacity: pressed ? 0.9 : 1 },
@@ -267,39 +319,18 @@ export function SessionDetailSheet({
             </View>
           </ScrollView>
 
-          <HapticPressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: cta.disabled }}
-            disabled={cta.disabled}
-            onPress={cta.onPress}
-            style={({ pressed }) => [
-              styles.cta,
-              softShadow,
-              cta.danger
-                ? {
-                    backgroundColor: c.surface,
-                    borderWidth: 1.5,
-                    borderColor: c.danger,
-                    opacity: pressed ? 0.9 : 1,
-                  }
-                : {
-                    backgroundColor: cta.disabled ? c.raised : c.primary,
-                    borderWidth: 0,
-                    opacity: cta.disabled ? 1 : pressed ? 0.9 : 1,
-                  },
-            ]}>
-            <Text
-              style={[
-                styles.ctaLabel,
-                { color: cta.danger ? c.danger : cta.disabled ? c.muted : c.onPrimary },
-              ]}>
-              {cta.label}
-            </Text>
-            {!cta.disabled && !cta.danger ? (
-              <AppIcon icon={ChevronRight} size={18} color={c.onPrimary} />
-            ) : null}
-          </HapticPressable>
+          {ctaButton}
         </Animated.View>
+
+        {contentOpen ? (
+          <SessionContentPanel
+            session={session}
+            progress={contentProgress}
+            sheetProgress={progress}
+            footer={ctaButton}
+            onClose={closeContent}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -320,6 +351,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius.XXL,
     maxHeight: '88%',
     paddingHorizontal: Spacing.M,
+    gap: Spacing.S,
+  },
+  grab: {
     gap: Spacing.S,
   },
   handle: {

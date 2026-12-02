@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
+import { useSheetDrag } from '@/hooks/useSheetDrag';
 import {
   admitFromWaitlist,
   loadRoster,
@@ -83,6 +84,7 @@ export function SessionRosterSheet({
       if (finished) runOnJS(onClose)();
     });
   };
+  const { dragY, dragProps } = useSheetDrag(close);
 
   const runAction = async (key: string, fn: () => Promise<void>) => {
     if (busyId) return;
@@ -111,9 +113,11 @@ export function SessionRosterSheet({
     );
   };
 
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: progress.value * (1 - Math.min(dragY.value / height, 1)),
+  }));
   const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - progress.value) * height }],
+    transform: [{ translateY: (1 - progress.value) * height + dragY.value }],
   }));
 
   return (
@@ -131,21 +135,23 @@ export function SessionRosterSheet({
               paddingBottom: Math.max(insets.bottom, Spacing.M),
             },
           ]}>
-          <View style={[styles.handle, { backgroundColor: c.border }]} />
+          <View style={styles.grab} {...dragProps}>
+            <View style={[styles.handle, { backgroundColor: c.border }]} />
 
-          <View style={styles.head}>
-            <View style={styles.headText}>
-              <Text style={[styles.eyebrow, { color: c.accent }]}>APPEL</Text>
-              <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
-              <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
+            <View style={styles.head}>
+              <View style={styles.headText}>
+                <Text style={[styles.eyebrow, { color: c.accent }]}>APPEL</Text>
+                <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
+                <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
+              </View>
+              <HapticPressable
+                onPress={close}
+                hitSlop={12}
+                accessibilityLabel="Fermer"
+                style={[styles.closeBtn, softShadow, { backgroundColor: c.raised, borderColor: c.border }]}>
+                <AppIcon icon={X} size={18} color={c.muted} />
+              </HapticPressable>
             </View>
-            <HapticPressable
-              onPress={close}
-              hitSlop={12}
-              accessibilityLabel="Fermer"
-              style={[styles.closeBtn, softShadow, { backgroundColor: c.raised, borderColor: c.border }]}>
-              <AppIcon icon={X} size={18} color={c.muted} />
-            </HapticPressable>
           </View>
 
           <ScrollView
@@ -363,6 +369,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius.XXL,
     maxHeight: '88%',
     paddingHorizontal: Spacing.M,
+    gap: Spacing.S,
+  },
+  grab: {
     gap: Spacing.S,
   },
   handle: {

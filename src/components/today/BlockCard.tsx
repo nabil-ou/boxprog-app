@@ -170,6 +170,7 @@ export function BlockCard({
   myFeedback,
   onNote,
   onScores,
+  preview = false,
 }: {
   block: Block;
   memberLevel: Level;
@@ -178,8 +179,10 @@ export function BlockCard({
   myScore?: number;
   scoreCount?: number;
   myFeedback?: Feedback;
-  onNote: () => void;
-  onScores: () => void;
+  onNote?: () => void;
+  onScores?: () => void;
+  /** Lecture seule (dans une Modal) : pas de chrono ni d’actions qui naviguent ou ouvrent une autre Modal. */
+  preview?: boolean;
 }) {
   const c = useBrand();
   const subtitle = blockSubtitle(block);
@@ -208,7 +211,7 @@ export function BlockCard({
   const kind = kindColor(block.kind, kindColors);
   const withFeedback = feedbackOn(block, box);
   const scored = Boolean(block.score_type);
-  const canNote = scored || withFeedback;
+  const canNote = !preview && (scored || withFeedback);
   const noteDone = scored ? myScore !== undefined : Boolean(myFeedback);
   const noteLabel = noteDone ? "Modifier" : "Noter";
   const editFill = tint(c.accent, 0.88, c.background);
@@ -230,7 +233,7 @@ export function BlockCard({
           {subtitle ? (
             <View style={styles.metaRow}>
               <Text style={[styles.meta, { color: c.text, flex: 1 }]}>{subtitle}</Text>
-              {block.timer_format ? (
+              {block.timer_format && !preview ? (
                 <HapticPressable
                   accessibilityRole="button"
                   accessibilityLabel="Lancer le chrono"
