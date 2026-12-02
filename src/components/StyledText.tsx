@@ -12,7 +12,7 @@ function markStyle(flags: Flags): TextStyle {
   const face = flags.bold && flags.italic ? font.boldItalic : flags.italic ? font.semiboldItalic : flags.bold ? font.bold : undefined;
   return {
     ...(face ? { fontFamily: face } : null),
-    ...(flags.bold ? { fontWeight: FontWeight.BOLD } : null),
+    ...(flags.bold ? { fontWeight: FontWeight.EXTRA_BOLD } : null),
     ...(flags.italic ? { fontStyle: 'italic' as const } : null),
     ...(flags.underline ? { textDecorationLine: 'underline' as const } : null),
   };

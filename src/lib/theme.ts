@@ -106,6 +106,7 @@ export const FontWeight = {
   MEDIUM: "500" as const,
   SEMI_BOLD: "600" as const,
   BOLD: "700" as const,
+  EXTRA_BOLD: "800" as const,
 };
 
 export const Height = {
@@ -128,9 +129,9 @@ export const font = {
   regular: "DMSans_400Regular",
   medium: "DMSans_500Medium",
   semibold: "DMSans_600SemiBold",
-  bold: "DMSans_700Bold",
+  bold: "DMSans_800ExtraBold",
   semiboldItalic: "DMSans_600SemiBold_Italic",
-  boldItalic: "DMSans_700Bold_Italic",
+  boldItalic: "DMSans_800ExtraBold_Italic",
 } as const;
 
 export interface Palette {
