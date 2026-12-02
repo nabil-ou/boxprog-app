@@ -1,10 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Plus } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { GoBackButton } from '@/components/GoBackButton';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrAddSheet } from '@/components/records/PrAddSheet';
 import { PrPercentages } from '@/components/records/PrPercentages';
@@ -61,10 +62,9 @@ export default function MovementDetailScreen() {
   if (!movement) {
     return (
       <View style={[styles.root, { backgroundColor: c.background, paddingTop: insets.top + Spacing.M }]}>
-        <HapticPressable onPress={() => router.back()} style={styles.backOnly}>
-          <AppIcon icon={ChevronLeft} size={22} color={c.text} />
-          <Text style={{ color: c.text }}>Retour</Text>
-        </HapticPressable>
+        <View style={styles.backOnly}>
+          <GoBackButton />
+        </View>
         <Text style={[styles.missing, { color: c.muted }]}>Mouvement introuvable</Text>
       </View>
     );
@@ -73,13 +73,7 @@ export default function MovementDetailScreen() {
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <View style={[styles.header, { backgroundColor: c.primary, paddingTop: insets.top + Spacing.S }]}>
-        <HapticPressable
-          accessibilityLabel="Retour"
-          onPress={() => router.back()}
-          hitSlop={10}
-          style={styles.sideBtn}>
-          <AppIcon icon={ChevronLeft} size={22} color={c.onPrimary} />
-        </HapticPressable>
+        <GoBackButton color={c.onPrimary} />
         <Text style={[styles.headerTitle, { color: c.onPrimary }]} numberOfLines={1}>
           {movement.name}
         </Text>
@@ -236,12 +230,6 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.M,
     gap: Spacing.XS,
   },
-  sideBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerTitle: {
     flex: 1,
     textAlign: 'center',
@@ -351,9 +339,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.SEMI_BOLD,
   },
   backOnly: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.XXS,
     paddingHorizontal: Spacing.M,
     marginBottom: Spacing.M,
   },

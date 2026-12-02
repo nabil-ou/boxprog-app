@@ -75,7 +75,7 @@ export default function MemberProfileScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Profil" onBack={() => router.back()} />
+      <PrimaryHeader title="Profil" back />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         showsVerticalScrollIndicator={false}>

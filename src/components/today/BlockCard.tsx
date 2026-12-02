@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import {
   ChevronDown,
   CirclePlus,
+  Eye,
   Lightbulb,
-  Pencil,
   Ribbon,
   Timer,
   Users,
@@ -219,9 +219,7 @@ export function BlockCard({
   const scored = Boolean(block.score_type);
   const canNote = !preview && (scored || withFeedback);
   const noteDone = scored ? myScore !== undefined : Boolean(myFeedback);
-  const noteLabel = noteDone ? "Modifier" : "Noter";
-  const editFill = tint(c.accent, 0.88, c.background);
-  const editBorder = tint(c.accent, 0.55, c.background);
+  const noteLabel = noteDone ? "Consulter" : "Noter";
   const hasDetails = Boolean(plain || sections.length || tip || canNote);
   const [open, setOpen] = useState(true);
   const [phase, setPhase] = useState<"idle" | "animating">("idle");
@@ -368,12 +366,8 @@ export function BlockCard({
               onPress={onNote}
               style={({ pressed }) => [
                 styles.action,
-                noteDone
-                  ? { backgroundColor: editFill, borderColor: editBorder }
-                  : [
-                      { backgroundColor: c.accent, borderColor: c.accent },
-                      softShadow,
-                    ],
+                { backgroundColor: c.accent, borderColor: c.accent },
+                softShadow,
                 {
                   opacity: pressed ? 0.88 : 1,
                   transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -381,15 +375,15 @@ export function BlockCard({
               ]}
             >
               <AppIcon
-                icon={noteDone ? Pencil : CirclePlus}
+                icon={noteDone ? Eye : CirclePlus}
                 size={15}
-                color={noteDone ? c.accent : c.onAccent}
+                color={c.onAccent}
               />
               <Text
                 style={[
                   styles.actionLabel,
                   {
-                    color: noteDone ? c.accent : c.onAccent,
+                    color: c.onAccent,
                     fontFamily: font.medium,
                   },
                 ]}

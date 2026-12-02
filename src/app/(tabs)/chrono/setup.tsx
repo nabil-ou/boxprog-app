@@ -1,13 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChronoBuilder } from '@/components/chrono/ChronoBuilder';
-import { HapticPressable } from '@/components/HapticPressable';
-import { APP_ICON_STROKE } from '@/components/AppIcon';
-import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
+import { GoBackButton } from '@/components/GoBackButton';
+import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 import { useChronoConfig } from '@/providers/ChronoProvider';
 
@@ -35,21 +33,20 @@ export default function ChronoSetupScreen() {
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <View style={[styles.header, { backgroundColor: c.primary, paddingTop: insets.top + Spacing.S }]}>
-        <HapticPressable
-          onPress={() => {
-            // Depuis un bloc WOD, le push cross-tab casse l’historique : revenir explicitement.
-            if (params.returnTo === 'wod') {
-              router.navigate('/(tabs)/wod');
-              return;
-            }
-            if (router.canGoBack()) router.back();
-            else router.replace('/(tabs)/chrono');
-          }}
-          hitSlop={12}
-          accessibilityLabel="Retour"
-          style={styles.headerBtn}>
-          <ChevronLeft size={22} color={c.onPrimary} strokeWidth={APP_ICON_STROKE} />
-        </HapticPressable>
+        <View style={styles.headerBtn}>
+          <GoBackButton
+            color={c.onPrimary}
+            onPress={() => {
+              // Depuis un bloc WOD, le push cross-tab casse l’historique : revenir explicitement.
+              if (params.returnTo === 'wod') {
+                router.navigate('/(tabs)/wod');
+                return;
+              }
+              if (router.canGoBack()) router.back();
+              else router.replace('/(tabs)/chrono');
+            }}
+          />
+        </View>
         <Text style={[styles.headerTitle, { color: c.onPrimary }]}>Mon chrono</Text>
         <View style={styles.headerBtn} />
       </View>
@@ -88,7 +85,6 @@ const styles = StyleSheet.create({
   headerBtn: {
     width: 40,
     height: 40,
-    borderRadius: BorderRadius.M,
     alignItems: 'center',
     justifyContent: 'center',
   },

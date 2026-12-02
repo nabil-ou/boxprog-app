@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,7 +61,7 @@ export default function MemberPrScreen() {
   if (!movement) {
     return (
       <View style={[styles.root, { backgroundColor: c.background }]}>
-        <PrimaryHeader title="PR" onBack={() => router.back()} />
+        <PrimaryHeader title="PR" back />
         <Text style={[styles.missing, { color: c.muted }]}>Mouvement introuvable</Text>
       </View>
     );
@@ -69,7 +69,7 @@ export default function MemberPrScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title={movement.name} onBack={() => router.back()} />
+      <PrimaryHeader title={movement.name} back />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         showsVerticalScrollIndicator={false}>

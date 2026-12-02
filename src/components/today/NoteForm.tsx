@@ -181,10 +181,11 @@ export function NoteForm({
             ]}
             textAlignVertical="top"
           />
-          <Text style={[styles.hint, { color: c.muted }]}>
-            Visible uniquement par tes coachs.
-            {fb ? ` Envoyé ${fmtDateTime(fb.created_at)}.` : scored ? ' Optionnel.' : ''}
-          </Text>
+          {fb || scored ? (
+            <Text style={[styles.hint, { color: c.muted }]}>
+              {fb ? `Envoyé ${fmtDateTime(fb.created_at)}.` : 'Optionnel.'}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -221,7 +222,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.MEDIUM,
   },
   input: {
-    minHeight: 112,
+    minHeight: 172,
     borderWidth: 1,
     borderRadius: BorderRadius.M,
     paddingHorizontal: Spacing.S,

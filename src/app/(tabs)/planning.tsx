@@ -77,7 +77,7 @@ export default function PlanningScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Planning" onBack={() => router.back()} />
+      <PrimaryHeader title="Planning" back />
 
       <View style={[styles.scrollerBand, { backgroundColor: c.primary }]}>
         <DateScroller value={day} today={today} minDate={today} onChange={setDay} />

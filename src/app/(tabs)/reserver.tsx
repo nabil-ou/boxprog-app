@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -106,7 +105,7 @@ export default function BookSessionScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Réserver une séance" onBack={() => router.back()} />
+      <PrimaryHeader title="Réserver une séance" back />
 
       <View style={[styles.scrollerBand, { backgroundColor: c.primary }]}>
         <DateScroller value={day} today={today} minDate={today} onChange={setDay} />

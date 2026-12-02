@@ -45,7 +45,7 @@ export default function PasswordScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Mot de passe" onBack={() => router.back()} />
+      <PrimaryHeader title="Mot de passe" back />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         keyboardShouldPersistTaps="handled"

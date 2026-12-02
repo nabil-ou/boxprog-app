@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Image, Text, TextInput, View } from 'react-native';
 import 'react-native-reanimated';
 
+import { GoBackButton } from '@/components/GoBackButton';
 import { BRAND_FALLBACK } from '@/config/box';
 import { LED } from '@/lib/chrono/display';
 import { font } from '@/lib/theme';
@@ -176,7 +177,7 @@ function RootStack() {
               headerStyle: { backgroundColor: c.surface },
               headerTintColor: c.text,
               headerShadowVisible: false,
-              headerBackTitle: 'Retour',
+              headerLeft: () => <GoBackButton />,
             }}
           />
         </Stack.Protected>

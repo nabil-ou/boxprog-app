@@ -193,7 +193,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Réglages" onBack={() => router.back()} />
+      <PrimaryHeader title="Réglages" back />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         keyboardShouldPersistTaps="handled"
