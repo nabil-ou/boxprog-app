@@ -128,6 +128,9 @@ export const font = {
   regular: "DMSans_400Regular",
   medium: "DMSans_500Medium",
   semibold: "DMSans_600SemiBold",
+  bold: "DMSans_700Bold",
+  semiboldItalic: "DMSans_600SemiBold_Italic",
+  boldItalic: "DMSans_700Bold_Italic",
 } as const;
 
 export interface Palette {

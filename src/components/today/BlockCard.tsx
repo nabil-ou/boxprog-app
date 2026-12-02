@@ -24,6 +24,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 
 import { AppIcon } from "@/components/AppIcon";
+import { StyledText } from "@/components/StyledText";
 import { mapBlockToSetup, setupParamsToQuery } from "@/lib/chrono/mapBlock";
 import { resolvePrShortcodes } from "@/lib/records";
 import { blockSubtitle, blockTitle, levelOwnText, levelText } from "@/lib/scoring";
@@ -150,13 +151,13 @@ function Disclosure({
             setHeight((current) => (current === next ? current : next));
           }}
         >
-          <Text style={textStyle}>{body}</Text>
+          <StyledText text={body} style={textStyle} />
         </View>
         {open && height === 0 ? (
-          <Text style={textStyle}>{body}</Text>
+          <StyledText text={body} style={textStyle} />
         ) : (
           <Animated.View style={bodyStyle}>
-            <Text style={textStyle}>{body}</Text>
+            <StyledText text={body} style={textStyle} />
           </Animated.View>
         )}
       </View>
@@ -337,7 +338,7 @@ export function BlockCard({
           <Animated.View style={resting ? undefined : clipStyle} pointerEvents={open ? "auto" : "none"}>
             <View onLayout={onContentLayout} style={[styles.details, !resting && styles.detailsFloat]}>
         {plain ? (
-          <Text style={[styles.body, { color: copy }]}>{plain}</Text>
+          <StyledText text={plain} style={[styles.body, { color: copy }]} />
         ) : null}
         {sections.map((section) => (
           <Disclosure

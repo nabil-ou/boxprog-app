@@ -6,6 +6,9 @@ import {
   DMSans_400Regular,
   DMSans_500Medium,
   DMSans_600SemiBold,
+  DMSans_600SemiBold_Italic,
+  DMSans_700Bold,
+  DMSans_700Bold_Italic,
   useFonts,
 } from '@expo-google-fonts/dm-sans';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme } from '@react-navigation/native';
@@ -42,6 +45,9 @@ export default function RootLayout() {
     DMSans_400Regular,
     DMSans_500Medium,
     DMSans_600SemiBold,
+    DMSans_600SemiBold_Italic,
+    DMSans_700Bold,
+    DMSans_700Bold_Italic,
     BarlowCondensed_500Medium,
     BarlowCondensed_700Bold,
   });
