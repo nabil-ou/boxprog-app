@@ -17,6 +17,7 @@ import {
   type RosterEntry,
   type Session,
 } from '@/lib/booking';
+import { splitName } from '@/lib/athlete';
 import { longDate } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
 import {
@@ -50,6 +51,7 @@ export function SessionRosterSheet({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [spotlight, setSpotlight] = useState<RosterEntry | null>(null);
 
   const duration = sessionDurationMin(session.start, session.end);
   const booked = roster.filter((r) => r.status === 'booked');
@@ -203,6 +205,7 @@ export function SessionRosterSheet({
                         key={person.userId ?? `trial-${person.displayName}-${index}`}
                         person={person}
                         busy={busyId != null}
+                        onOpen={() => setSpotlight(person)}
                         onPresent={() => setAttendance(person, 'present')}
                         onAbsent={() => setAttendance(person, 'absent')}
                       />
@@ -225,6 +228,7 @@ export function SessionRosterSheet({
                         rank={index + 1}
                         canAdmit={hasRoom && Boolean(person.userId)}
                         busy={busyId != null}
+                        onOpen={() => setSpotlight(person)}
                         onAdmit={() => admit(person)}
                       />
                     ))
@@ -234,19 +238,42 @@ export function SessionRosterSheet({
             )}
           </ScrollView>
         </Animated.View>
+        {spotlight ? <PersonSpotlight person={spotlight} onClose={() => setSpotlight(null)} /> : null}
       </View>
     </Modal>
+  );
+}
+
+function PersonSpotlight({ person, onClose }: { person: RosterEntry; onClose: () => void }) {
+  const { firstName, lastName } = splitName(person.displayName);
+  const given = firstName || person.displayName;
+
+  return (
+    <View style={styles.spotlight}>
+      <HapticPressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel="Fermer la photo"
+      />
+      <View style={styles.spotlightBody} pointerEvents="none">
+        <Avatar name={person.displayName} uri={person.avatarUrl} size={220} />
+        <Text style={styles.spotlightName}>{given}</Text>
+        {lastName ? <Text style={styles.spotlightLast}>{lastName}</Text> : null}
+      </View>
+    </View>
   );
 }
 
 function BookedRow({
   person,
   busy,
+  onOpen,
   onPresent,
   onAbsent,
 }: {
   person: RosterEntry;
   busy: boolean;
+  onOpen: () => void;
   onPresent: () => void;
   onAbsent: () => void;
 }) {
@@ -257,21 +284,27 @@ function BookedRow({
 
   return (
     <View style={styles.personRow}>
-      <Avatar name={person.displayName} uri={person.avatarUrl} size={36} />
-      <View style={styles.personText}>
-        <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
-          {person.displayName}
-        </Text>
-        {isTrial ? (
-          <Text style={[styles.personHint, { color: c.muted }]}>Essai</Text>
-        ) : present ? (
-          <Text style={[styles.personHint, { color: SUCCESS }]}>Présent</Text>
-        ) : absent ? (
-          <Text style={[styles.personHint, { color: c.danger }]}>Absent</Text>
-        ) : (
-          <Text style={[styles.personHint, { color: c.muted }]}>Pas encore d’appel</Text>
-        )}
-      </View>
+      <HapticPressable
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={`Photo de ${person.displayName}`}
+        style={styles.identity}>
+        <Avatar name={person.displayName} uri={person.avatarUrl} size={36} />
+        <View style={styles.personText}>
+          <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
+            {person.displayName}
+          </Text>
+          {isTrial ? (
+            <Text style={[styles.personHint, { color: c.muted }]}>Essai</Text>
+          ) : present ? (
+            <Text style={[styles.personHint, { color: SUCCESS }]}>Présent</Text>
+          ) : absent ? (
+            <Text style={[styles.personHint, { color: c.danger }]}>Absent</Text>
+          ) : (
+            <Text style={[styles.personHint, { color: c.muted }]}>Pas encore d’appel</Text>
+          )}
+        </View>
+      </HapticPressable>
       {!isTrial ? (
         <View style={styles.actions}>
           <HapticPressable
@@ -315,22 +348,30 @@ function WaitlistRow({
   rank,
   canAdmit,
   busy,
+  onOpen,
   onAdmit,
 }: {
   person: RosterEntry;
   rank: number;
   canAdmit: boolean;
   busy: boolean;
+  onOpen: () => void;
   onAdmit: () => void;
 }) {
   const c = useBrand();
   return (
     <View style={styles.personRow}>
       <Text style={[styles.rank, { color: c.muted }]}>{rank}</Text>
-      <Avatar name={person.displayName} uri={person.avatarUrl} size={36} />
-      <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
-        {person.displayName}
-      </Text>
+      <HapticPressable
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={`Photo de ${person.displayName}`}
+        style={styles.identity}>
+        <Avatar name={person.displayName} uri={person.avatarUrl} size={36} />
+        <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
+          {person.displayName}
+        </Text>
+      </HapticPressable>
       <HapticPressable
         accessibilityRole="button"
         accessibilityLabel="Faire entrer"
@@ -482,6 +523,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.S,
     minHeight: 52,
+  },
+  identity: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.S,
+    minHeight: 52,
+  },
+  spotlight: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.L,
+  },
+  spotlightBody: {
+    alignItems: 'center',
+    gap: Spacing.M,
+    paddingHorizontal: Spacing.L,
+  },
+  spotlightName: {
+    color: '#FFFFFF',
+    fontFamily: font.semibold,
+    fontSize: 40,
+    fontWeight: FontWeight.SEMI_BOLD,
+    letterSpacing: -0.6,
+    textAlign: 'center',
+  },
+  spotlightLast: {
+    color: 'rgba(255,255,255,0.72)',
+    fontFamily: font.medium,
+    fontSize: FontSize.L,
+    fontWeight: FontWeight.MEDIUM,
+    textAlign: 'center',
+    marginTop: -Spacing.XS,
   },
   personText: {
     flex: 1,
