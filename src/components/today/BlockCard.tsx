@@ -51,6 +51,7 @@ import {
   type Level,
 } from "@/lib/types";
 import { useBrand } from "@/providers/BoxProvider";
+import { useChronoConfig } from "@/providers/ChronoProvider";
 import { usePersonalRecords } from "@/providers/RecordsProvider";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -176,6 +177,7 @@ export function BlockCard({
   onNote,
   onScores,
   preview = false,
+  focus,
 }: {
   block: Block;
   memberLevel: Level;
@@ -188,11 +190,14 @@ export function BlockCard({
   onScores?: () => void;
   /** Lecture seule (dans une Modal) : pas de chrono ni d’actions qui naviguent ou ouvrent une autre Modal. */
   preview?: boolean;
+  /** Chaque nouvelle demande ouvre le bloc `id` et replie les autres. */
+  focus?: { id: string } | null;
 }) {
   const c = useBrand();
   const copy = mix(c.text, c.muted, 0.5);
   const subtitle = blockSubtitle(block);
   const { bestByMovement } = usePersonalRecords();
+  const { setWodBrief } = useChronoConfig();
   const versions = singleLevelKind(block.kind)
     ? [
         {
@@ -231,9 +236,7 @@ export function BlockCard({
     setPhase("idle");
   }, []);
 
-  const toggle = () => {
-    if (!hasDetails) return;
-    const next = !open;
+  const animateOpen = (next: boolean) => {
     setOpen(next);
     setPhase("animating");
     progress.set(
@@ -242,6 +245,19 @@ export function BlockCard({
       }),
     );
   };
+
+  const toggle = () => {
+    if (!hasDetails) return;
+    animateOpen(!open);
+  };
+
+  useEffect(() => {
+    if (!focus || !hasDetails) return;
+    const next = focus.id === block.id;
+    if (next !== open) animateOpen(next);
+    // Only a new focus request should open/close the card, not later manual toggles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
   const onContentLayout = (e: LayoutChangeEvent) => {
     const next = Math.ceil(e.nativeEvent.layout.height);
@@ -304,6 +320,14 @@ export function BlockCard({
                   onPress={() => {
                     const mapped = mapBlockToSetup(block.timer_format, block.minutes, block.timer_plan);
                     if (!mapped) return;
+                    const shown = sections.find((section) => section.level === defaultLevel);
+                    setWodBrief({
+                      blockId: block.id,
+                      title: blockTitle(block),
+                      level: shown?.level ?? null,
+                      body: plain || shown?.text || "",
+                      tip,
+                    });
                     router.push({
                       pathname: "/(tabs)/chrono/setup",
                       params: {

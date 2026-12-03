@@ -30,7 +30,14 @@ export function clockValue(snap: RunSnapshot): string {
 
 const ROUND_MODES: RunSnapshot['mode'][] = ['emom', 'tabata', 'int'];
 
-export const hasRounds = (snap: RunSnapshot) => ROUND_MODES.includes(snap.mode);
+/** Hidden during the get-ready countdown, where the round counter is still 0. */
+export const hasRounds = (snap: RunSnapshot) => ROUND_MODES.includes(snap.mode) && snap.tour > 0;
 
 export const roundValue = (snap: RunSnapshot) =>
   String(Math.max(0, snap.tour) % 100).padStart(2, '0');
+
+/** `03/10` when the total is known, otherwise just the current round. */
+export const roundOfTotalValue = (snap: RunSnapshot) =>
+  snap.tourTotal > 0
+    ? `${roundValue(snap)}/${String(snap.tourTotal % 100).padStart(2, '0')}`
+    : roundValue(snap);

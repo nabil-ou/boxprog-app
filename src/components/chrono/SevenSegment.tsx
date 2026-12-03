@@ -30,11 +30,15 @@ const SEG: Record<string, string> = {
 const SEG_KEYS = Object.keys(SEG);
 const DIGIT_RATIO = 0.6;
 const COLON_RATIO = 0.22;
+const SLASH_RATIO = 0.35;
 const SKEW = '-6deg';
+
+const charRatio = (ch: string) =>
+  ch === ':' ? COLON_RATIO : ch === '/' ? SLASH_RATIO : DIGIT_RATIO;
 
 export const segmentWidth = (value: string, height: number) => {
   let w = 0;
-  for (const ch of value) w += ch === ':' ? height * COLON_RATIO : height * DIGIT_RATIO;
+  for (const ch of value) w += height * charRatio(ch);
   return w + Math.max(0, value.length - 1) * height * 0.05;
 };
 
@@ -70,6 +74,14 @@ export function SegmentColon({ height, color }: { height: number; color: string 
   );
 }
 
+export function SegmentSlash({ height, color }: { height: number; color: string }) {
+  return (
+    <Svg width={height * SLASH_RATIO} height={height} viewBox="0 0 35 100">
+      <Polygon points="3,97 12,97 32,3 23,3" fill={color} />
+    </Svg>
+  );
+}
+
 export function SegmentDisplay({
   value,
   height,
@@ -91,6 +103,8 @@ export function SegmentDisplay({
       {[...value].map((ch, i) =>
         ch === ':' ? (
           <SegmentColon key={i} height={height} color={colon} />
+        ) : ch === '/' ? (
+          <SegmentSlash key={i} height={height} color={on} />
         ) : (
           <SegmentDigit key={i} char={ch} height={height} on={on} off={off} />
         ),

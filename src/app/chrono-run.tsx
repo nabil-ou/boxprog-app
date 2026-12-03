@@ -5,28 +5,41 @@ import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RunStage } from '@/components/chrono/RunStage';
-import { useChronoRunner } from '@/hooks/useChronoRunner';
 import { LED } from '@/lib/chrono/display';
 import { useChronoConfig } from '@/providers/ChronoProvider';
+import { useChronoRun, useChronoSnap } from '@/providers/ChronoRunProvider';
 
 /**
  * The app stays portrait: the LED board is drawn rotated 90° clockwise,
  * so no system rotation ever happens.
  */
 export default function ChronoRunScreen() {
-  const { cfg } = useChronoConfig();
-  const { snap, begin, reset, togglePause } = useChronoRunner(cfg);
+  const { wodBrief } = useChronoConfig();
+  const { begin, reset, togglePause, isRunning, setMinimized } = useChronoRun();
+  const snap = useChronoSnap();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (!begin()) router.back();
-  }, [begin]);
+    setMinimized(false);
+    // Coming back from the mini bar: the session is still running, don't restart it.
+    if (!isRunning() && !begin()) router.back();
+  }, [begin, isRunning, setMinimized]);
+
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/chrono');
+  };
 
   const onClose = () => {
     reset();
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/chrono');
+    leave();
+  };
+
+  const onMinimize = () => {
+    setMinimized(true);
+    // navigate would push a WOD screen inside this modal, hiding the mini bar behind it.
+    router.dismissTo('/(tabs)/wod');
   };
 
   const portrait = height > width;
@@ -54,7 +67,9 @@ export default function ChronoRunScreen() {
           width={boardW}
           height={boardH}
           insets={boardInsets}
+          brief={wodBrief}
           onClose={onClose}
+          onMinimize={onMinimize}
           onTogglePause={togglePause}
         />
       </View>

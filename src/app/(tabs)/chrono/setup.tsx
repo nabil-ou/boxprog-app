@@ -9,6 +9,7 @@ import { GoBackButton } from '@/components/GoBackButton';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 import { useChronoConfig } from '@/providers/ChronoProvider';
+import { useChronoRun } from '@/providers/ChronoRunProvider';
 
 export default function ChronoSetupScreen() {
   const c = useBrand();
@@ -25,6 +26,7 @@ export default function ChronoSetupScreen() {
     favDirty,
     saveFavorite,
   } = useChronoConfig();
+  const { reset: resetRun } = useChronoRun();
 
   useEffect(() => {
     if (params.mode) applySetupParams(params);
@@ -64,7 +66,10 @@ export default function ChronoSetupScreen() {
           onSessionName={setSessionName}
           onChange={patch}
           onMix={setMix}
-          onStart={() => router.push('/chrono-run')}
+          onStart={() => {
+            resetRun();
+            router.push('/chrono-run');
+          }}
           isFavorite={activeFavId !== null}
           isDirty={favDirty}
           onSaveFavorite={() => saveFavorite()}

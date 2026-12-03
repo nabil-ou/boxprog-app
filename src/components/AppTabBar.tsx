@@ -37,6 +37,12 @@ const TABS: { name: string; label: string; icon: LucideIcon; center?: boolean }[
   { name: 'records', label: 'PR', icon: Medal },
 ];
 
+/** Largeur de la pastille, pour aligner d’autres barres flottantes dessus. */
+export const TAB_BAR_WIDTH =
+  TABS.reduce((w, tab) => w + (tab.center ? CHRONO_RING : ITEM_WIDTH), 0) +
+  (TABS.length - 1) * ITEM_GAP +
+  Spacing.S * 2;
+
 export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
   const c = useBrand();
   const focusedName = state.routes[state.index]?.name;

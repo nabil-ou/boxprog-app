@@ -5,8 +5,19 @@ import { loadConfig, newFavoriteId, saveConfig } from '@/lib/chrono/persist';
 import type { ChronoConfig, ChronoMode, HomeFormat, MixBlock, MixFavorite } from '@/lib/chrono/types';
 import { MODE_NAMES } from '@/lib/chrono/types';
 
+/** Contenu du bloc WOD affiché à côté du chrono quand il est lancé depuis ce bloc. */
+export interface WodBrief {
+  blockId: string;
+  title: string;
+  level: string | null;
+  body: string;
+  tip: string;
+}
+
 interface ChronoState {
   cfg: ChronoConfig;
+  wodBrief: WodBrief | null;
+  setWodBrief: (brief: WodBrief | null) => void;
   sessionName: string;
   setSessionName: (name: string) => void;
   setMode: (mode: ChronoMode) => void;
@@ -75,6 +86,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
   const [cfg, setCfg] = useState<ChronoConfig>(() => loadConfig());
   const [sessionName, setSessionName] = useState('');
   const [activeFavId, setActiveFavId] = useState<string | null>(null);
+  const [wodBrief, setWodBrief] = useState<WodBrief | null>(null);
 
   const commit = useCallback((next: ChronoConfig) => {
     setCfg(next);
@@ -114,6 +126,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
       const block = presetBlock(format);
       setSessionName(MODE_NAMES[format]);
       setActiveFavId(null);
+      setWodBrief(null);
       commit({ ...cfg, mode: 'mix', mix: [block] });
     },
     [cfg, commit],
@@ -122,6 +135,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
   const openEmpty = useCallback(() => {
     setSessionName('');
     setActiveFavId(null);
+    setWodBrief(null);
     commit({ ...cfg, mode: 'mix', mix: [] });
   }, [cfg, commit]);
 
@@ -164,6 +178,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
       if (!fav) return;
       setSessionName(fav.name);
       setActiveFavId(fav.id);
+      setWodBrief(null);
       commit({
         ...cfg,
         mode: 'mix',
@@ -221,6 +236,8 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       cfg,
+      wodBrief,
+      setWodBrief,
       sessionName,
       setSessionName,
       setMode,
@@ -238,6 +255,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
     }),
     [
       cfg,
+      wodBrief,
       sessionName,
       setMode,
       patch,

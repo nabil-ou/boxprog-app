@@ -77,6 +77,7 @@ export function useChronoRunner(cfg: ChronoConfig) {
     setSnap(idleSnap(cfgRef.current));
   }, [stopTimer]);
 
+  const isRunning = useCallback(() => engineRef.current !== null, []);
   const skip = useCallback(() => engineRef.current?.skipCountdown(), []);
   const togglePause = useCallback(() => engineRef.current?.togglePause(), []);
   const finish = useCallback(() => {
@@ -98,6 +99,7 @@ export function useChronoRunner(cfg: ChronoConfig) {
     snap,
     begin,
     reset,
+    isRunning,
     skip,
     togglePause,
     finish,

@@ -29,7 +29,9 @@ import { LED } from "@/lib/chrono/display";
 import { font } from "@/lib/theme";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { BoxProvider, useBox, useBrand } from "@/providers/BoxProvider";
+import { ChronoMiniBar } from "@/components/chrono/ChronoMiniBar";
 import { ChronoProvider } from "@/providers/ChronoProvider";
+import { ChronoRunProvider } from "@/providers/ChronoRunProvider";
 import { ThemeProvider, useTheme } from "@/providers/ThemeProvider";
 
 export { ErrorBoundary } from "expo-router";
@@ -79,7 +81,9 @@ export default function RootLayout() {
         <AuthProvider>
           <BoxProvider>
             <ChronoProvider>
-              <RootStack />
+              <ChronoRunProvider>
+                <RootStack />
+              </ChronoRunProvider>
             </ChronoProvider>
           </BoxProvider>
         </AuthProvider>
@@ -212,6 +216,7 @@ function RootStack() {
           />
         </Stack.Protected>
       </Stack>
+      {!recovering && access === "active" ? <ChronoMiniBar /> : null}
     </NavigationTheme>
   );
 }

@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppDrawer } from '@/components/AppDrawer';
 import { tabBarInset } from '@/components/AppTabBar';
+import { CHRONO_MINI_BAR_HEIGHT } from '@/components/chrono/ChronoMiniBar';
 import { BlockCard } from '@/components/today/BlockCard';
 import { BlockSheet } from '@/components/today/BlockSheet';
 import { TodayHeader } from '@/components/today/TodayHeader';
@@ -17,6 +18,8 @@ import { Spacing, textStyles } from '@/lib/theme';
 import { boxLevel, feedbackOn, type Block, type Track } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useChronoConfig } from '@/providers/ChronoProvider';
+import { useChronoRun } from '@/providers/ChronoRunProvider';
 
 function resolveTrack(tracks: Track[] | null, selectedId: string | null, boxId: string): Track | null {
   if (!tracks?.length) return null;
@@ -41,6 +44,23 @@ export default function WodScreen() {
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [sheetBlock, setSheetBlock] = useState<Block | null>(null);
   const memberLevel = boxLevel(box, box.my_level);
+  const { wodBrief } = useChronoConfig();
+  const { minimized } = useChronoRun();
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const blockY = useRef(new Map<string, number>());
+  const focusId = minimized ? wodBrief?.blockId : undefined;
+
+  useEffect(() => {
+    if (!focusId) return;
+    setFocus({ id: focusId });
+    // Wait for the other blocks to finish collapsing so the target's offset is final.
+    const timer = setTimeout(() => {
+      const y = blockY.current.get(focusId);
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - Spacing.M), animated: true });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [focusId]);
 
   const paramDay = typeof params.day === 'string' ? params.day : Array.isArray(params.day) ? params.day[0] : undefined;
   const paramTrackId =
@@ -94,7 +114,14 @@ export default function WodScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: tabBarInset(insets.bottom) }]}
+        ref={scrollRef}
+        contentContainerStyle={[
+          styles.body,
+          {
+            paddingBottom:
+              tabBarInset(insets.bottom) + (minimized ? CHRONO_MINI_BAR_HEIGHT + Spacing.S : 0),
+          },
+        ]}
         keyboardShouldPersistTaps="handled">
         {!tracks || (loading && !week) ? (
           <ActivityIndicator color={c.primary} style={styles.spinner} />
@@ -104,18 +131,20 @@ export default function WodScreen() {
           <Text style={[t.body, styles.empty]}>Pas de programmation publiée pour ce jour.</Text>
         ) : (
           blocks.map((b) => (
-            <BlockCard
-              key={b.id}
-              block={b}
-              memberLevel={memberLevel}
-              kindColors={box.kind_colors}
-              box={box}
-              myScore={scores.mine.get(b.id)}
-              scoreCount={scores.count.get(b.id) || 0}
-              myFeedback={feedbacks.mine.get(b.id)}
-              onNote={() => setSheetBlock(b)}
-              onScores={() => router.push(`/scores/${b.id}`)}
-            />
+            <View key={b.id} onLayout={(e) => blockY.current.set(b.id, e.nativeEvent.layout.y)}>
+              <BlockCard
+                block={b}
+                memberLevel={memberLevel}
+                kindColors={box.kind_colors}
+                box={box}
+                myScore={scores.mine.get(b.id)}
+                scoreCount={scores.count.get(b.id) || 0}
+                myFeedback={feedbacks.mine.get(b.id)}
+                onNote={() => setSheetBlock(b)}
+                onScores={() => router.push(`/scores/${b.id}`)}
+                focus={focus}
+              />
+            </View>
           ))
         )}
       </ScrollView>
