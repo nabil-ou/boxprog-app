@@ -4,6 +4,7 @@ import { AppTabBar } from '@/components/AppTabBar';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { tapLight } from '@/lib/haptics';
 import { FontSize, FontWeight, font } from '@/lib/theme';
+import { BadgeObjectivesProvider } from '@/providers/BadgeObjectivesProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 export default function TabLayout() {
@@ -12,6 +13,7 @@ export default function TabLayout() {
   useReminderSync(box.training_days, box.name);
 
   return (
+    <BadgeObjectivesProvider>
       <Tabs
         tabBar={(props) => <AppTabBar {...props} />}
         screenListeners={{
@@ -40,5 +42,6 @@ export default function TabLayout() {
         <Tabs.Screen name="reserver" options={{ href: null }} />
         <Tabs.Screen name="planning" options={{ href: null }} />
       </Tabs>
+    </BadgeObjectivesProvider>
   );
 }

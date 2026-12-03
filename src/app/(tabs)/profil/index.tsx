@@ -12,6 +12,8 @@ import { Button } from '@/components/Button';
 import { FormError } from '@/components/FormError';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { AthleteSheet } from '@/components/profile/AthleteSheet';
+import { BadgesPreview } from '@/components/profile/BadgesPreview';
+import { ObjectivesSection } from '@/components/profile/ObjectivesSection';
 import { SessionStatsCard } from '@/components/profile/SessionStatsCard';
 import {
   ageYears,
@@ -237,6 +239,8 @@ export default function ProfileScreen() {
 
             <Button label="Modifier ma fiche" variant="outline" onPress={() => setEditing(true)} />
 
+            <BadgesPreview />
+            <ObjectivesSection />
             <SessionStatsCard boxId={box.id} />
           </>
         ) : null}
