@@ -1,4 +1,10 @@
-import { allBadges, higherIsBetter, type BadgeDef } from '@/lib/badges/catalog';
+import {
+  allBadges,
+  badgeValue,
+  higherIsBetter,
+  type AthleteSex,
+  type BadgeDef,
+} from '@/lib/badges/catalog';
 import { formatPrValue, type PersonalRecord, type PrUnit } from '@/lib/records';
 
 export type BadgeFilter = 'unlocked' | 'locked';
@@ -82,29 +88,47 @@ export function unlockFromPr(
   return { tierIndex: next, target: tiers[next] };
 }
 
-/** Best value + date of that PR for a movement. */
-export function bestForMovement(
+/** Meilleure perf comptant pour ce trophée (ses PR et ceux qui l'alimentent) et sa date. */
+export function bestForBadge(
+  badge: BadgeDef,
   rows: PersonalRecord[] | null,
-  movementId: string,
-  bestByMovement: Record<string, number>,
 ): { best: number; bestAt: string | null } {
-  const best = bestByMovement[movementId] ?? 0;
-  if (!best || !rows) return { best: 0, bestAt: null };
-  const match = rows
-    .filter((r) => r.movement_id === movementId && r.value === best)
-    .sort((a, b) => (a.performed_on < b.performed_on ? 1 : -1))[0];
-  return { best, bestAt: match?.performed_on ?? match?.created_at ?? null };
+  const better = higherIsBetter(badge.unit);
+  let best = 0;
+  let bestAt: string | null = null;
+  for (const row of rows ?? []) {
+    const value = badgeValue(badge, row);
+    if (value == null) continue;
+    const day = row.performed_on || row.created_at;
+    const wins = best === 0 || (better ? value > best : value < best);
+    // À égalité, la perf la plus récente.
+    if (wins || (value === best && day > (bestAt ?? ''))) {
+      best = value;
+      bestAt = day;
+    }
+  }
+  return { best, bestAt };
 }
 
-/** @deprecated */
-export const bestRepForMovement = bestForMovement;
+/**
+ * Plus haut palier franchi grâce à un ajout ou une modification de PR, null sinon.
+ * `before` / `after` : les PR de l'athlète avant et après l'enregistrement.
+ */
+export function unlockFromChange(
+  badge: BadgeDef,
+  before: PersonalRecord[],
+  after: PersonalRecord[],
+): BadgeUnlock | null {
+  return unlockFromPr(bestForBadge(badge, before).best, bestForBadge(badge, after).best, badge.tiers, badge.unit);
+}
 
+/** Tous les trophées, avec le niveau atteint d'après les PR (barème du sexe de l'athlète). */
 export function allWithStatus(
-  bestByMovement: Record<string, number>,
   rows: PersonalRecord[] | null,
+  sex: AthleteSex | null = null,
 ): BadgeWithStatus[] {
-  return allBadges().map((badge) => {
-    const { best, bestAt } = bestForMovement(rows, badge.movementId, bestByMovement);
+  return allBadges(sex).map((badge) => {
+    const { best, bestAt } = bestForBadge(badge, rows);
     return { ...badge, ...statusFromBest(best, badge.tiers, badge.unit, bestAt) };
   });
 }
@@ -167,8 +191,8 @@ export function nextTierHint(nextTarget: number, unit: PrUnit): string {
   if (unit === 'reps') {
     return `Atteins ${nextTarget} reps pour le niveau suivant.`;
   }
-  if (unit === 'm') {
-    return `Atteins ${nextTarget} m pour le niveau suivant.`;
+  if (unit === 'm' || unit === 'km') {
+    return `Atteins ${formatPrValue(nextTarget, unit)} pour le niveau suivant.`;
   }
   return `Atteins ${formatPrValue(nextTarget, unit)} pour le niveau suivant.`;
 }

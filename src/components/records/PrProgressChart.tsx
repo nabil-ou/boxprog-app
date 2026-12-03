@@ -116,7 +116,12 @@ export function PrProgressChart({
         {model.yTicks.map((tick) => {
           const y = PAD.top + model.plotH - ((tick - model.yMin) / model.ySpan) * model.plotH;
           return (
-            <Text key={`yl-${tick}`} style={[styles.yLabel, { color: c.muted, top: y - 7 }]}>
+            <Text
+              key={`yl-${tick}`}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[styles.yLabel, { color: c.muted, top: y - 7 }]}>
               {formatPrValue(tick, unit)}
             </Text>
           );

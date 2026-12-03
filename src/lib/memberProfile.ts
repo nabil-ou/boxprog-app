@@ -1,4 +1,4 @@
-import { allWithStatus, recentUnlocked, type BadgeWithStatus } from '@/lib/badges';
+import { allWithStatus, recentUnlocked, type AthleteSex, type BadgeWithStatus } from '@/lib/badges';
 import {
   PR_MOVEMENTS,
   bestRecord,
@@ -26,6 +26,8 @@ export type MemberProfile = {
   /** false : les autres adhérents ne reçoivent pas les PR. */
   isPublic: boolean;
   records: PublicRecord[];
+  /** Barème H/F de ses trophées de course (null : non renseigné). */
+  sex: AthleteSex | null;
 };
 
 const cache = new Map<string, MemberProfile>();
@@ -54,8 +56,13 @@ function asRecords(value: unknown): PublicRecord[] {
 }
 
 export async function loadMemberProfile(boxId: string, userId: string): Promise<MemberProfile> {
-  const { data, error } = await supabase.rpc('member_public_profile', { p_box: boxId, p_user: userId });
+  const [{ data, error }, membership] = await Promise.all([
+    supabase.rpc('member_public_profile', { p_box: boxId, p_user: userId }),
+    // Lisible par les adhérents de la box (comme au classement) ; sans lui, barème par défaut.
+    supabase.from('memberships').select('sex').eq('box_id', boxId).eq('user_id', userId).maybeSingle(),
+  ]);
   if (error) throw new Error(errMsg(error));
+  const sex = membership.data?.sex;
   const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | undefined;
   if (!row) throw new Error('Adhérent introuvable');
   const profile: MemberProfile = {
@@ -63,6 +70,7 @@ export async function loadMemberProfile(boxId: string, userId: string): Promise<
     avatarUrl: typeof row.avatar_url === 'string' ? row.avatar_url : null,
     isPublic: row.is_public !== false,
     records: asRecords(row.records),
+    sex: sex === 'F' || sex === 'H' ? sex : null,
   };
   cache.set(cacheKey(boxId, userId), profile);
   return profile;
@@ -103,13 +111,13 @@ export function toPersonalRecords(records: PublicRecord[]): PersonalRecord[] {
   return records.map((row) => ({ ...row, note: '' }));
 }
 
-/** Tous les trophées du catalogue, avec le niveau atteint par l'adhérent. */
-export function memberBadges(records: PublicRecord[]): BadgeWithStatus[] {
-  return allWithStatus(bestValues(records), toPersonalRecords(records));
+/** Tous les trophées du catalogue, avec le niveau atteint par l'adhérent (barème de son sexe). */
+export function memberBadges(records: PublicRecord[], sex: AthleteSex | null): BadgeWithStatus[] {
+  return allWithStatus(toPersonalRecords(records), sex);
 }
 
 /** Trophées débloqués par les PR de l'adhérent, du plus récent au plus ancien. */
-export function memberTrophies(records: PublicRecord[]): BadgeWithStatus[] {
-  const all = memberBadges(records);
+export function memberTrophies(records: PublicRecord[], sex: AthleteSex | null): BadgeWithStatus[] {
+  const all = memberBadges(records, sex);
   return recentUnlocked(all, all.length);
 }

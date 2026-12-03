@@ -79,7 +79,7 @@ export default function MemberProfileScreen() {
   const hidden = profile ? !profile.isPublic && !isMine : false;
   const values = useMemo(() => bestValues(profile?.records ?? []), [profile]);
   const groups = useMemo(() => prGroups(profile?.records ?? [], category), [profile, category]);
-  const trophies = useMemo(() => memberTrophies(profile?.records ?? []), [profile]);
+  const trophies = useMemo(() => memberTrophies(profile?.records ?? [], profile?.sex ?? null), [profile]);
 
   const openPr = (movementId: string) => {
     if (!userId) return;

@@ -12,6 +12,7 @@ import {
   type BadgeWithStatus,
 } from '@/lib/badges';
 import { useBadgeObjectives } from '@/providers/BadgeObjectivesProvider';
+import { useActiveBox } from '@/providers/BoxProvider';
 import { usePersonalRecords } from '@/providers/RecordsProvider';
 
 export interface UseBadges {
@@ -29,10 +30,12 @@ export interface UseBadges {
 }
 
 export function useBadges(): UseBadges {
-  const { rows, bestByMovement } = usePersonalRecords();
+  const { rows } = usePersonalRecords();
+  const sex = useActiveBox().my_sex;
   const { objectiveIds, isObjective, setObjective } = useBadgeObjectives();
 
-  const all = useMemo(() => allWithStatus(bestByMovement, rows), [bestByMovement, rows]);
+  // Barème H/F de la course : celui du sexe renseigné sur l'adhésion.
+  const all = useMemo(() => allWithStatus(rows, sex), [rows, sex]);
 
   const unlocked = useMemo(() => unlockedCount(all), [all]);
   const locked = useMemo(() => lockedCount(all), [all]);

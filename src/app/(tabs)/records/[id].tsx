@@ -13,9 +13,8 @@ import { PrAddSheet } from '@/components/records/PrAddSheet';
 import { PrPercentages } from '@/components/records/PrPercentages';
 import { PrProgressChart } from '@/components/records/PrProgressChart';
 import {
-  getBadge,
-  higherIsBetter,
-  unlockFromPr,
+  badgesFedBy,
+  unlockFromChange,
   type BadgeDef,
   type BadgeUnlock,
 } from '@/lib/badges';
@@ -37,7 +36,7 @@ import {
   font,
   softShadow,
 } from '@/lib/theme';
-import { useBrand } from '@/providers/BoxProvider';
+import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 type Tab = 'progression' | 'percentages';
 
@@ -49,8 +48,11 @@ export default function MovementDetailScreen() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('progression');
   const [editing, setEditing] = useState<PersonalRecord | null | undefined>(undefined);
-  const [celebration, setCelebration] = useState<Celebration | null>(null);
-  const { rows, add, update, bestByMovement } = usePersonalRecords();
+  /** Trophées débloqués par le dernier enregistrement, montrés l'un après l'autre. */
+  const [celebrations, setCelebrations] = useState<Celebration[]>([]);
+  const [betweenCelebrations, setBetweenCelebrations] = useState(false);
+  const { rows, add, update } = usePersonalRecords();
+  const sex = useActiveBox().my_sex;
   const sheetOpen = editing !== undefined;
 
   const movement = useMemo(() => (id ? getMovement(id) : undefined), [id]);
@@ -63,6 +65,15 @@ export default function MovementDetailScreen() {
     [mine, movement],
   );
   const oneRm = movement?.unit === 'kg' ? history.find((entry) => entry.isPr)?.value : undefined;
+  // Trophées alimentés par ce PR en plus du sien (ex. Distance pour un semi-marathon).
+  const fedBadges = useMemo(
+    () => (id ? badgesFedBy(id, sex).filter((badge) => badge.movementId !== id) : []),
+    [id, sex],
+  );
+  const hasOwnBadge = useMemo(
+    () => (id ? badgesFedBy(id, sex).some((badge) => badge.movementId === id) : false),
+    [id, sex],
+  );
 
   const openCreate = () => setEditing(null);
   const openEdit = (recordId: string) => {
@@ -137,6 +148,12 @@ export default function MovementDetailScreen() {
 
         {tab === 'progression' ? (
           <>
+            {fedBadges.length > 0 ? (
+              <Text style={[styles.feeds, { color: c.muted }]}>
+                {hasOwnBadge ? 'Compte aussi' : 'Pas encore de trophée chrono : ce temps compte'} pour le trophée{' '}
+                {fedBadges.map((badge) => badge.name).join(', ')}.
+              </Text>
+            ) : null}
             <PrProgressChart entries={history} unit={movement.unit} />
 
             <Text style={[styles.sectionTitle, { color: c.text }]}>
@@ -212,7 +229,24 @@ export default function MovementDetailScreen() {
           initial={editing}
           onClose={closeSheet}
           onSave={async (input) => {
-            const previousBest = bestByMovement[movement.id] ?? 0;
+            const before = rows ?? [];
+            const after = editing
+              ? before.map((row) =>
+                  row.id === editing.id
+                    ? { ...row, value: input.value, note: input.note, performed_on: input.performedOn }
+                    : row,
+                )
+              : [
+                  ...before,
+                  {
+                    id: 'nouveau',
+                    movement_id: movement.id,
+                    value: input.value,
+                    note: input.note,
+                    performed_on: input.performedOn,
+                    created_at: new Date().toISOString(),
+                  },
+                ];
             const err = editing
               ? await update({
                   id: editing.id,
@@ -228,30 +262,32 @@ export default function MovementDetailScreen() {
                 });
             if (err) return err;
 
-            const badge = getBadge(movement.id);
-            if (badge) {
-              const nextBest =
-                previousBest <= 0
-                  ? input.value
-                  : higherIsBetter(movement.unit)
-                    ? Math.max(previousBest, input.value)
-                    : Math.min(previousBest, input.value);
-              const unlock = unlockFromPr(previousBest, nextBest, badge.tiers, badge.unit);
-              if (unlock) {
-                // Après la fermeture animée du sheet (~220 ms) pour éviter 2 Modals empilées.
-                setTimeout(() => setCelebration({ badge, unlock }), 280);
-              }
+            const unlocked = badgesFedBy(movement.id, sex).flatMap((badge) => {
+              const unlock = unlockFromChange(badge, before, after);
+              return unlock ? [{ badge, unlock }] : [];
+            });
+            if (unlocked.length > 0) {
+              // Après la fermeture animée du sheet (~220 ms) pour éviter 2 Modals empilées.
+              setTimeout(() => setCelebrations(unlocked), 280);
             }
             return null;
           }}
         />
       ) : null}
 
-      {celebration ? (
+      {celebrations[0] && !betweenCelebrations ? (
         <BadgeUnlockModal
-          badge={celebration.badge}
-          unlock={celebration.unlock}
-          onClose={() => setCelebration(null)}
+          key={celebrations[0].badge.id}
+          badge={celebrations[0].badge}
+          unlock={celebrations[0].unlock}
+          onClose={() => {
+            // Laisse la modale se fermer avant d'ouvrir la suivante.
+            setBetweenCelebrations(true);
+            setTimeout(() => {
+              setCelebrations((queue) => queue.slice(1));
+              setBetweenCelebrations(false);
+            }, 320);
+          }}
         />
       ) : null}
     </View>
@@ -302,6 +338,11 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: FontSize.XS,
     fontWeight: FontWeight.MEDIUM,
+  },
+  feeds: {
+    fontFamily: font.regular,
+    fontSize: FontSize.XS,
+    lineHeight: 18,
   },
   sectionTitle: {
     fontFamily: font.semibold,

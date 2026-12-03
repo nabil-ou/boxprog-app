@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { TrophyDetail } from '@/components/profile/TrophyDetail';
+import { badgePrMovementId } from '@/lib/badges';
 import { loadMemberProfile, memberBadges, peekMemberProfile, toPersonalRecords, type MemberProfile } from '@/lib/memberProfile';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
@@ -28,7 +29,7 @@ export default function MemberTrophyScreen() {
 
   const rows = useMemo(() => (profile ? toPersonalRecords(profile.records) : null), [profile]);
   const badge = useMemo(
-    () => (profile ? memberBadges(profile.records).find((b) => b.id === badgeId) : undefined),
+    () => (profile ? memberBadges(profile.records, profile.sex).find((b) => b.id === badgeId) : undefined),
     [profile, badgeId],
   );
 
@@ -46,7 +47,7 @@ export default function MemberTrophyScreen() {
       rows={rows}
       owner="member"
       onOpenPr={() => {
-        if (badge) router.push(`/adherent/${userId}/${badge.movementId}`);
+        if (badge) router.push(`/adherent/${userId}/${badgePrMovementId(badge, badge.nextTarget)}`);
       }}
     />
   );
