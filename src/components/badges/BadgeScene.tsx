@@ -47,14 +47,15 @@ export function flipMotion(m: BadgeMotion, dir: 1 | -1 = 1) {
   m.vYaw += dir * 2.5;
 }
 
-/** Petit tour d'entrée (apparition ou changement de badge), qui se termine sur le recto. */
-export function spinInMotion(m: BadgeMotion) {
+/** Tour d'entrée (apparition ou changement de badge), qui se termine sur le recto. */
+export function spinInMotion(m: BadgeMotion, turns = 0.85) {
   m.loading = false;
   m.settleWhenSide = false;
   m.settling = false;
   m.tYaw = Math.round(m.yaw / (Math.PI * 2)) * Math.PI * 2;
-  m.yaw = m.tYaw - Math.PI * 2 * 0.85;
-  m.vYaw = 6; m.intro = true; m.pop = 0.82; m.vPop = 0;
+  m.yaw = m.tYaw - Math.PI * 2 * turns;
+  // plus de tours = départ plus rapide, pour que l'entrée dure à peu près pareil
+  m.vYaw = 6 * Math.max(1, turns / 0.85); m.intro = true; m.pop = 0.82; m.vPop = 0;
 }
 
 /** Tour rapide du badge encore affiché, le temps que le suivant soit prêt. */

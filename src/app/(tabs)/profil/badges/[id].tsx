@@ -2,11 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Check, Lock, Share as ShareIcon, Target, Trophy } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
-import { Badge3D, badgeFileUrl, preloadBadge } from '@/components/badges';
+import { Badge3D, badgeFileUrl, preloadBadge, type Badge3DHandle } from '@/components/badges';
 import type { BadgeId } from '@/components/badges/catalog';
 import { Button } from '@/components/Button';
 import { GoBackButton } from '@/components/GoBackButton';
@@ -19,6 +19,8 @@ import {
 } from '@/components/profile/badgeTierLook';
 import { ProgressBar } from '@/components/profile/ProgressBar';
 import { TierHalo } from '@/components/profile/TierHalo';
+import { shareTrophy } from '@/components/profile/shareTrophy';
+import { TierPill } from '@/components/profile/TierPill';
 import { useBadges } from '@/hooks/useBadges';
 import {
   badgeArtId,
@@ -90,6 +92,8 @@ export default function BadgeDetailScreen() {
   /** Palier réellement à l'écran en 3D : le halo change de couleur avec lui, pas au tap. */
   const [tierOnScreen, setTierOnScreen] = useState<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const trophy3d = useRef<Badge3DHandle>(null);
+  const [sharing, setSharing] = useState(false);
 
   // Paliers débloqués : téléchargés dès l'ouverture, puis préparés sur le GPU par Badge3D
   // pendant que le badge est au repos, pour passer de l'un à l'autre sans à-coup.
@@ -130,8 +134,6 @@ export default function BadgeDetailScreen() {
   const selected = shownTier ?? Math.max(badge.tierIndex, 0);
   const selectedUnlocked = badge.tierIndex >= selected;
   const selectedTarget = badge.tiers[selected];
-  const look = tierLook(selected);
-  const shades = tierShades(look, c.surface, dark);
   const unlockedOn = selectedUnlocked
     ? tierUnlockedOn(rows, badge.movementId, selectedTarget, badge.unit)
     : null;
@@ -157,18 +159,20 @@ export default function BadgeDetailScreen() {
     if (index >= 0) setTierOnScreen(index);
   };
 
+  // Partage le niveau affiché (texte + image du trophée tel qu'il est à l'écran).
   const share = async () => {
-    const reached = tierLook(badge.tierIndex).label;
-    try {
-      await Share.share({
-        message: `Trophée ${badge.name} débloqué sur ${box.name} : niveau ${reached} (${formatTierLabel(
-          badge.tiers[badge.tierIndex],
-          badge.unit,
-        )}) 💪`,
-      });
-    } catch {
-      /* annulé */
-    }
+    if (sharing) return;
+    const tier = art3dId ? (tierOnScreen ?? selected) : selected;
+    setSharing(true);
+    await shareTrophy({
+      message: `Trophée ${badge.name} débloqué sur ${box.name} : niveau ${tierLook(tier).label} (${formatTierLabel(
+        badge.tiers[tier],
+        badge.unit,
+      )}) 💪`,
+      artId: badgeArtId(badge.movementId, tier),
+      snapshot: art3dId ? () => trophy3d.current?.snapshot() ?? Promise.resolve(null) : undefined,
+    });
+    setSharing(false);
   };
 
   return (
@@ -203,6 +207,7 @@ export default function BadgeDetailScreen() {
           </View>
           {art3dId ? (
             <Badge3D
+              ref={trophy3d}
               id={art3dId}
               height={BADGE_3D_HEIGHT}
               warmIds={unlockedArtIds}
@@ -218,28 +223,7 @@ export default function BadgeDetailScreen() {
           )}
         </View>
 
-        <View
-          style={[
-            styles.pill,
-            selectedUnlocked
-              ? { backgroundColor: shades.soft, borderColor: shades.border }
-              : { backgroundColor: c.raised, borderColor: c.border },
-          ]}>
-          <View
-            style={[
-              styles.pillIcon,
-              { backgroundColor: selectedUnlocked ? shades.ink : c.border },
-            ]}>
-            {selectedUnlocked ? (
-              <Check size={11} color={shades.soft} strokeWidth={3.2} />
-            ) : (
-              <Lock size={10} color={c.muted} strokeWidth={2.6} />
-            )}
-          </View>
-          <Text style={[styles.pillTxt, { color: selectedUnlocked ? shades.ink : c.muted }]}>
-            NIVEAU {look.label.toUpperCase()} · {selectedUnlocked ? 'DÉBLOQUÉ' : 'À DÉBLOQUER'}
-          </Text>
-        </View>
+        <TierPill tierIndex={selected} unlocked={selectedUnlocked} style={styles.pill} />
 
         <View style={styles.titleBlock}>
           <Text style={[styles.name, { color: c.text }]}>{badge.name}</Text>
@@ -415,11 +399,12 @@ export default function BadgeDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Partager ce trophée"
             hitSlop={8}
+            disabled={sharing}
             onPress={() => void share()}
             style={({ pressed }) => [
               styles.topButton,
               softShadow,
-              { backgroundColor: c.surface, opacity: pressed ? 0.75 : 1 },
+              { backgroundColor: c.surface, opacity: pressed || sharing ? 0.6 : 1 },
             ]}>
             <ShareIcon size={19} color={c.text} strokeWidth={APP_ICON_STROKE} />
           </Pressable>
@@ -492,29 +477,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   pill: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.XS,
-    paddingLeft: Spacing.XS,
-    paddingRight: Spacing.M,
-    paddingVertical: Spacing.XS,
-    borderRadius: BorderRadius.FULL,
-    borderWidth: 1,
     marginTop: -Spacing.S,
-  },
-  pillIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: BorderRadius.FULL,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillTxt: {
-    fontFamily: font.bold,
-    fontSize: FontSize.XS,
-    fontWeight: FontWeight.EXTRA_BOLD,
-    letterSpacing: 0.6,
   },
   titleBlock: {
     alignItems: 'center',

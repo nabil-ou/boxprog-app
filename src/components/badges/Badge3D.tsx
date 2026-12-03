@@ -4,7 +4,7 @@ import {
   type GestureResponderEvent, type LayoutChangeEvent, type PanResponderGestureState, type StyleProp, type ViewStyle,
 } from 'react-native';
 import * as THREE from 'three';
-import { Canvas } from './fiber';
+import { Canvas, snapshotCanvas } from './fiber';
 import {
   BadgeStage,
   armLoadingSettle,
@@ -29,6 +29,8 @@ export interface Badge3DProps {
   interactive?: boolean;
   /** petit tour d'entrée à l'apparition et à chaque changement de badge — true par défaut */
   intro?: boolean;
+  /** nombre de tours du tour d'entrée (0.85 par défaut ; plus pour une apparition spectaculaire) */
+  introTurns?: number;
   onFlip?: (face: BadgeFace) => void;
   /** un badge vient d'apparaître (premier affichage, ou nouveau badge au milieu du tour) */
   onShown?: (id: string) => void;
@@ -46,6 +48,8 @@ export interface Badge3DHandle {
   flip: (direction?: 1 | -1) => void;
   /** revient sur le recto */
   showFront: () => void;
+  /** image PNG (fond transparent) du trophée tel qu'il est affiché ; null si indisponible */
+  snapshot: () => Promise<string | null>;
 }
 
 const TAP_MAX_DISTANCE = 6;
@@ -78,10 +82,14 @@ const TAP_MAX_MS = 400;
  * arrive aussi en tournant — pas de flash de vignette 2D.
  */
 export const Badge3D = forwardRef<Badge3DHandle, Badge3DProps>(function Badge3D(
-  { id, height = 340, style, interactive = true, intro = true, onFlip, onShown, onError, loader, warmIds },
+  {
+    id, height = 340, style, interactive = true, intro = true, introTurns, onFlip, onShown, onError, loader,
+    warmIds,
+  },
   ref,
 ) {
   const motion = useRef<BadgeMotion>(createMotion(false));
+  const renderer = useRef<THREE.WebGLRenderer | null>(null);
   const width = useRef(1);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
@@ -121,12 +129,12 @@ export const Badge3D = forwardRef<Badge3DHandle, Badge3DProps>(function Badge3D(
       if (!reduceMotion) armLoadingSettle(m);
       else { m.loading = false; m.settleWhenSide = false; m.settling = false; }
     } else if (intro && !ready && !reduceMotion) {
-      spinInMotion(m);
+      spinInMotion(m, introTurns);
     } else {
       m.loading = false;
     }
     setReady(true);
-  }, [intro, ready, reduceMotion]);
+  }, [intro, introTurns, ready, reduceMotion]);
 
   const handleError = useCallback((error: Error) => {
     const m = motion.current;
@@ -138,6 +146,7 @@ export const Badge3D = forwardRef<Badge3DHandle, Badge3DProps>(function Badge3D(
 
   useImperativeHandle(ref, () => ({
     flip: (direction = 1) => flipMotion(motion.current, direction),
+    snapshot: async () => (renderer.current ? snapshotCanvas(renderer.current) : null),
     showFront: () => {
       const m = motion.current;
       m.intro = false;
@@ -219,6 +228,7 @@ export const Badge3D = forwardRef<Badge3DHandle, Badge3DProps>(function Badge3D(
           <Canvas
             camera={{ fov: 28, near: 0.1, far: 50, position: [0, 0.5, 7] }}
             onCreated={({ gl }) => {
+              renderer.current = gl;
               gl.toneMapping = THREE.NeutralToneMapping;
               gl.toneMappingExposure = 1.05;
               gl.setClearColor(0x000000, 0);
