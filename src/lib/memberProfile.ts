@@ -1,4 +1,4 @@
-import type { RewardEntry, RewardStatus } from '@/lib/bookingStats';
+import { allWithStatus, recentUnlocked, type BadgeWithStatus } from '@/lib/badges';
 import {
   PR_MOVEMENTS,
   bestRecord,
@@ -19,15 +19,13 @@ export type PublicRecord = {
   created_at: string;
 };
 
-/** Fiche visible par les adhérents de la box : nom choisi, photo, PR, badges atteints. */
+/** Fiche visible par les adhérents de la box : nom choisi, photo, PR (les trophées en découlent). */
 export type MemberProfile = {
   displayName: string;
   avatarUrl: string | null;
-  /** false : les autres adhérents ne reçoivent ni PR ni badges. */
+  /** false : les autres adhérents ne reçoivent pas les PR. */
   isPublic: boolean;
   records: PublicRecord[];
-  /** null tant que la base ne renvoie pas encore la colonne badges. */
-  badges: RewardEntry[] | null;
 };
 
 const cache = new Map<string, MemberProfile>();
@@ -39,8 +37,6 @@ function cacheKey(boxId: string, userId: string) {
 export function peekMemberProfile(boxId: string, userId: string) {
   return cache.get(cacheKey(boxId, userId)) ?? null;
 }
-
-const STATUSES = new Set<RewardStatus>(['delivered', 'pending', 'already', 'reached']);
 
 function asRecords(value: unknown): PublicRecord[] {
   if (!Array.isArray(value)) return [];
@@ -57,27 +53,6 @@ function asRecords(value: unknown): PublicRecord[] {
   });
 }
 
-function asBadges(value: unknown): RewardEntry[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    if (!item || typeof item !== 'object') return [];
-    const row = item as Record<string, unknown>;
-    const status = typeof row.status === 'string' && STATUSES.has(row.status as RewardStatus) ? (row.status as RewardStatus) : null;
-    if (!status) return [];
-    const threshold = Number(row.threshold);
-    if (!Number.isFinite(threshold)) return [];
-    return [
-      {
-        threshold,
-        title: typeof row.title === 'string' ? row.title.trim() : '',
-        reward: typeof row.reward === 'string' ? row.reward.trim() : '',
-        reachedOn: typeof row.reached_on === 'string' ? row.reached_on.slice(0, 10) : null,
-        status,
-      },
-    ];
-  });
-}
-
 export async function loadMemberProfile(boxId: string, userId: string): Promise<MemberProfile> {
   const { data, error } = await supabase.rpc('member_public_profile', { p_box: boxId, p_user: userId });
   if (error) throw new Error(errMsg(error));
@@ -88,16 +63,13 @@ export async function loadMemberProfile(boxId: string, userId: string): Promise<
     avatarUrl: typeof row.avatar_url === 'string' ? row.avatar_url : null,
     isPublic: row.is_public !== false,
     records: asRecords(row.records),
-    badges: Object.prototype.hasOwnProperty.call(row, 'badges') ? asBadges(row.badges) : null,
   };
   cache.set(cacheKey(boxId, userId), profile);
   return profile;
 }
 
 export function asPersonalRecords(records: PublicRecord[], movementId: string): PersonalRecord[] {
-  return records
-    .filter((row) => row.movement_id === movementId)
-    .map((row) => ({ ...row, note: '' }));
+  return toPersonalRecords(records.filter((row) => row.movement_id === movementId));
 }
 
 /** Meilleure valeur par mouvement connu du catalogue. */
@@ -124,4 +96,20 @@ export function prGroups(
 ): { family: PrFamily; items: PrMovement[] }[] {
   const values = bestValues(records);
   return groupByFamily(PR_MOVEMENTS.filter((movement) => movement.category === category && values[movement.id] != null));
+}
+
+/** PR de l'adhérent au format des tiens (sans note). */
+export function toPersonalRecords(records: PublicRecord[]): PersonalRecord[] {
+  return records.map((row) => ({ ...row, note: '' }));
+}
+
+/** Tous les trophées du catalogue, avec le niveau atteint par l'adhérent. */
+export function memberBadges(records: PublicRecord[]): BadgeWithStatus[] {
+  return allWithStatus(bestValues(records), toPersonalRecords(records));
+}
+
+/** Trophées débloqués par les PR de l'adhérent, du plus récent au plus ancien. */
+export function memberTrophies(records: PublicRecord[]): BadgeWithStatus[] {
+  const all = memberBadges(records);
+  return recentUnlocked(all, all.length);
 }

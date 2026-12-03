@@ -9,16 +9,28 @@ import { Avatar } from '@/components/Avatar';
 import { FormError } from '@/components/FormError';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
-import { RewardsList } from '@/components/profile/RewardsList';
+import { BadgeThumb } from '@/components/profile/BadgeThumb';
 import { PrCategoryRow } from '@/components/records/PrCategoryRow';
 import { PrRecordList } from '@/components/records/PrRecordList';
-import { bestValues, loadMemberProfile, peekMemberProfile, prGroups, type MemberProfile } from '@/lib/memberProfile';
+import {
+  bestValues,
+  loadMemberProfile,
+  memberTrophies,
+  peekMemberProfile,
+  prGroups,
+  type MemberProfile,
+} from '@/lib/memberProfile';
 import { type PrCategory } from '@/lib/records';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
-type Tab = 'pr' | 'badges';
+type Tab = 'badges' | 'pr';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'badges', label: 'Trophées' },
+  { id: 'pr', label: 'PR' },
+];
 
 function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -33,7 +45,7 @@ export default function MemberProfileScreen() {
   const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<MemberProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('pr');
+  const [tab, setTab] = useState<Tab>('badges');
   const [category, setCategory] = useState<PrCategory>('lift');
 
   useEffect(() => {
@@ -67,6 +79,7 @@ export default function MemberProfileScreen() {
   const hidden = profile ? !profile.isPublic && !isMine : false;
   const values = useMemo(() => bestValues(profile?.records ?? []), [profile]);
   const groups = useMemo(() => prGroups(profile?.records ?? [], category), [profile, category]);
+  const trophies = useMemo(() => memberTrophies(profile?.records ?? []), [profile]);
 
   const openPr = (movementId: string) => {
     if (!userId) return;
@@ -96,18 +109,13 @@ export default function MemberProfileScreen() {
                 <AppIcon icon={Lock} size={24} color={c.muted} />
                 <Text style={[styles.privateTitle, { color: c.text }]}>Profil privé</Text>
                 <Text style={[styles.note, { color: c.muted }]}>
-                  {profile.displayName} a choisi de ne pas montrer ses PR et ses trophées.
+                  {profile.displayName} a choisi de ne pas montrer ses trophées et ses PR.
                 </Text>
               </View>
             ) : (
               <>
                 <View style={styles.tabs} accessibilityRole="tablist">
-                  {(
-                    [
-                      { id: 'pr' as const, label: 'PR' },
-                      { id: 'badges' as const, label: 'Trophées' },
-                    ] as const
-                  ).map((item) => {
+                  {TABS.map((item) => {
                     const on = tab === item.id;
                     return (
                       <HapticPressable
@@ -129,7 +137,30 @@ export default function MemberProfileScreen() {
                   })}
                 </View>
 
-                {tab === 'pr' ? (
+                {tab === 'badges' ? (
+                  <View style={[styles.badges, softShadow, { backgroundColor: c.surface }]}>
+                    {trophies.length ? (
+                      <>
+                        <Text style={[styles.count, { color: c.muted }]}>
+                          {trophies.length > 1 ? `${trophies.length} trophées débloqués` : '1 trophée débloqué'}
+                        </Text>
+                        <View style={styles.grid}>
+                          {trophies.map((badge) => (
+                            <View key={badge.id} style={styles.cell}>
+                              <BadgeThumb
+                                badge={badge}
+                                size={80}
+                                onPress={() => router.push(`/adherent/${userId}/trophee/${badge.id}`)}
+                              />
+                            </View>
+                          ))}
+                        </View>
+                      </>
+                    ) : (
+                      <Text style={[styles.empty, { color: c.muted }]}>Aucun trophée pour l’instant.</Text>
+                    )}
+                  </View>
+                ) : (
                   <>
                     <PrCategoryRow value={category} onChange={setCategory} />
                     {groups.length ? (
@@ -138,16 +169,6 @@ export default function MemberProfileScreen() {
                       <Text style={[styles.empty, { color: c.muted }]}>Aucun PR dans cette catégorie.</Text>
                     )}
                   </>
-                ) : (
-                  <View style={[styles.badges, softShadow, { backgroundColor: c.surface }]}>
-                    {profile.badges === null ? (
-                      <Text style={[styles.empty, { color: c.muted }]}>Les trophées ne sont pas encore disponibles.</Text>
-                    ) : profile.badges.length ? (
-                      <RewardsList rewards={profile.badges} total={0} error={null} />
-                    ) : (
-                      <Text style={[styles.empty, { color: c.muted }]}>Aucun trophée pour l’instant.</Text>
-                    )}
-                  </View>
                 )}
               </>
             )}
@@ -199,7 +220,24 @@ const styles = StyleSheet.create({
   },
   badges: {
     borderRadius: BorderRadius.XL,
-    overflow: 'hidden',
+    paddingVertical: Spacing.M,
+    paddingHorizontal: Spacing.S,
+  },
+  count: {
+    fontFamily: font.medium,
+    fontSize: FontSize.XS,
+    textAlign: 'center',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: Spacing.XS,
+  },
+  cell: {
+    width: '33.333%',
+    paddingHorizontal: Spacing.XS,
+    paddingVertical: Spacing.S,
+    alignItems: 'center',
   },
   private: {
     alignItems: 'center',
