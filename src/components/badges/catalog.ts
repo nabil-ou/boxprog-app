@@ -1,8 +1,38 @@
-// Catalogue des badges CrossFit (noms anglais, standards CrossFit).
+// Catalogue des badges CrossFit (noms anglais, standards CrossFit). Fichier généré : ne pas éditer à la main.
 // Un badge = un mouvement × un niveau. Son id est `${movement}-${tier}`, ex. "ring-dip-gold".
 
 export type TierId = 'bronze' | 'silver' | 'gold' | 'diamond';
-export type MovementId = "strict-pull-up" | "kipping-pull-up" | "butterfly-pull-up" | "strict-chest-to-bar" | "kipping-chest-to-bar" | "butterfly-chest-to-bar" | "bar-muscle-up" | "ring-muscle-up" | "parallel-bar-dip" | "ring-dip" | "strict-handstand-push-up" | "kipping-handstand-push-up" | "handstand-walk" | "single-unders" | "double-unders" | "crossovers" | "toes-to-bar" | "rope-climb" | "pistol-squat";
+export type MovementId =
+  | "strict-pull-up"
+  | "kipping-pull-up"
+  | "butterfly-pull-up"
+  | "strict-chest-to-bar"
+  | "kipping-chest-to-bar"
+  | "butterfly-chest-to-bar"
+  | "bar-muscle-up"
+  | "ring-muscle-up"
+  | "parallel-bar-dip"
+  | "ring-dip"
+  | "strict-handstand-push-up"
+  | "kipping-handstand-push-up"
+  | "handstand-walk"
+  | "single-unders"
+  | "double-unders"
+  | "crossovers"
+  | "back-squat"
+  | "front-squat"
+  | "overhead-squat"
+  | "deadlift"
+  | "bench-press"
+  | "strict-press"
+  | "squat-snatch"
+  | "power-snatch"
+  | "squat-clean"
+  | "power-clean"
+  | "split-jerk"
+  | "toes-to-bar"
+  | "rope-climb"
+  | "pistol-squat";
 export type BadgeId = `${MovementId}-${TierId}`;
 
 export interface Tier {
@@ -52,6 +82,17 @@ export const MOVEMENTS: readonly Movement[] = [
   { id: "single-unders", group: "Jump Rope", label: "Single-Unders", short: "Single-Unders", engraving: ["JUMP ROPE", "SINGLE-UNDERS"] },
   { id: "double-unders", group: "Jump Rope", label: "Double-Unders", short: "Double-Unders", engraving: ["JUMP ROPE", "DOUBLE-UNDERS"] },
   { id: "crossovers", group: "Jump Rope", label: "Crossovers", short: "Crossovers", engraving: ["JUMP ROPE", "CROSSOVERS"] },
+  { id: "back-squat", group: "Strength", label: "Back Squat", short: "Back Squat", engraving: ["BACK", "SQUAT"] },
+  { id: "front-squat", group: "Strength", label: "Front Squat", short: "Front Squat", engraving: ["FRONT", "SQUAT"] },
+  { id: "overhead-squat", group: "Strength", label: "Overhead Squat", short: "Overhead Squat", engraving: ["OVERHEAD", "SQUAT"] },
+  { id: "deadlift", group: "Strength", label: "Deadlift", short: "Deadlift", engraving: ["", "DEADLIFT"] },
+  { id: "bench-press", group: "Strength", label: "Bench Press", short: "Bench Press", engraving: ["BENCH", "PRESS"] },
+  { id: "strict-press", group: "Strength", label: "Strict Press", short: "Strict Press", engraving: ["STRICT", "PRESS"] },
+  { id: "squat-snatch", group: "Weightlifting", label: "Squat Snatch", short: "Squat Snatch", engraving: ["SQUAT", "SNATCH"] },
+  { id: "power-snatch", group: "Weightlifting", label: "Power Snatch", short: "Power Snatch", engraving: ["POWER", "SNATCH"] },
+  { id: "squat-clean", group: "Weightlifting", label: "Squat Clean", short: "Squat Clean", engraving: ["SQUAT", "CLEAN"] },
+  { id: "power-clean", group: "Weightlifting", label: "Power Clean", short: "Power Clean", engraving: ["POWER", "CLEAN"] },
+  { id: "split-jerk", group: "Weightlifting", label: "Split Jerk", short: "Split Jerk", engraving: ["SPLIT", "JERK"] },
   { id: "toes-to-bar", group: "Other", label: "Toes-to-Bar", short: "Toes-to-Bar", engraving: ["", "TOES-TO-BAR"] },
   { id: "rope-climb", group: "Other", label: "Rope Climb", short: "Rope Climb", engraving: ["ROPE", "CLIMB"] },
   { id: "pistol-squat", group: "Other", label: "Pistol Squat", short: "Pistol Squat", engraving: ["PISTOL", "SQUAT"] },

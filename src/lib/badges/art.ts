@@ -24,6 +24,19 @@ const ART_MOVEMENTS: Record<string, MovementId> = {
   'bar-mu': 'bar-muscle-up',
   'ring-mu': 'ring-muscle-up',
   pistols: 'pistol-squat',
+  // Strength
+  'back-squat': 'back-squat',
+  'front-squat': 'front-squat',
+  'oh-squat': 'overhead-squat',
+  deadlift: 'deadlift',
+  'bench-press': 'bench-press',
+  'strict-press': 'strict-press',
+  // Weightlifting
+  'squat-snatch': 'squat-snatch',
+  'power-snatch': 'power-snatch',
+  'squat-clean': 'squat-clean',
+  'power-clean': 'power-clean',
+  'split-jerk': 'split-jerk',
 };
 
 export function hasBadgeArt(movementId: string): boolean {

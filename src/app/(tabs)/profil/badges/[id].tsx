@@ -57,22 +57,33 @@ const CATEGORY_LABELS: Record<PrCategory, string> = {
 };
 
 /** Visuel d'un palier : couleur si gagné, version grise (ou badge atténué) sinon. */
-function TierMedal({ artId, unlocked }: { artId: BadgeId; unlocked: boolean }) {
+function TierMedal({
+  artId,
+  unlocked,
+  fallback,
+}: {
+  artId: BadgeId;
+  unlocked: boolean;
+  /** affiché si le visuel n'est pas disponible (pas encore en ligne, hors connexion…) */
+  fallback: React.ReactNode;
+}) {
   const lockedUri = badgeFileUrl(artId, 'thumb_locked.png');
-  const [failedLocked, setFailedLocked] = useState<string | null>(null);
-  const gray = !unlocked && failedLocked !== lockedUri;
+  const colorUri = badgeFileUrl(artId, 'thumb.png');
+  const [failed, setFailed] = useState<string[]>([]);
+  const gray = !unlocked && !failed.includes(lockedUri);
+  const uri = gray ? lockedUri : colorUri;
+
+  if (failed.includes(colorUri) && !gray) return <>{fallback}</>;
 
   return (
     <Image
-      source={{ uri: gray ? lockedUri : badgeFileUrl(artId, 'thumb.png') }}
+      source={{ uri }}
       style={[styles.tierMedal, !unlocked && { opacity: gray ? LOCKED_OPACITY : 0.38 }]}
       blurRadius={unlocked ? 0 : lockedBlurRadius(TIER_MEDAL)}
       resizeMode="contain"
       accessible={false}
       accessibilityIgnoresInvertColors
-      onError={() => {
-        if (gray) setFailedLocked(lockedUri);
-      }}
+      onError={() => setFailed((prev) => (prev.includes(uri) ? prev : [...prev, uri]))}
     />
   );
 }
@@ -266,6 +277,20 @@ export default function BadgeDetailScreen() {
             const tl = tierLook(index);
             const ts = tierShades(tl, c.surface, dark);
             const artId = badgeArtId(badge.movementId, index);
+            // pièce aux couleurs du niveau, pour les trophées sans visuel (ou visuel indisponible)
+            const coin = (
+              <View
+                style={[
+                  styles.tierCoin,
+                  done
+                    ? { backgroundColor: ts.soft, borderColor: tl.metal }
+                    : { backgroundColor: c.raised, borderColor: c.border },
+                ]}>
+                <Text style={[styles.tierCoinTxt, { color: done ? ts.ink : c.muted }]}>
+                  {badgeInitials(badge.name)}
+                </Text>
+              </View>
+            );
             return (
               <Pressable
                 key={`${badge.id}-${target}`}
@@ -285,19 +310,9 @@ export default function BadgeDetailScreen() {
                   pressed && { opacity: 0.7 },
                 ]}>
                 {artId ? (
-                  <TierMedal artId={artId} unlocked={done} />
+                  <TierMedal artId={artId} unlocked={done} fallback={coin} />
                 ) : (
-                  <View
-                    style={[
-                      styles.tierCoin,
-                      done
-                        ? { backgroundColor: ts.soft, borderColor: tl.metal }
-                        : { backgroundColor: c.raised, borderColor: c.border },
-                    ]}>
-                    <Text style={[styles.tierCoinTxt, { color: done ? ts.ink : c.muted }]}>
-                      {badgeInitials(badge.name)}
-                    </Text>
-                  </View>
+                  coin
                 )}
                 <View
                   style={[
