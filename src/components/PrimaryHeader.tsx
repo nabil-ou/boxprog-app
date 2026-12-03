@@ -10,13 +10,14 @@ import { GoBackButton } from '@/components/GoBackButton';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
-/** Header bandeau primary — logo menu / retour / icône + titre centré + slot droit optionnel. */
+/** Header bandeau primary — logo menu / retour / icône + titre centré + slot droit optionnel, et contenu sous le titre. */
 export function PrimaryHeader({
   title,
   icon: Icon,
   right,
   back,
   onOpenMenu,
+  children,
 }: {
   title: string;
   icon?: LucideIcon;
@@ -24,6 +25,8 @@ export function PrimaryHeader({
   /** `true` : retour par défaut ; une fonction remplace ce comportement. */
   back?: boolean | (() => void);
   onOpenMenu?: () => void;
+  /** Affiché sous la ligne de titre, dans le bandeau (filtres…). */
+  children?: ReactNode;
 }) {
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -31,32 +34,40 @@ export function PrimaryHeader({
   return (
     <View style={[styles.header, { backgroundColor: c.primary, paddingTop: insets.top + Spacing.S }]}>
       <StatusBar style={c.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
-      <View style={styles.side}>
-        {onOpenMenu ? (
-          <BoxLogoButton onPress={onOpenMenu} />
-        ) : back ? (
-          <GoBackButton color={c.onPrimary} onPress={typeof back === 'function' ? back : undefined} />
-        ) : Icon ? (
-          <Icon size={22} color={c.accent} strokeWidth={APP_ICON_STROKE} />
-        ) : (
-          <View style={styles.spacer} />
-        )}
+      <View style={styles.row}>
+        <View style={styles.side}>
+          {onOpenMenu ? (
+            <BoxLogoButton onPress={onOpenMenu} />
+          ) : back ? (
+            <GoBackButton color={c.onPrimary} onPress={typeof back === 'function' ? back : undefined} />
+          ) : Icon ? (
+            <Icon size={22} color={c.accent} strokeWidth={APP_ICON_STROKE} />
+          ) : (
+            <View style={styles.spacer} />
+          )}
+        </View>
+        <Text style={[styles.title, { color: c.onPrimary }]} numberOfLines={1}>
+          {title}
+        </Text>
+        <View style={[styles.side, styles.sideRight]}>{right ?? <View style={styles.spacer} />}</View>
       </View>
-      <Text style={[styles.title, { color: c.onPrimary }]} numberOfLines={1}>
-        {title}
-      </Text>
-      <View style={[styles.side, styles.sideRight]}>{right ?? <View style={styles.spacer} />}</View>
+      {children ? <View style={styles.below}>{children}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: Spacing.M,
     paddingBottom: Spacing.M,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.XS,
+  },
+  below: {
+    marginTop: Spacing.M,
   },
   side: {
     minWidth: 36,

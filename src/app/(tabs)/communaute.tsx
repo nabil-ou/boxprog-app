@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Info } from 'lucide-react-native';
+import { CalendarDays, Info } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -118,14 +118,23 @@ export default function CommunityScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Leaderboard" onOpenMenu={() => setDrawerOpen(true)} />
-      <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
-        showsVerticalScrollIndicator={false}>
+      <PrimaryHeader
+        title="Leaderboard"
+        onOpenMenu={() => setDrawerOpen(true)}
+        right={
+          <HapticPressable
+            accessibilityRole="button"
+            accessibilityLabel="Comment c’est compté"
+            hitSlop={10}
+            onPress={showInfo}>
+            <AppIcon icon={Info} size={26} color={c.onPrimary} />
+          </HapticPressable>
+        }>
         <View style={styles.filters}>
           {kind === 'month' ? (
             <SelectMenu
+              tone="primary"
+              icon={CalendarDays}
               title="Mois"
               label={months.find((m) => m.year === year && m.month === month)?.label ?? ''}
               options={months.map((m) => ({ value: `${m.year}-${m.month}`, label: m.label }))}
@@ -139,6 +148,8 @@ export default function CommunityScreen() {
             />
           ) : kind === 'year' ? (
             <SelectMenu
+              tone="primary"
+              icon={CalendarDays}
               title="Année"
               label={String(year)}
               options={years.map((y) => ({ value: String(y), label: String(y) }))}
@@ -150,22 +161,19 @@ export default function CommunityScreen() {
             />
           ) : null}
           <SelectMenu
+            tone="primary"
             title="Période"
             label={KINDS.find((k) => k.value === kind)?.label ?? ''}
             options={KINDS}
             value={kind}
             onChange={changeKind}
           />
-          <HapticPressable
-            accessibilityRole="button"
-            accessibilityLabel="Comment c’est compté"
-            hitSlop={10}
-            onPress={showInfo}
-            style={styles.info}>
-            <AppIcon icon={Info} size={24} color={c.text} />
-          </HapticPressable>
         </View>
-
+      </PrimaryHeader>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.link} />}
+        showsVerticalScrollIndicator={false}>
         {error ? (
           <Text style={[t.body, styles.center, { color: c.danger }]}>{error}</Text>
         ) : !rows ? (
@@ -197,16 +205,14 @@ export default function CommunityScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: {
-    padding: Spacing.M,
-    gap: Spacing.M,
+    paddingHorizontal: Spacing.M,
+    paddingTop: Spacing.L,
+    gap: Spacing.XL,
   },
   filters: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.XS,
-  },
-  info: {
-    marginLeft: 'auto',
+    gap: Spacing.S,
   },
   center: {
     marginTop: Spacing.M,

@@ -1,10 +1,10 @@
-import { Check, ChevronDown } from 'lucide-react-native';
+import { Check, ChevronDown, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
-import { BorderRadius, FontSize, FontWeight, Height, Spacing, font, softShadow } from '@/lib/theme';
+import { BorderRadius, FontSize, FontWeight, Height, Spacing, font, mix, softShadow } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
 export function SelectMenu<T extends string>({
@@ -13,6 +13,8 @@ export function SelectMenu<T extends string>({
   options,
   value,
   onChange,
+  icon,
+  tone = 'surface',
 }: {
   /** Texte du bouton. */
   label: string;
@@ -21,10 +23,16 @@ export function SelectMenu<T extends string>({
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
+  /** Icône avant le texte du bouton. */
+  icon?: LucideIcon;
+  /** `primary` : bouton posé sur le bandeau couleur de la box. */
+  tone?: 'surface' | 'primary';
 }) {
   const c = useBrand();
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
+  const onBand = tone === 'primary';
+  const fg = onBand ? c.onPrimary : c.text;
 
   return (
     <>
@@ -34,13 +42,18 @@ export function SelectMenu<T extends string>({
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
           styles.trigger,
-          softShadow,
-          { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 },
+          onBand
+            ? { backgroundColor: mix(c.primary, c.onPrimary, 0.06), borderColor: mix(c.primary, c.onPrimary, 0.3) }
+            : [softShadow, { backgroundColor: c.surface, borderColor: c.border }],
+          { opacity: pressed ? 0.85 : 1 },
         ]}>
-        <Text style={[styles.triggerText, { color: c.text }]} numberOfLines={1}>
+        {icon ? <AppIcon icon={icon} size={20} color={fg} /> : null}
+        <Text style={[styles.triggerText, { color: fg }]} numberOfLines={1}>
           {label}
         </Text>
-        <AppIcon icon={ChevronDown} size={18} color={c.text} />
+        <View style={styles.chevron}>
+          <AppIcon icon={ChevronDown} size={18} color={fg} />
+        </View>
       </HapticPressable>
 
       <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
@@ -85,11 +98,17 @@ const styles = StyleSheet.create({
   trigger: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     gap: Spacing.XS,
-    minHeight: Height.PRESSABLE_S,
-    paddingHorizontal: Spacing.S,
-    borderRadius: BorderRadius.M,
+    minWidth: 112,
+    minHeight: Height.PRESSABLE_S + 4,
+    paddingHorizontal: Spacing.M,
+    borderRadius: BorderRadius.FULL,
     borderWidth: 1,
+  },
+  chevron: {
+    marginLeft: 'auto',
+    paddingLeft: Spacing.XS,
   },
   triggerText: {
     flexShrink: 1,

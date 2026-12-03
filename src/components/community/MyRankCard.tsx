@@ -1,74 +1,94 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { rankLabel, sessionsLabel, type RankEntry } from '@/lib/bookingStats';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, tint } from '@/lib/theme';
+import { BorderRadius, FontSize, FontWeight, Height, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
 export function MyRankCard({ entry }: { entry: RankEntry }) {
   const c = useBrand();
-  const bg = tint(c.accent, 0.75, c.background);
-  const divider = mix(bg, c.text, 0.2);
   const ranked = entry.sessions > 0;
 
   return (
     <View
-      style={[styles.card, { backgroundColor: bg }]}
+      style={[styles.bar, { backgroundColor: c.surface, borderColor: c.border }]}
       accessible
       accessibilityLabel={
         ranked
           ? `Ta position : ${rankLabel(entry.rank)}, ${sessionsLabel(entry.sessions)}`
           : 'Ta position : aucune séance'
       }>
-      <Text style={[styles.side, { color: c.text }]}>Ta position</Text>
-      <View style={[styles.divider, { backgroundColor: divider }]} />
-      <View style={styles.rank}>
-        <Text style={[styles.rankNum, { color: c.text }]}>{ranked ? entry.rank : '–'}</Text>
-        {ranked ? <Text style={[styles.rankSup, { color: c.text }]}>{entry.rank === 1 ? 'er' : 'e'}</Text> : null}
+      <View style={[styles.label, { backgroundColor: c.neutral }]}>
+        <Text style={[styles.labelText, { color: c.text }]} numberOfLines={1}>
+          Ta position
+        </Text>
       </View>
-      <View style={[styles.divider, { backgroundColor: divider }]} />
-      <Text style={[styles.side, { color: c.text }]}>{sessionsLabel(entry.sessions)}</Text>
+      <View style={styles.cell}>
+        <View style={styles.rankRow}>
+          <Text style={[styles.rank, { color: c.text }]}>{ranked ? entry.rank : '—'}</Text>
+          {ranked ? <Text style={[styles.rankSup, { color: c.text }]}>{entry.rank === 1 ? 'er' : 'e'}</Text> : null}
+        </View>
+      </View>
+      <View style={[styles.divider, { backgroundColor: c.border }]} />
+      <View style={styles.cell}>
+        <Text style={[styles.sessions, { color: c.secondary }]} numberOfLines={1}>
+          {sessionsLabel(entry.sessions)}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  bar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: BorderRadius.L,
-    paddingVertical: Spacing.S,
-    paddingHorizontal: Spacing.M,
+    alignItems: 'stretch',
+    minHeight: Height.INPUT_S,
+    borderRadius: BorderRadius.FULL,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  side: {
-    flex: 1,
-    textAlign: 'center',
+  label: {
+    width: '36%',
+    borderRadius: BorderRadius.FULL,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.S,
+  },
+  labelText: {
     fontFamily: font.medium,
-    fontSize: FontSize.M,
+    fontSize: FontSize.S,
     fontWeight: FontWeight.MEDIUM,
   },
-  divider: {
-    width: StyleSheet.hairlineWidth * 2,
-    alignSelf: 'stretch',
-    marginVertical: Spacing.XXS,
+  cell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.XS,
   },
-  rank: {
-    flex: 0.8,
+  rankRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    justifyContent: 'center',
   },
-  rankNum: {
+  rank: {
     fontFamily: font.semibold,
-    fontSize: FontSize.XXXL,
+    fontSize: FontSize.L,
     fontWeight: FontWeight.BOLD,
-    lineHeight: 38,
     fontVariant: ['tabular-nums'],
   },
   rankSup: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.S,
-    fontWeight: FontWeight.SEMI_BOLD,
     marginTop: 2,
     marginLeft: 1,
+    fontFamily: font.semibold,
+    fontSize: FontSize.XS - 1,
+    fontWeight: FontWeight.SEMI_BOLD,
+  },
+  divider: {
+    width: StyleSheet.hairlineWidth * 2,
+    marginVertical: Spacing.S,
+  },
+  sessions: {
+    fontFamily: font.regular,
+    fontSize: FontSize.S,
   },
 });
