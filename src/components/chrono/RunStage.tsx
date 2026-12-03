@@ -56,7 +56,7 @@ export function RunStage({
   const paused = snap.phase === 'pause';
   const showRounds = hasRounds(snap);
   const hasBrief = Boolean(brief && (brief.body || brief.tip));
-  const [splitPref, setSplitPref] = useState(true);
+  const [splitPref, setSplitPref] = useState(false);
   const split = hasBrief && splitPref;
 
   const rounds = roundValue(snap);
