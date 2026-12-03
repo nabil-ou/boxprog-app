@@ -5,7 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'crossfit-badges-code/*'],
+    ignores: ['dist/*'],
   },
   {
     // JSX react-three-fiber (<mesh geometry=…>, <directionalLight intensity=…>)
