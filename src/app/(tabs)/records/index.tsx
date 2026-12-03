@@ -1,8 +1,8 @@
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppDrawer } from "@/components/AppDrawer";
 import { tabBarInset } from "@/components/AppTabBar";
 import { PrimaryHeader } from "@/components/PrimaryHeader";
 import { PrCategoryRow } from "@/components/records/PrCategoryRow";
@@ -28,7 +28,6 @@ export default function RecordsScreen() {
   const [category, setCategory] = useState<PrCategory>("lift");
   const [family, setFamily] = useState<PrFamilyId | "all">("all");
   const [query, setQuery] = useState("");
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const families = useMemo(() => familiesForCategory(category), [category]);
 
@@ -44,7 +43,7 @@ export default function RecordsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Mes PR" onOpenMenu={() => setDrawerOpen(true)} />
+      <PrimaryHeader title="Mes PR" back={() => router.replace("/(tabs)/profil")} />
 
       <ScrollView
         contentContainerStyle={[
@@ -64,7 +63,6 @@ export default function RecordsScreen() {
         />
         <PrRecordList title={listTitleForCategory(category)} groups={groups} values={bestByMovement} />
       </ScrollView>
-      <AppDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </View>
   );
 }

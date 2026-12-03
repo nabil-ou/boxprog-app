@@ -16,7 +16,16 @@ export function ObjectivesSection() {
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.title, { color: c.text }]}>Mes objectifs</Text>
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: c.text }]}>Mes objectifs</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ajouter un objectif"
+          hitSlop={8}
+          onPress={() => router.push('/(tabs)/profil/badges')}>
+          <Text style={[styles.add, { color: c.accent }]}>+ Ajouter</Text>
+        </Pressable>
+      </View>
       {goals.length === 0 ? (
         <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>
           <Text style={[styles.empty, { color: c.muted }]}>
@@ -63,11 +72,21 @@ const styles = StyleSheet.create({
   wrap: {
     gap: Spacing.S,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.XXS,
+  },
   title: {
     fontFamily: font.semibold,
     fontSize: FontSize.M,
     fontWeight: FontWeight.SEMI_BOLD,
-    paddingHorizontal: Spacing.XXS,
+  },
+  add: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.S,
+    fontWeight: FontWeight.SEMI_BOLD,
   },
   list: {
     gap: Spacing.S,

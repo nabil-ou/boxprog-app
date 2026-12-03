@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { LucideIcon } from 'lucide-react-native';
-import { Dumbbell, House, Medal, Timer, Users } from 'lucide-react-native';
+import { ChartNoAxesColumn, Dumbbell, House, Timer, User } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -33,8 +33,8 @@ const TABS: { name: string; label: string; icon: LucideIcon; center?: boolean }[
   { name: 'index', label: 'Accueil', icon: House },
   { name: 'wod', label: 'WOD', icon: Dumbbell },
   { name: 'chrono', label: 'Chrono', icon: Timer, center: true },
-  { name: 'communaute', label: 'Leaderboard', icon: Users },
-  { name: 'records', label: 'PR', icon: Medal },
+  { name: 'communaute', label: 'Leaderboard', icon: ChartNoAxesColumn },
+  { name: 'profil', label: 'Profil', icon: User },
 ];
 
 /** Largeur de la pastille, pour aligner d’autres barres flottantes dessus. */
