@@ -143,17 +143,17 @@ export default function StatistiquesScreen() {
         {error && !history ? (
           <Text style={[styles.error, { color: c.danger }]}>{error}</Text>
         ) : history == null ? (
-          <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.XL }} />
+          <ActivityIndicator color={c.link} style={{ marginTop: Spacing.XL }} />
         ) : (
           <>
             <View style={[styles.kpi, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
               <View style={styles.kpiCell}>
-                <Text style={[styles.kpiValue, { color: c.primary }]}>{sessionCount}</Text>
+                <Text style={[styles.kpiValue, { color: c.link }]}>{sessionCount}</Text>
                 <Text style={[styles.kpiLabel, { color: c.muted }]}>Séances réalisées</Text>
               </View>
               <View style={[styles.kpiDivider, { backgroundColor: c.border }]} />
               <View style={styles.kpiCell}>
-                <Text style={[styles.kpiValue, { color: c.primary }]}>{prCount}</Text>
+                <Text style={[styles.kpiValue, { color: c.link }]}>{prCount}</Text>
                 <Text style={[styles.kpiLabel, { color: c.muted }]}>Nouveaux PR</Text>
               </View>
             </View>

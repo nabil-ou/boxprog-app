@@ -12,7 +12,7 @@ export function RewardsList({ rewards, total, error }: { rewards: RewardEntry[] 
   const c = useBrand();
 
   if (error) return <Text style={[styles.note, { color: c.danger }]}>{error}</Text>;
-  if (!rewards) return <ActivityIndicator color={c.primary} style={styles.spinner} />;
+  if (!rewards) return <ActivityIndicator color={c.link} style={styles.spinner} />;
   if (!rewards.length) return <Text style={[styles.note, { color: c.muted }]}>Aucun palier à la box pour l’instant.</Text>;
 
   return (

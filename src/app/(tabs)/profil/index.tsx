@@ -188,7 +188,7 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}>
         {error ? <FormError message={error} /> : null}
         {!athlete && !error ? (
-          <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.XL }} />
+          <ActivityIndicator color={c.link} style={{ marginTop: Spacing.XL }} />
         ) : athlete ? (
           <>
             <View style={[styles.identity, softShadow, { backgroundColor: c.surface }]}>

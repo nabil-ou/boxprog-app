@@ -39,8 +39,8 @@ export function FeaturedCard({ item }: { item: FeaturedCommunication }) {
         <Text style={[styles.title, { color: c.text }]}>{item.title}</Text>
         {item.excerpt ? <Text style={[styles.excerpt, { color: c.muted }]}>{item.excerpt}</Text> : null}
         <View style={styles.readRow}>
-          <Text style={[styles.read, { color: c.primary }]}>Lire l’article</Text>
-          <AppIcon icon={ArrowRight} size={14} color={c.primary} />
+          <Text style={[styles.read, { color: c.link }]}>Lire l’article</Text>
+          <AppIcon icon={ArrowRight} size={14} color={c.link} />
         </View>
       </View>
     </HapticPressable>

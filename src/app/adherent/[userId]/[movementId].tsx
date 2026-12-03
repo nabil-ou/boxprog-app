@@ -74,7 +74,7 @@ export default function MemberPrScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         showsVerticalScrollIndicator={false}>
         {error && !profile ? <FormError message={error} /> : null}
-        {!profile && !error ? <ActivityIndicator color={c.primary} style={styles.spinner} /> : null}
+        {!profile && !error ? <ActivityIndicator color={c.link} style={styles.spinner} /> : null}
         {profile ? (
           <>
             <PrProgressChart entries={history} unit={movement.unit} />

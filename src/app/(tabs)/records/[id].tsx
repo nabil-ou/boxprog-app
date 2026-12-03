@@ -144,7 +144,7 @@ export default function MovementDetailScreen() {
             </Text>
             <View style={[styles.history, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
               {rows === null ? (
-                <ActivityIndicator color={c.primary} style={styles.emptyHist} />
+                <ActivityIndicator color={c.link} style={styles.emptyHist} />
               ) : history.length === 0 ? (
                 <Text style={[styles.emptyHist, { color: c.muted }]}>Aucune perf enregistrée</Text>
               ) : (

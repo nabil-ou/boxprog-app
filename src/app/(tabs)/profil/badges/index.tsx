@@ -65,7 +65,7 @@ export default function BadgesCollectionScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.XL }} />
+          <ActivityIndicator color={c.link} style={{ marginTop: Spacing.XL }} />
         ) : items.length === 0 ? (
           <Text style={[styles.empty, { color: c.muted }]}>
             {filter === 'unlocked' ? 'Aucun trophée débloqué — ajoute un PR gym' : 'Tout est déjà débloqué'}

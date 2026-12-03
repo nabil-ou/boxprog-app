@@ -198,7 +198,7 @@ export function TrackPicker({
                       {track.name}
                     </Text>
                     {active ? (
-                      <AppIcon icon={Check} size={18} color={c.primary} />
+                      <AppIcon icon={Check} size={18} color={c.link} />
                     ) : null}
                   </HapticPressable>
                 );

@@ -80,7 +80,7 @@ export default function MemberProfileScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         showsVerticalScrollIndicator={false}>
         {error && !profile ? <FormError message={error} /> : null}
-        {!profile && !error ? <ActivityIndicator color={c.primary} style={styles.spinner} /> : null}
+        {!profile && !error ? <ActivityIndicator color={c.link} style={styles.spinner} /> : null}
         {profile ? (
           <>
             <View style={[styles.identity, softShadow, { backgroundColor: c.surface }]}>

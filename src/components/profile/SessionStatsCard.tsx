@@ -69,7 +69,7 @@ export function SessionStatsCard({ boxId }: { boxId: string }) {
       {error && !stats ? (
         <Text style={[styles.note, { color: c.danger }]}>{error}</Text>
       ) : !stats ? (
-        <ActivityIndicator color={c.primary} style={styles.spinner} />
+        <ActivityIndicator color={c.link} style={styles.spinner} />
       ) : (
         <>
           <View style={styles.row}>

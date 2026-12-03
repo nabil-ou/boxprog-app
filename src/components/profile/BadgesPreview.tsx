@@ -24,12 +24,12 @@ export function BadgesPreview() {
           accessibilityLabel="Ma collection"
           hitSlop={8}
           onPress={() => router.push('/(tabs)/profil/badges')}>
-          <Text style={[styles.link, { color: c.primary }]}>Collection →</Text>
+          <Text style={[styles.link, { color: c.link }]}>Collection →</Text>
         </Pressable>
       </View>
 
       {loading ? (
-        <ActivityIndicator color={c.primary} style={{ marginVertical: Spacing.M }} />
+        <ActivityIndicator color={c.link} style={{ marginVertical: Spacing.M }} />
       ) : recent.length > 0 ? (
         <View style={styles.row}>
           {recent.map((badge) => (
@@ -80,8 +80,9 @@ const styles = StyleSheet.create({
     fontSize: FontSize.XS,
   },
   link: {
-    fontFamily: font.medium,
+    fontFamily: font.semibold,
     fontSize: FontSize.XS,
+    fontWeight: FontWeight.SEMI_BOLD,
   },
   row: {
     flexDirection: 'row',

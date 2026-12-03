@@ -18,7 +18,7 @@ export default function CommunicationsScreen() {
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
       {items === null && !error ? (
-        <ActivityIndicator color={c.primary} style={styles.spinner} />
+        <ActivityIndicator color={c.link} style={styles.spinner} />
       ) : error ? (
         <Text style={[t.body, styles.message, { color: c.muted }]}>{error}</Text>
       ) : featured.length === 0 ? (
