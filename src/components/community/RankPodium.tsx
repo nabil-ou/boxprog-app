@@ -1,15 +1,20 @@
+import { UserRound } from 'lucide-react-native';
+import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { sessionsLabel, type RankEntry } from '@/lib/bookingStats';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, onColor } from '@/lib/theme';
+import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, onColor, textStyles } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
-const MEDALS = ['#D4A537', '#A7AFBA', '#B87333'] as const;
-const SIZE = [76, 60, 60] as const;
-const STEP = [70, 52, 40] as const;
+const MEDALS = ['#E8B931', '#A9AFB8', '#B8692E'] as const;
+/** Diamètre de la photo, anneau non compris. */
+const SIZE = [76, 62, 62] as const;
+const RING = 3;
+const BADGE = 26;
 /** Ordre d'affichage : 2e, 1er, 3e. */
 const ORDER = [1, 0, 2] as const;
 
@@ -24,74 +29,60 @@ export function RankPodium({
   onSelect?: (entry: RankEntry) => void;
 }) {
   const c = useBrand();
-  const line = mix(c.primary, c.onPrimary, 0.25);
+  const t = textStyles(c);
+  const ghost = mix(c.surface, c.muted, 0.4);
   const empty = top.every((e) => !e);
 
   return (
-    <View style={[styles.card, { backgroundColor: c.primary }]}>
-      <Waves color={c.onPrimary} />
-      <Text style={[styles.title, { color: c.onPrimary }]}>{title}</Text>
+    <View>
+      <Text style={t.titleSection}>{title}</Text>
+      <View style={[styles.underline, { backgroundColor: c.accent }]} />
       {empty ? (
-        <Text style={[styles.empty, { color: c.onPrimaryMuted }]}>Personne n’a encore de séance sur cette période.</Text>
+        <Text style={[t.body, styles.empty]}>Personne n’a encore de séance sur cette période.</Text>
       ) : (
         <View style={styles.row}>
-          {ORDER.map((place) => {
+          {ORDER.map((place, i) => {
             const entry = top[place] ?? null;
             const size = SIZE[place];
+            const ring = size + RING * 2;
             const medal = MEDALS[place];
             const open = entry?.userId && onSelect ? () => onSelect(entry) : undefined;
             const column = (
               <>
-                {place === 0 ? <Rays color={medal} /> : null}
-                <View style={styles.avatarWrap}>
+                <View style={[styles.ring, { width: ring, height: ring, borderRadius: ring / 2, borderColor: medal, backgroundColor: c.surface }]}>
                   {entry ? (
-                    <View
-                      style={[
-                        styles.ring,
-                        { borderColor: place === 0 ? medal : c.surface, borderRadius: (size + 6) / 2 },
-                      ]}>
-                      <Avatar name={entry.displayName} uri={entry.avatarUrl} size={size} />
-                    </View>
+                    <Avatar name={entry.displayName} uri={entry.avatarUrl} size={size} />
                   ) : (
-                    <View
-                      style={[
-                        styles.placeholder,
-                        { width: size + 6, height: size + 6, borderRadius: (size + 6) / 2, borderColor: line },
-                      ]}
-                    />
+                    <AppIcon icon={UserRound} size={size * 0.62} color={ghost} fill={ghost} style={{ marginTop: size * 0.12 }} />
                   )}
-                  <View style={[styles.medal, { backgroundColor: medal, borderColor: c.primary }]}>
-                    <Text style={[styles.medalText, { color: onColor(medal) }]}>{entry ? entry.rank : place + 1}</Text>
-                  </View>
                 </View>
-                <View
-                  style={[
-                    styles.step,
-                    { minHeight: STEP[place], borderTopColor: line },
-                    place === 0 && [styles.stepTop, { borderLeftColor: line, borderRightColor: line }],
-                  ]}>
-                  <Text
-                    style={[styles.name, { color: c.onPrimary, fontSize: place === 0 ? FontSize.S : FontSize.XS + 1 }]}
-                    numberOfLines={1}>
-                    {entry ? entry.displayName : '—'}
-                    {entry?.isMe ? ' (toi)' : ''}
-                  </Text>
-                  {entry ? (
-                    <Text style={[styles.sessions, { color: c.accent }]}>{sessionsLabel(entry.sessions)}</Text>
-                  ) : null}
+                <View style={[styles.badge, { backgroundColor: medal, borderColor: c.background }]}>
+                  <Text style={[styles.badgeText, { color: onColor(medal) }]}>{entry ? entry.rank : place + 1}</Text>
                 </View>
+                <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+                  {entry ? entry.displayName : '—'}
+                  {entry?.isMe ? ' (toi)' : ''}
+                </Text>
+                <Text style={[styles.sessions, { color: c.secondary }]}>
+                  {entry ? sessionsLabel(entry.sessions) : '—'}
+                </Text>
               </>
             );
-            if (!open) return <View key={place} style={styles.column}>{column}</View>;
             return (
-              <HapticPressable
-                key={place}
-                accessibilityRole="button"
-                accessibilityLabel={`Voir le profil de ${entry?.displayName ?? ''}`}
-                onPress={open}
-                style={styles.column}>
-                {column}
-              </HapticPressable>
+              <Fragment key={place}>
+                {i > 0 ? <FadeLine color={c.border} /> : null}
+                {open ? (
+                  <HapticPressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Voir le profil de ${entry?.displayName ?? ''}`}
+                    onPress={open}
+                    style={styles.column}>
+                    {column}
+                  </HapticPressable>
+                ) : (
+                  <View style={styles.column}>{column}</View>
+                )}
+              </Fragment>
             );
           })}
         </View>
@@ -100,116 +91,79 @@ export function RankPodium({
   );
 }
 
-function Rays({ color }: { color: string }) {
+/** Trait vertical qui s’efface en haut et en bas. */
+function FadeLine({ color }: { color: string }) {
   return (
-    <Svg width={40} height={14} style={styles.rays}>
-      <Line x1={8} y1={3} x2={12} y2={11} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
-      <Line x1={20} y1={1} x2={20} y2={10} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
-      <Line x1={32} y1={3} x2={28} y2={11} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function Waves({ color }: { color: string }) {
-  return (
-    <Svg width={150} height={90} style={styles.waves} pointerEvents="none">
-      {[0, 12, 24, 36].map((d) => (
-        <Path
-          key={d}
-          d={`M${20 + d} 0 C ${50 + d} 30, ${90 + d} 10, ${150} ${40 + d}`}
-          stroke={color}
-          strokeOpacity={0.1}
-          strokeWidth={1.5}
-          fill="none"
-        />
-      ))}
-    </Svg>
+    <View style={styles.divider} pointerEvents="none">
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="podium-fade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity={0} />
+            <Stop offset="0.5" stopColor={color} stopOpacity={1} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={1} height="100%" fill="url(#podium-fade)" />
+      </Svg>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: BorderRadius.XL,
-    paddingTop: Spacing.M,
-    paddingHorizontal: Spacing.M,
-    overflow: 'hidden',
-  },
-  waves: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-  },
-  title: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.L,
-    fontWeight: FontWeight.SEMI_BOLD,
+  underline: {
+    width: 44,
+    height: 3,
+    borderRadius: BorderRadius.FULL,
+    marginTop: Spacing.XS,
   },
   empty: {
-    fontFamily: font.regular,
-    fontSize: FontSize.S,
-    paddingTop: Spacing.S,
-    paddingBottom: Spacing.L,
+    paddingTop: Spacing.M,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    marginTop: Spacing.S,
+    marginTop: Spacing.M,
   },
   column: {
     flex: 1,
     alignItems: 'center',
+    paddingHorizontal: Spacing.XXS,
   },
-  rays: {
-    marginBottom: 2,
-  },
-  avatarWrap: {
-    alignItems: 'center',
-    marginBottom: -Spacing.XS,
-    zIndex: 1,
+  divider: {
+    width: 1,
+    alignSelf: 'stretch',
+    marginTop: 56,
   },
   ring: {
-    borderWidth: 3,
+    borderWidth: RING,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  placeholder: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-  },
-  medal: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  badge: {
+    width: BADGE,
+    height: BADGE,
+    borderRadius: BADGE / 2,
     borderWidth: 2,
-    marginTop: -14,
+    marginTop: -BADGE / 2 - 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  medalText: {
+  badgeText: {
     fontFamily: font.semibold,
     fontSize: FontSize.XS,
     fontWeight: FontWeight.BOLD,
-  },
-  step: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    gap: 2,
-    paddingTop: Spacing.S + 2,
-    paddingHorizontal: Spacing.XXS,
-    paddingBottom: Spacing.S,
-    borderTopWidth: 1,
-  },
-  stepTop: {
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderTopLeftRadius: BorderRadius.S,
-    borderTopRightRadius: BorderRadius.S,
+    fontVariant: ['tabular-nums'],
   },
   name: {
+    marginTop: Spacing.S,
     fontFamily: font.medium,
+    fontSize: FontSize.M,
     fontWeight: FontWeight.MEDIUM,
   },
   sessions: {
-    fontFamily: font.medium,
-    fontSize: FontSize.XS,
-    fontWeight: FontWeight.MEDIUM,
+    marginTop: 2,
+    fontFamily: font.regular,
+    fontSize: FontSize.XS + 1,
   },
 });
