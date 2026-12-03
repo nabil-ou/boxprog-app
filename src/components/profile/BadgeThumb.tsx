@@ -4,7 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
 import { badgeFileUrl } from '@/components/badges/config';
-import { tierLook } from '@/components/profile/badgeTierLook';
+import { LOCKED_OPACITY, lockedBlurRadius, tierLook } from '@/components/profile/badgeTierLook';
 import { badgeArtId, badgeInitials, tierName, type BadgeWithStatus } from '@/lib/badges';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, onColor } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
@@ -33,14 +33,30 @@ export function BadgeThumb({
   const content = (
     <View style={[styles.wrap, { width: size + (showLabel ? 8 : 0) }]}>
       {showArt ? (
-        // Le métal (bronze → diamant) indique déjà le niveau ; la version grisée, le verrouillage.
-        <Image
-          source={{ uri: artUri }}
-          style={{ width: size, height: size }}
-          resizeMode="contain"
-          onError={() => setFailedUri(artUri)}
-          accessibilityIgnoresInvertColors
-        />
+        // Le métal (bronze → diamant) indique déjà le niveau ; verrouillé : grisé, flouté, cadenas.
+        <View style={{ width: size, height: size }}>
+          <Image
+            source={{ uri: artUri }}
+            style={{ width: size, height: size, opacity: locked ? LOCKED_OPACITY : 1 }}
+            blurRadius={locked ? lockedBlurRadius(size) : 0}
+            resizeMode="contain"
+            onError={() => setFailedUri(artUri)}
+            accessibilityIgnoresInvertColors
+          />
+          {locked ? (
+            <View
+              style={[
+                styles.lock,
+                {
+                  backgroundColor: c.surface,
+                  width: Math.max(18, Math.round(size * 0.26)),
+                  height: Math.max(18, Math.round(size * 0.26)),
+                },
+              ]}>
+              <Lock size={Math.max(10, Math.round(size * 0.14))} color={c.muted} strokeWidth={APP_ICON_STROKE} />
+            </View>
+          ) : null}
+        </View>
       ) : (
         <>
           {!locked && badge.tierIndex >= 0 ? (

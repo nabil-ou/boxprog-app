@@ -11,7 +11,12 @@ import type { BadgeId } from '@/components/badges/catalog';
 import { Button } from '@/components/Button';
 import { GoBackButton } from '@/components/GoBackButton';
 import { BadgeThumb } from '@/components/profile/BadgeThumb';
-import { tierLook, tierShades } from '@/components/profile/badgeTierLook';
+import {
+  LOCKED_OPACITY,
+  lockedBlurRadius,
+  tierLook,
+  tierShades,
+} from '@/components/profile/badgeTierLook';
 import { ProgressBar } from '@/components/profile/ProgressBar';
 import { TierHalo } from '@/components/profile/TierHalo';
 import { useBadges } from '@/hooks/useBadges';
@@ -58,7 +63,8 @@ function TierMedal({ artId, unlocked }: { artId: BadgeId; unlocked: boolean }) {
   return (
     <Image
       source={{ uri: gray ? lockedUri : badgeFileUrl(artId, 'thumb.png') }}
-      style={[styles.tierMedal, !unlocked && !gray && { opacity: 0.38 }]}
+      style={[styles.tierMedal, !unlocked && { opacity: gray ? LOCKED_OPACITY : 0.38 }]}
+      blurRadius={unlocked ? 0 : lockedBlurRadius(TIER_MEDAL)}
       resizeMode="contain"
       accessible={false}
       accessibilityIgnoresInvertColors
