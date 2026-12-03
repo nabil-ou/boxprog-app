@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
+import { tabBarInset } from '@/components/AppTabBar';
 import { GoBackButton } from '@/components/GoBackButton';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrAddSheet } from '@/components/records/PrAddSheet';
@@ -92,7 +93,7 @@ export default function MovementDetailScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.XL },
+          { paddingBottom: tabBarInset(insets.bottom) },
         ]}
         showsVerticalScrollIndicator={false}>
         <View style={[styles.segment, { backgroundColor: c.raised }]}>

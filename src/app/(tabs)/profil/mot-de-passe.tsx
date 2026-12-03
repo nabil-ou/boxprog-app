@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tabBarInset } from '@/components/AppTabBar';
 import { Button } from '@/components/Button';
 import { FormError } from '@/components/FormError';
 import { PASSWORD_MIN, PasswordField } from '@/components/PasswordField';
@@ -47,7 +48,7 @@ export default function PasswordScreen() {
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader title="Mot de passe" back />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>
         <PasswordField

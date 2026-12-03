@@ -5,6 +5,7 @@ import { ActionSheetIOS, ActivityIndicator, Alert, Platform, ScrollView, StyleSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { tabBarInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -189,7 +190,7 @@ export default function ProfileScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
         showsVerticalScrollIndicator={false}>
         {error ? <FormError message={error} /> : null}
         {!athlete && !error ? (

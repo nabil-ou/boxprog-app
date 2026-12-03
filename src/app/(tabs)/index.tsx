@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppDrawer } from '@/components/AppDrawer';
+import { tabBarInset } from '@/components/AppTabBar';
 import { FeaturedSection } from '@/components/home/FeaturedSection';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { ReservationsSection } from '@/components/home/ReservationsSection';
@@ -57,7 +58,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.body,
-          { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.XL },
+          { paddingBottom: tabBarInset(insets.bottom) },
         ]}
         showsVerticalScrollIndicator={false}>
         <ReservationsSection />

@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppDrawer } from '@/components/AppDrawer';
+import { tabBarInset } from '@/components/AppTabBar';
 import { BlockCard } from '@/components/today/BlockCard';
 import { BlockSheet } from '@/components/today/BlockSheet';
 import { TodayHeader } from '@/components/today/TodayHeader';
@@ -30,6 +32,7 @@ export default function WodScreen() {
   const { session } = useAuth();
   const box = useActiveBox();
   const c = useBrand();
+  const insets = useSafeAreaInsets();
   const t = textStyles(c);
   const today = todayIso();
   const params = useLocalSearchParams<{ day?: string; trackId?: string }>();
@@ -90,7 +93,9 @@ export default function WodScreen() {
         onOpenMenu={() => setDrawerOpen(true)}
       />
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: tabBarInset(insets.bottom) }]}
+        keyboardShouldPersistTaps="handled">
         {!tracks || (loading && !week) ? (
           <ActivityIndicator color={c.primary} style={styles.spinner} />
         ) : error ? (
@@ -137,7 +142,6 @@ const styles = StyleSheet.create({
   body: {
     padding: Spacing.M,
     gap: Spacing.S,
-    paddingBottom: Spacing.XL,
   },
   spinner: {
     marginTop: Spacing.XXL,

@@ -4,6 +4,7 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { APP_ICON_STROKE, AppIcon } from "@/components/AppIcon";
+import { tabBarInset } from "@/components/AppTabBar";
 import { PrimaryHeader } from "@/components/PrimaryHeader";
 import { HOME_FORMATS, mixTotalSeconds } from "@/lib/chrono/defaults";
 import { fmt } from "@/lib/chrono/format";
@@ -67,7 +68,7 @@ export function ModeHome({
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L },
+          { paddingBottom: tabBarInset(insets.bottom) },
         ]}
         showsVerticalScrollIndicator={false}
       >

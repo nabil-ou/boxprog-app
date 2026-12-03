@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tabBarInset } from '@/components/AppTabBar';
 import { ChronoBuilder } from '@/components/chrono/ChronoBuilder';
 import { GoBackButton } from '@/components/GoBackButton';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
@@ -54,7 +55,7 @@ export default function ChronoSetupScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L },
+          { paddingBottom: tabBarInset(insets.bottom) },
         ]}
         keyboardShouldPersistTaps="handled">
         <ChronoBuilder

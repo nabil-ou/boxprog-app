@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppDrawer } from '@/components/AppDrawer';
+import { tabBarInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from '@/components/AppIcon';
 import { BookingRanking } from '@/components/community/BookingRanking';
@@ -119,7 +120,7 @@ export default function CommunityScreen() {
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader title="Leaderboard" onOpenMenu={() => setDrawerOpen(true)} />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
         showsVerticalScrollIndicator={false}>
         <View style={styles.filters}>

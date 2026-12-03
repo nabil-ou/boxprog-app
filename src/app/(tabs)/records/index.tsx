@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppDrawer } from "@/components/AppDrawer";
+import { tabBarInset } from "@/components/AppTabBar";
 import { PrimaryHeader } from "@/components/PrimaryHeader";
 import { PrCategoryRow } from "@/components/records/PrCategoryRow";
 import { PrFamilyChips } from "@/components/records/PrFamilyChips";
@@ -48,7 +49,7 @@ export default function RecordsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L },
+          { paddingBottom: tabBarInset(insets.bottom) },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
