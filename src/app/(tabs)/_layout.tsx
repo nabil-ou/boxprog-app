@@ -5,7 +5,6 @@ import { useReminderSync } from '@/hooks/useReminderSync';
 import { tapLight } from '@/lib/haptics';
 import { FontSize, FontWeight, font } from '@/lib/theme';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
-import { RecordsProvider } from '@/providers/RecordsProvider';
 
 export default function TabLayout() {
   const box = useActiveBox();
@@ -13,7 +12,6 @@ export default function TabLayout() {
   useReminderSync(box.training_days, box.name);
 
   return (
-    <RecordsProvider>
       <Tabs
         tabBar={(props) => <AppTabBar {...props} />}
         screenListeners={{
@@ -42,6 +40,5 @@ export default function TabLayout() {
         <Tabs.Screen name="reserver" options={{ href: null }} />
         <Tabs.Screen name="planning" options={{ href: null }} />
       </Tabs>
-    </RecordsProvider>
   );
 }

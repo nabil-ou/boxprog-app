@@ -32,6 +32,7 @@ import { BoxProvider, useBox, useBrand } from "@/providers/BoxProvider";
 import { ChronoMiniBar } from "@/components/chrono/ChronoMiniBar";
 import { ChronoProvider } from "@/providers/ChronoProvider";
 import { ChronoRunProvider } from "@/providers/ChronoRunProvider";
+import { RecordsProvider } from "@/providers/RecordsProvider";
 import { ThemeProvider, useTheme } from "@/providers/ThemeProvider";
 
 export { ErrorBoundary } from "expo-router";
@@ -172,7 +173,7 @@ function RootStack() {
     access === "unavailable" ||
     access === "error";
 
-  return (
+  const navigation = (
     <NavigationTheme value={theme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false }}>
@@ -219,4 +220,7 @@ function RootStack() {
       {!recovering && access === "active" ? <ChronoMiniBar /> : null}
     </NavigationTheme>
   );
+
+  if (access === "active") return <RecordsProvider>{navigation}</RecordsProvider>;
+  return navigation;
 }
