@@ -1,9 +1,12 @@
 import { Lock } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
-import { badgeInitials, TIER_ROMAN, type BadgeWithStatus } from '@/lib/badges';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, mix } from '@/lib/theme';
+import { badgeFileUrl } from '@/components/badges/config';
+import { tierLook } from '@/components/profile/badgeTierLook';
+import { badgeArtId, badgeInitials, tierName, type BadgeWithStatus } from '@/lib/badges';
+import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, onColor } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
 export function BadgeThumb({
@@ -21,42 +24,62 @@ export function BadgeThumb({
   const locked = badge.tierIndex < 0;
   const tierBoost = locked ? 0 : (badge.tierIndex + 1) * 0.12;
   const fill = locked ? c.raised : mix(c.primary, c.accent, Math.min(0.55, 0.1 + tierBoost));
+  const artId = badgeArtId(badge.movementId, badge.tierIndex);
+  const artUri = artId ? badgeFileUrl(artId, locked ? 'thumb_locked.png' : 'thumb.png') : null;
+  // Visuel indisponible (pas encore en ligne, hors connexion…) : on garde le badge à initiales.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const showArt = artUri != null && failedUri !== artUri;
 
   const content = (
     <View style={[styles.wrap, { width: size + (showLabel ? 8 : 0) }]}>
-      {!locked && badge.tierIndex >= 0 ? (
-        <View style={[styles.tierTag, { backgroundColor: c.accent }]}>
-          <Text style={[styles.tierTxt, { color: c.onAccent }]}>{TIER_ROMAN[badge.tierIndex]}</Text>
-        </View>
-      ) : null}
-      <View
-        style={[
-          styles.circle,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: fill,
-            borderColor: locked ? c.border : c.accent,
-            opacity: locked ? 0.5 : 1,
-          },
-        ]}>
-        <Text
-          style={[
-            styles.initials,
-            {
-              color: locked ? c.muted : c.onPrimary,
-              fontSize: size * 0.28,
-            },
-          ]}>
-          {badgeInitials(badge.name)}
-        </Text>
-        {locked ? (
-          <View style={[styles.lock, { backgroundColor: c.surface }]}>
-            <Lock size={Math.max(10, size * 0.18)} color={c.muted} strokeWidth={APP_ICON_STROKE} />
+      {showArt ? (
+        // Le métal (bronze → diamant) indique déjà le niveau ; la version grisée, le verrouillage.
+        <Image
+          source={{ uri: artUri }}
+          style={{ width: size, height: size }}
+          resizeMode="contain"
+          onError={() => setFailedUri(artUri)}
+          accessibilityIgnoresInvertColors
+        />
+      ) : (
+        <>
+          {!locked && badge.tierIndex >= 0 ? (
+            <View style={[styles.tierTag, { backgroundColor: tierLook(badge.tierIndex).metal }]}>
+              <Text style={[styles.tierTxt, { color: onColor(tierLook(badge.tierIndex).metal) }]}>
+                {tierName(badge.tierIndex)}
+              </Text>
+            </View>
+          ) : null}
+          <View
+            style={[
+              styles.circle,
+              {
+                width: size,
+                height: size,
+                borderRadius: size / 2,
+                backgroundColor: fill,
+                borderColor: locked ? c.border : c.accent,
+                opacity: locked ? 0.5 : 1,
+              },
+            ]}>
+            <Text
+              style={[
+                styles.initials,
+                {
+                  color: locked ? c.muted : c.onPrimary,
+                  fontSize: size * 0.28,
+                },
+              ]}>
+              {badgeInitials(badge.name)}
+            </Text>
+            {locked ? (
+              <View style={[styles.lock, { backgroundColor: c.surface }]}>
+                <Lock size={Math.max(10, size * 0.18)} color={c.muted} strokeWidth={APP_ICON_STROKE} />
+              </View>
+            ) : null}
           </View>
-        ) : null}
-      </View>
+        </>
+      )}
       {showLabel ? (
         <Text style={[styles.label, { color: locked ? c.muted : c.text }]} numberOfLines={2}>
           {badge.name}

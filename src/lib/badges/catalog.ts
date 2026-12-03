@@ -96,8 +96,8 @@ function fromMovement(m: PrMovement): BadgeDef {
     requirement:
       REQUIREMENTS[m.id] ??
       (m.unit === 's'
-        ? `Améliore ton temps sur ${m.name} pour franchir les paliers.`
-        : `Atteins les paliers (${unitHint}) sur ${m.name}.`),
+        ? `Améliore ton temps sur ${m.name} pour passer les niveaux.`
+        : `Atteins les niveaux (${unitHint}) sur ${m.name}.`),
     tiers,
   };
 }
@@ -128,7 +128,13 @@ export function badgeInitials(name: string): string {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-export const TIER_ROMAN = ['I', 'II', 'III', 'IV'] as const;
+/** Noms des 4 niveaux d'un badge, du plus accessible au plus exigeant. */
+export const TIER_NAMES = ['Bronze', 'Argent', 'Or', 'Diamant'] as const;
+
+/** Nom d'un niveau (0 = Bronze … 3 = Diamant). */
+export function tierName(tierIndex: number): string {
+  return TIER_NAMES[tierIndex] ?? '';
+}
 
 export function higherIsBetter(unit: PrUnit): boolean {
   return unit !== 's';

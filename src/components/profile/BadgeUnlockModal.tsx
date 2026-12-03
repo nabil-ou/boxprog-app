@@ -1,22 +1,25 @@
 import * as Haptics from 'expo-haptics';
 import { Share as ShareIcon, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { Badge3D, preloadBadge } from '@/components/badges';
 import { Button } from '@/components/Button';
 import { BadgeThumb } from '@/components/profile/BadgeThumb';
 import {
   UnlockBurst,
   UNLOCK_ACTIONS_DELAY_MS,
+  UNLOCK_CHARGE_MS,
   UNLOCK_COPY_DELAY_MS,
 } from '@/components/profile/UnlockBurst';
 import {
+  badgeArtId,
   formatTierLabel,
   statusFromBest,
-  TIER_ROMAN,
+  tierName,
   type BadgeDef,
   type BadgeUnlock,
   type BadgeWithStatus,
@@ -37,6 +40,17 @@ export function BadgeUnlockModal({
   const box = useActiveBox();
   const insets = useSafeAreaInsets();
   const [canDismiss, setCanDismiss] = useState(false);
+  const artId = badgeArtId(badge.movementId, unlock.tierIndex);
+  // Le 3D est monté au flash pour que son tour d'entrée se voie ; il se télécharge pendant la charge.
+  const [show3d, setShow3d] = useState(false);
+  const [art3dFailed, setArt3dFailed] = useState(false);
+
+  useEffect(() => {
+    if (!artId) return;
+    preloadBadge(artId);
+    const timer = setTimeout(() => setShow3d(true), UNLOCK_CHARGE_MS);
+    return () => clearTimeout(timer);
+  }, [artId]);
 
   const display = useMemo((): BadgeWithStatus => {
     const status = statusFromBest(unlock.target, badge.tiers, badge.unit);
@@ -76,8 +90,7 @@ export function BadgeUnlockModal({
   }));
 
   const share = async () => {
-    const roman = TIER_ROMAN[unlock.tierIndex] ?? '';
-    const message = `Nouveau badge débloqué sur ${box.name} : ${badge.name} — Palier ${roman} (${formatTierLabel(unlock.target, badge.unit)}) 💪`;
+    const message = `Nouveau trophée débloqué sur ${box.name} : ${badge.name}, niveau ${tierName(unlock.tierIndex)} (${formatTierLabel(unlock.target, badge.unit)}) 💪`;
     try {
       await Share.share({ message });
     } catch {
@@ -114,18 +127,32 @@ export function BadgeUnlockModal({
 
         <View style={styles.center}>
           <Animated.Text style={[styles.eyebrow, { color: c.accent }, copyStyle]}>
-            Nouveau badge
+            Nouveau trophée
           </Animated.Text>
 
           <UnlockBurst accent={c.accent} light={c.onPrimary} onBurst={onBurst}>
-            <BadgeThumb badge={display} size={160} showLabel={false} />
+            {artId && !art3dFailed ? (
+              <View style={styles.badge3d}>
+                {show3d ? (
+                  <Badge3D
+                    id={artId}
+                    height={BADGE_3D_SIZE}
+                    style={styles.badge3d}
+                    onError={() => setArt3dFailed(true)}
+                    loader={<ActivityIndicator color={c.onPrimaryMuted} />}
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <BadgeThumb badge={display} size={160} showLabel={false} />
+            )}
           </UnlockBurst>
 
           <Animated.Text style={[styles.name, { color: c.onPrimary }, copyStyle]}>
             {badge.name}
           </Animated.Text>
           <Animated.Text style={[styles.tier, { color: c.onPrimaryMuted }, copyStyle]}>
-            Palier {TIER_ROMAN[unlock.tierIndex]} — {formatTierLabel(unlock.target, badge.unit)}
+            Niveau {tierName(unlock.tierIndex)} — {formatTierLabel(unlock.target, badge.unit)}
           </Animated.Text>
         </View>
 
@@ -153,9 +180,16 @@ export function BadgeUnlockModal({
   );
 }
 
+/** Taille de la zone d'éclat (UnlockBurst) : le badge 3D l'occupe entièrement. */
+const BADGE_3D_SIZE = 340;
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  badge3d: {
+    width: BADGE_3D_SIZE,
+    height: BADGE_3D_SIZE,
   },
   closeRow: {
     alignItems: 'flex-end',

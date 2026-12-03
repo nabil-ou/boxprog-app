@@ -29,7 +29,7 @@ export function ObjectivesSection() {
       {goals.length === 0 ? (
         <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>
           <Text style={[styles.empty, { color: c.muted }]}>
-            Active « En faire mon objectif » sur un badge pour le suivre ici.
+            Active « En faire mon objectif » sur un trophée pour le suivre ici.
           </Text>
         </View>
       ) : (

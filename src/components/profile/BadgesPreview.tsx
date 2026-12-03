@@ -14,7 +14,7 @@ export function BadgesPreview() {
     <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={[styles.title, { color: c.text }]}>Mes badges</Text>
+          <Text style={[styles.title, { color: c.text }]}>Mes trophées</Text>
           <Text style={[styles.sub, { color: c.muted }]}>
             {unlocked} mouvement{unlocked > 1 ? 's' : ''} débloqué{unlocked > 1 ? 's' : ''}
           </Text>
@@ -43,12 +43,12 @@ export function BadgesPreview() {
         </View>
       ) : (
         <Text style={[styles.empty, { color: c.muted }]}>
-          Ajoute un PR gym pour débloquer ton premier badge
+          Ajoute un PR gym pour débloquer ton premier trophée
         </Text>
       )}
 
       <Text style={[styles.caption, { color: c.secondary }]}>
-        Chaque nouveau mouvement mérite son badge
+        Chaque nouveau mouvement mérite son trophée
       </Text>
     </View>
   );

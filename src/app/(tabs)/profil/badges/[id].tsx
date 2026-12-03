@@ -1,35 +1,117 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Lock, Target } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Check, Lock, Share as ShareIcon, Target, Trophy } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
+import { Badge3D, badgeFileUrl, preloadBadge } from '@/components/badges';
+import type { BadgeId } from '@/components/badges/catalog';
 import { Button } from '@/components/Button';
-import { PrimaryHeader } from '@/components/PrimaryHeader';
+import { GoBackButton } from '@/components/GoBackButton';
 import { BadgeThumb } from '@/components/profile/BadgeThumb';
+import { tierLook, tierShades } from '@/components/profile/badgeTierLook';
 import { ProgressBar } from '@/components/profile/ProgressBar';
+import { TierHalo } from '@/components/profile/TierHalo';
 import { useBadges } from '@/hooks/useBadges';
 import {
-  formatBadgeProgress,
+  badgeArtId,
+  badgeInitials,
   formatTierLabel,
-  nextTierHint,
-  TIER_ROMAN,
+  progressTowards,
+  tierGoalLabel,
+  tierUnlockedOn,
 } from '@/lib/badges';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
-import { useBrand } from '@/providers/BoxProvider';
+import { formatPrDate, formatPrValue, getMovement, type PrCategory } from '@/lib/records';
+import {
+  BorderRadius,
+  FontSize,
+  FontWeight,
+  Spacing,
+  font,
+  luminance,
+  softShadow,
+} from '@/lib/theme';
+import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { usePersonalRecords } from '@/providers/RecordsProvider';
+
+const BADGE_3D_HEIGHT = 300;
+/** Boutons ronds retour / partager, posés sur l'écran à la place d'un header. */
+const TOP_BUTTON = 40;
+const HALO_SIZE = 360;
+const TIER_MEDAL = 60;
+
+const CATEGORY_LABELS: Record<PrCategory, string> = {
+  lift: 'Haltérophilie',
+  gym: 'Gymnastique',
+  cardio: 'Cardio',
+  benchmarks: 'Benchmarks',
+};
+
+/** Visuel d'un palier : couleur si gagné, version grise (ou badge atténué) sinon. */
+function TierMedal({ artId, unlocked }: { artId: BadgeId; unlocked: boolean }) {
+  const lockedUri = badgeFileUrl(artId, 'thumb_locked.png');
+  const [failedLocked, setFailedLocked] = useState<string | null>(null);
+  const gray = !unlocked && failedLocked !== lockedUri;
+
+  return (
+    <Image
+      source={{ uri: gray ? lockedUri : badgeFileUrl(artId, 'thumb.png') }}
+      style={[styles.tierMedal, !unlocked && !gray && { opacity: 0.38 }]}
+      resizeMode="contain"
+      accessible={false}
+      accessibilityIgnoresInvertColors
+      onError={() => {
+        if (gray) setFailedLocked(lockedUri);
+      }}
+    />
+  );
+}
 
 export default function BadgeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useBrand();
+  const box = useActiveBox();
   const insets = useSafeAreaInsets();
+  const { rows } = usePersonalRecords();
   const { get, isObjective, setObjective } = useBadges();
   const badge = id ? get(id) : undefined;
+  const dark = luminance(c.background) < 0.2;
+  const [art3dFailed, setArt3dFailed] = useState(false);
+  /** Palier choisi dans « Ma progression » (null = palier atteint). */
+  const [shownTier, setShownTier] = useState<number | null>(null);
+  /** Palier réellement à l'écran en 3D : le halo change de couleur avec lui, pas au tap. */
+  const [tierOnScreen, setTierOnScreen] = useState<number | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Paliers débloqués : téléchargés dès l'ouverture, puis préparés sur le GPU par Badge3D
+  // pendant que le badge est au repos, pour passer de l'un à l'autre sans à-coup.
+  const movementId = badge?.movementId;
+  const reachedTier = badge?.tierIndex ?? -1;
+  const unlockedArtIds = useMemo(() => {
+    if (!movementId) return [];
+    const ids: string[] = [];
+    for (let i = 0; i <= reachedTier; i++) {
+      const art = badgeArtId(movementId, i);
+      if (art) ids.push(art);
+    }
+    return ids;
+  }, [movementId, reachedTier]);
+  useEffect(() => {
+    for (const art of unlockedArtIds) preloadBadge(art);
+  }, [unlockedArtIds]);
 
   if (!badge) {
     return (
-      <View style={[styles.root, { backgroundColor: c.background }]}>
-        <PrimaryHeader title="Badge" back />
-        <Text style={[styles.missing, { color: c.muted }]}>Badge introuvable</Text>
+      <View style={[styles.root, { backgroundColor: c.background, paddingTop: insets.top + Spacing.XS }]}>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <View style={styles.topBarInline}>
+          <View style={[styles.topButton, softShadow, { backgroundColor: c.surface }]}>
+            <GoBackButton color={c.text} />
+          </View>
+        </View>
+        <Text style={[styles.missing, { color: c.muted }]}>Trophée introuvable</Text>
       </View>
     );
   }
@@ -37,94 +119,265 @@ export default function BadgeDetailScreen() {
   const locked = badge.tierIndex < 0;
   const canBeObjective = badge.nextTarget != null;
   const pinned = isObjective(badge.id);
-  const nextRequirement = badge.nextTarget
-    ? nextTierHint(badge.nextTarget, badge.unit)
-    : 'Tous les paliers sont débloqués.';
+  const category = getMovement(badge.movementId)?.category;
+
+  const selected = shownTier ?? Math.max(badge.tierIndex, 0);
+  const selectedUnlocked = badge.tierIndex >= selected;
+  const selectedTarget = badge.tiers[selected];
+  const look = tierLook(selected);
+  const shades = tierShades(look, c.surface, dark);
+  const unlockedOn = selectedUnlocked
+    ? tierUnlockedOn(rows, badge.movementId, selectedTarget, badge.unit)
+    : null;
+
+  // Badge 3D du palier choisi ; sinon (verrouillé, pas de visuel, échec) la vignette 2D.
+  const art3dId = locked || art3dFailed ? null : badgeArtId(badge.movementId, selected);
+  const haloTier = art3dId
+    ? (tierOnScreen ?? selected)
+    : selectedUnlocked
+      ? selected
+      : -1;
+
+  const nextIndex = badge.nextTarget != null ? badge.tierIndex + 1 : null;
+
+  const showTier = (index: number) => {
+    setShownTier(index);
+    // Instantané : un scroll animé (~300 ms) donne l'impression que le badge 3D s'arrête.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const onBadgeShown = (artId: string) => {
+    const index = badge.tiers.findIndex((_, i) => badgeArtId(badge.movementId, i) === artId);
+    if (index >= 0) setTierOnScreen(index);
+  };
+
+  const share = async () => {
+    const reached = tierLook(badge.tierIndex).label;
+    try {
+      await Share.share({
+        message: `Trophée ${badge.name} débloqué sur ${box.name} : niveau ${reached} (${formatTierLabel(
+          badge.tiers[badge.tierIndex],
+          badge.unit,
+        )}) 💪`,
+      });
+    } catch {
+      /* annulé */
+    }
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title={badge.name} back />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.XL },
+          {
+            paddingTop: insets.top + Spacing.XS,
+            paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.XL,
+          },
         ]}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <View style={[styles.status, { backgroundColor: locked ? c.raised : c.accent }]}>
-            {locked ? <Lock size={12} color={c.muted} strokeWidth={APP_ICON_STROKE} /> : null}
-            <Text style={[styles.statusTxt, { color: locked ? c.muted : c.onAccent }]}>
-              {locked
-                ? 'À débloquer'
-                : badge.nextTarget
-                  ? `Palier ${TIER_ROMAN[badge.tierIndex]}`
-                  : 'Palier max'}
-            </Text>
-          </View>
-          <BadgeThumb badge={badge} size={140} showLabel={false} />
-        </View>
-
-        <Text style={[styles.name, { color: c.text }]}>{badge.name}</Text>
-        <Text style={[styles.tagline, { color: c.muted }]}>{badge.tagline}</Text>
-
-        <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>
-          <Text style={[styles.cardTitle, { color: c.text }]}>Pour obtenir ce badge</Text>
-          <Text style={[styles.requirement, { color: c.secondary }]}>{badge.requirement}</Text>
-          <Text style={[styles.nextHint, { color: c.muted }]}>{nextRequirement}</Text>
-          {badge.nextTarget != null ? (
-            <View style={styles.progressBlock}>
-              <Text style={[styles.progressLabel, { color: c.text }]}>
-                {formatBadgeProgress(badge.best, badge.nextTarget, badge.unit)}
+        {/* même hauteur que les boutons du haut : la catégorie s'aligne entre eux */}
+        <View style={styles.eyebrowRow}>
+          {category ? (
+            <>
+              <View style={[styles.eyebrowLine, { backgroundColor: c.border }]} />
+              <Text style={[styles.eyebrow, { color: c.secondary }]}>
+                {CATEGORY_LABELS[category].toUpperCase()}
               </Text>
-              <ProgressBar value={badge.progressToNext} height={8} />
-            </View>
+              <View style={[styles.eyebrowLine, { backgroundColor: c.border }]} />
+            </>
           ) : null}
         </View>
 
-        <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>
-          <Text style={[styles.cardTitle, { color: c.text }]}>Paliers</Text>
+        <View style={styles.hero}>
+          <View style={styles.halo} pointerEvents="none">
+            <TierHalo tierIndex={haloTier} size={HALO_SIZE} dark={dark} />
+          </View>
+          {art3dId ? (
+            <Badge3D
+              id={art3dId}
+              height={BADGE_3D_HEIGHT}
+              warmIds={unlockedArtIds}
+              onShown={onBadgeShown}
+              onError={() => setArt3dFailed(true)}
+            />
+          ) : (
+            <BadgeThumb
+              badge={{ ...badge, tierIndex: selectedUnlocked ? selected : -1 }}
+              size={180}
+              showLabel={false}
+            />
+          )}
+        </View>
+
+        <View
+          style={[
+            styles.pill,
+            selectedUnlocked
+              ? { backgroundColor: shades.soft, borderColor: shades.border }
+              : { backgroundColor: c.raised, borderColor: c.border },
+          ]}>
+          <View
+            style={[
+              styles.pillIcon,
+              { backgroundColor: selectedUnlocked ? shades.ink : c.border },
+            ]}>
+            {selectedUnlocked ? (
+              <Check size={11} color={shades.soft} strokeWidth={3.2} />
+            ) : (
+              <Lock size={10} color={c.muted} strokeWidth={2.6} />
+            )}
+          </View>
+          <Text style={[styles.pillTxt, { color: selectedUnlocked ? shades.ink : c.muted }]}>
+            NIVEAU {look.label.toUpperCase()} · {selectedUnlocked ? 'DÉBLOQUÉ' : 'À DÉBLOQUER'}
+          </Text>
+        </View>
+
+        <View style={styles.titleBlock}>
+          <Text style={[styles.name, { color: c.text }]}>{badge.name}</Text>
+          <Text style={[styles.goal, { color: c.secondary }]}>
+            {tierGoalLabel(selectedTarget, badge.unit)}
+          </Text>
+        </View>
+
+        <View style={[styles.statsCard, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={styles.stat}>
+            <Text style={[styles.statLabel, { color: c.secondary }]}>Mon record</Text>
+            <Text style={[styles.statValue, { color: c.text }]}>
+              {badge.best > 0 ? formatPrValue(badge.best, badge.unit) : '—'}
+            </Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: c.border }]} />
+          <View style={styles.stat}>
+            <Text style={[styles.statLabel, { color: c.secondary }]}>
+              {selectedUnlocked ? 'Débloqué le' : 'Objectif'}
+            </Text>
+            <Text style={[styles.statValue, { color: c.text }]}>
+              {selectedUnlocked
+                ? unlockedOn
+                  ? formatPrDate(unlockedOn)
+                  : '—'
+                : formatTierLabel(selectedTarget, badge.unit)}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.sectionRow}>
+          <Text style={[styles.sectionTitle, { color: c.text }]}>Ma progression</Text>
+          <View style={[styles.sectionLine, { backgroundColor: c.border }]} />
+        </View>
+
+        <View style={styles.tierRow}>
           {badge.tiers.map((target, index) => {
             const done = badge.tierIndex >= index;
-            const current = badge.nextTarget === target;
+            const isSelected = selected === index;
+            const tl = tierLook(index);
+            const ts = tierShades(tl, c.surface, dark);
+            const artId = badgeArtId(badge.movementId, index);
             return (
-              <View
+              <Pressable
                 key={`${badge.id}-${target}`}
-                style={[
-                  styles.tierRow,
-                  index < badge.tiers.length - 1 && {
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: c.border,
-                  },
+                disabled={!done}
+                onPress={() => showTier(index)}
+                accessibilityRole={done ? 'button' : undefined}
+                accessibilityLabel={`Niveau ${tl.label}, ${formatTierLabel(target, badge.unit)}, ${
+                  done ? 'débloqué' : 'à débloquer'
+                }`}
+                accessibilityState={done ? { selected: isSelected } : undefined}
+                accessibilityHint={done ? 'Affiche ce niveau' : undefined}
+                style={({ pressed }) => [
+                  styles.tierCell,
+                  isSelected
+                    ? { backgroundColor: ts.softer, borderColor: ts.border }
+                    : { borderColor: 'transparent' },
+                  pressed && { opacity: 0.7 },
                 ]}>
+                {artId ? (
+                  <TierMedal artId={artId} unlocked={done} />
+                ) : (
+                  <View
+                    style={[
+                      styles.tierCoin,
+                      done
+                        ? { backgroundColor: ts.soft, borderColor: tl.metal }
+                        : { backgroundColor: c.raised, borderColor: c.border },
+                    ]}>
+                    <Text style={[styles.tierCoinTxt, { color: done ? ts.ink : c.muted }]}>
+                      {badgeInitials(badge.name)}
+                    </Text>
+                  </View>
+                )}
                 <View
                   style={[
-                    styles.tierIcon,
-                    { backgroundColor: done ? c.accent : c.raised },
+                    styles.tierState,
+                    { backgroundColor: done ? tl.metal : 'transparent' },
                   ]}>
                   {done ? (
-                    <Check size={14} color={c.onAccent} strokeWidth={APP_ICON_STROKE} />
+                    <Check size={10} color="#FFFFFF" strokeWidth={3.4} />
                   ) : (
-                    <Lock size={12} color={c.muted} strokeWidth={APP_ICON_STROKE} />
+                    <Lock size={12} color={c.muted} strokeWidth={2.4} />
                   )}
                 </View>
-                <View style={styles.tierBody}>
-                  <Text style={[styles.tierName, { color: done || current ? c.text : c.muted }]}>
-                    Palier {TIER_ROMAN[index]} — {formatTierLabel(target, badge.unit)}
-                  </Text>
-                  <Text style={[styles.tierState, { color: c.muted }]}>
-                    {done ? 'Débloqué' : current ? 'En cours' : 'À venir'}
-                  </Text>
-                </View>
-              </View>
+                <Text
+                  style={[
+                    styles.tierLabel,
+                    { color: isSelected ? ts.ink : done ? c.text : c.muted },
+                  ]}>
+                  {tl.label.toUpperCase()}
+                </Text>
+              </Pressable>
             );
           })}
+        </View>
+
+        <View style={[styles.nextCard, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={[styles.nextIcon, { backgroundColor: c.raised }]}>
+            {nextIndex != null ? (
+              <Lock size={20} color={c.text} strokeWidth={APP_ICON_STROKE} />
+            ) : (
+              <Trophy size={20} color={tierLook(3).metal} strokeWidth={APP_ICON_STROKE} />
+            )}
+          </View>
+          <View style={[styles.nextDivider, { backgroundColor: c.border }]} />
+          <View style={styles.nextBody}>
+            {nextIndex != null && badge.nextTarget != null ? (
+              <>
+                <Text style={[styles.nextTitle, { color: c.text }]}>Prochain niveau</Text>
+                <View style={styles.nextProgress}>
+                  <View style={styles.nextBar}>
+                    <ProgressBar
+                      value={progressTowards(badge.best, badge.nextTarget, badge.unit)}
+                      height={8}
+                    />
+                  </View>
+                  <Text style={[styles.nextCount, { color: c.secondary }]}>
+                    <Text style={[styles.nextCountStrong, { color: c.text }]}>
+                      {badge.best > 0
+                        ? badge.unit === 's'
+                          ? formatPrValue(badge.best, badge.unit)
+                          : badge.best
+                        : 0}
+                    </Text>
+                    {' / '}
+                    {formatPrValue(badge.nextTarget, badge.unit)}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.nextTitle, { color: c.text }]}>Tous les niveaux débloqués</Text>
+              </>
+            )}
+          </View>
         </View>
 
         {canBeObjective ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => setObjective(badge.id, !pinned)}
-            style={[styles.objectiveRow, softShadow, { backgroundColor: c.surface }]}>
+            style={[styles.objectiveRow, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={[styles.targetIcon, { backgroundColor: c.raised }]}>
               <Target size={18} color={c.accent} strokeWidth={APP_ICON_STROKE} />
             </View>
@@ -143,9 +396,29 @@ export default function BadgeDetailScreen() {
           onPress={() => router.push(`/(tabs)/records/${badge.movementId}`)}
         />
         <Text style={[styles.footnote, { color: c.muted }]}>
-          Les badges se débloquent automatiquement selon ton meilleur PR
+          Les trophées se débloquent automatiquement selon ton meilleur PR
         </Text>
       </ScrollView>
+
+      <View style={[styles.topBar, { top: insets.top + Spacing.XS }]} pointerEvents="box-none">
+        <View style={[styles.topButton, softShadow, { backgroundColor: c.surface }]}>
+          <GoBackButton color={c.text} />
+        </View>
+        {locked ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Partager ce trophée"
+            hitSlop={8}
+            onPress={() => void share()}
+            style={({ pressed }) => [
+              styles.topButton,
+              softShadow,
+              { backgroundColor: c.surface, opacity: pressed ? 0.75 : 1 },
+            ]}>
+            <ShareIcon size={19} color={c.text} strokeWidth={APP_ICON_STROKE} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -163,93 +436,233 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: Spacing.XL,
   },
-  hero: {
-    alignItems: 'center',
-    gap: Spacing.M,
-    paddingTop: Spacing.S,
-  },
-  status: {
+  topBar: {
+    position: 'absolute',
+    left: Spacing.M,
+    right: Spacing.M,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.XXS,
-    paddingHorizontal: Spacing.S,
-    paddingVertical: Spacing.XXS,
-    borderRadius: BorderRadius.FULL,
+    justifyContent: 'space-between',
   },
-  statusTxt: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.XXS,
-    fontWeight: FontWeight.SEMI_BOLD,
+  topBarInline: {
+    paddingHorizontal: Spacing.M,
+    alignItems: 'flex-start',
   },
-  name: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.XL,
-    fontWeight: FontWeight.SEMI_BOLD,
-    textAlign: 'center',
-  },
-  tagline: {
-    fontFamily: font.regular,
-    fontSize: FontSize.S,
-    textAlign: 'center',
-    marginTop: -Spacing.XS,
-  },
-  card: {
-    borderRadius: BorderRadius.XL,
-    padding: Spacing.L,
-    gap: Spacing.S,
-  },
-  cardTitle: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.S,
-    fontWeight: FontWeight.SEMI_BOLD,
-  },
-  requirement: {
-    fontFamily: font.regular,
-    fontSize: FontSize.S,
-    lineHeight: 22,
-  },
-  nextHint: {
-    fontFamily: font.regular,
-    fontSize: FontSize.XS,
-  },
-  progressBlock: {
-    gap: Spacing.XS,
-    marginTop: Spacing.XXS,
-  },
-  progressLabel: {
-    fontFamily: font.medium,
-    fontSize: FontSize.XS,
-  },
-  tierRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.S,
-    paddingVertical: Spacing.S,
-  },
-  tierIcon: {
-    width: 28,
-    height: 28,
+  topButton: {
+    width: TOP_BUTTON,
+    height: TOP_BUTTON,
     borderRadius: BorderRadius.FULL,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tierBody: {
+  eyebrowRow: {
+    height: TOP_BUTTON,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.S,
+    // laisse la place des boutons ronds de chaque côté
+    paddingHorizontal: TOP_BUTTON + Spacing.XS,
+  },
+  eyebrowLine: {
+    flex: 1,
+    maxWidth: 72,
+    height: StyleSheet.hairlineWidth,
+  },
+  eyebrow: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.XS,
+    fontWeight: FontWeight.SEMI_BOLD,
+    letterSpacing: 2.4,
+  },
+  hero: {
+    height: BADGE_3D_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -Spacing.XS,
+  },
+  halo: {
+    position: 'absolute',
+    top: (BADGE_3D_HEIGHT - HALO_SIZE) / 2,
+    alignSelf: 'center',
+  },
+  pill: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.XS,
+    paddingLeft: Spacing.XS,
+    paddingRight: Spacing.M,
+    paddingVertical: Spacing.XS,
+    borderRadius: BorderRadius.FULL,
+    borderWidth: 1,
+    marginTop: -Spacing.S,
+  },
+  pillIcon: {
+    width: 20,
+    height: 20,
+    borderRadius: BorderRadius.FULL,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillTxt: {
+    fontFamily: font.bold,
+    fontSize: FontSize.XS,
+    fontWeight: FontWeight.EXTRA_BOLD,
+    letterSpacing: 0.6,
+  },
+  titleBlock: {
+    alignItems: 'center',
+    gap: 2,
+    marginTop: -Spacing.XS,
+  },
+  name: {
+    fontFamily: font.bold,
+    fontSize: FontSize.XXXL,
+    fontWeight: FontWeight.EXTRA_BOLD,
+    letterSpacing: -0.6,
+    lineHeight: 38,
+    textAlign: 'center',
+  },
+  goal: {
+    fontFamily: font.regular,
+    fontSize: FontSize.M,
+    textAlign: 'center',
+  },
+  statsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: BorderRadius.XL,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.M,
+  },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
+  },
+  statLabel: {
+    fontFamily: font.regular,
+    fontSize: FontSize.S,
+  },
+  statValue: {
+    fontFamily: font.bold,
+    fontSize: FontSize.L,
+    fontWeight: FontWeight.EXTRA_BOLD,
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.S,
+    marginTop: Spacing.XS,
+  },
+  sectionTitle: {
+    fontFamily: font.bold,
+    fontSize: FontSize.L,
+    fontWeight: FontWeight.EXTRA_BOLD,
+  },
+  sectionLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  tierRow: {
+    flexDirection: 'row',
+    gap: Spacing.XS,
+  },
+  tierCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: Spacing.XXS,
+    paddingTop: Spacing.S,
+    paddingBottom: Spacing.S,
+    borderRadius: BorderRadius.L,
+    borderWidth: 1.5,
+  },
+  tierMedal: {
+    width: TIER_MEDAL,
+    height: TIER_MEDAL,
+  },
+  tierCoin: {
+    width: TIER_MEDAL - 8,
+    height: TIER_MEDAL - 8,
+    marginVertical: 4,
+    borderRadius: BorderRadius.FULL,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tierCoinTxt: {
+    fontFamily: font.bold,
+    fontSize: FontSize.M,
+    fontWeight: FontWeight.EXTRA_BOLD,
+  },
+  tierState: {
+    width: 18,
+    height: 18,
+    borderRadius: BorderRadius.FULL,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tierLabel: {
+    fontFamily: font.bold,
+    fontSize: FontSize.XXS,
+    fontWeight: FontWeight.EXTRA_BOLD,
+    letterSpacing: 1.2,
+  },
+  nextCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.M,
+    borderRadius: BorderRadius.XL,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.M,
+  },
+  nextIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.L,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nextDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
+  },
+  nextBody: {
     flex: 1,
     gap: 2,
   },
-  tierName: {
-    fontFamily: font.medium,
-    fontSize: FontSize.S,
+  nextTitle: {
+    fontFamily: font.bold,
+    fontSize: FontSize.M,
+    fontWeight: FontWeight.EXTRA_BOLD,
   },
-  tierState: {
+  nextProgress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.S,
+    marginTop: Spacing.XS,
+  },
+  nextBar: {
+    flex: 1,
+  },
+  nextCount: {
     fontFamily: font.regular,
-    fontSize: FontSize.XXS,
+    fontSize: FontSize.XS,
+  },
+  nextCountStrong: {
+    fontFamily: font.bold,
+    fontWeight: FontWeight.EXTRA_BOLD,
   },
   objectiveRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.S,
     borderRadius: BorderRadius.XL,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.M,
   },
   targetIcon: {
