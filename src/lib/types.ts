@@ -1,3 +1,5 @@
+import type { MixBlock } from '@/lib/chrono/types';
+
 export type Role = 'owner' | 'admin' | 'coach' | 'member';
 export type MemberStatus = 'active' | 'pending' | 'blocked';
 export type Level = 'Elite' | 'RX' | 'Inter' | 'Scaled';
@@ -76,8 +78,8 @@ export interface Block {
   kind: BlockKind;
   timer_format: TimerFormat;
   minutes: number;
-  /** Phases du chrono personnalisé ; vide hors format custom. */
-  timer_plan?: TimerPhase[];
+  /** Mix du chrono personnalisé, ou ancien plan { kind, seconds } tant que la ligne n'est pas migrée. */
+  timer_plan?: Array<TimerPhase | MixBlock>;
   /** Absent tant que la migration n'est pas appliquée. */
   elite?: string;
   rx: string;
