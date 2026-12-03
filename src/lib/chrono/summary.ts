@@ -15,10 +15,10 @@ export function setupSummary(cfg: ChronoConfig): string {
     const [w, rs, n] = workRestRounds(cfg);
     return `${n} rounds de ${w} s de travail et ${rs} s de repos, soit ${fmt(totalMs(cfg) / 1000)} au total.`;
   }
-  if (m === 'amrap') return `Un maximum de rounds en ${cfg.amrap} min.`;
+  if (m === 'amrap') return `Un maximum de rounds en ${fmt(cfg.amrap)}.`;
   if (m === 'fort') {
     return cfg.cap
-      ? `Termine le plus vite possible, cap à ${fmt(cfg.cap * 60)}.`
+      ? `Termine le plus vite possible, cap à ${fmt(cfg.cap)}.`
       : 'Termine le plus vite possible, sans cap.';
   }
   if (m === 'emom') {

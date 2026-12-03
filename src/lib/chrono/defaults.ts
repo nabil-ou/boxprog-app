@@ -1,12 +1,12 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { BarChart3, Copy, Flag, Infinity, RefreshCw, Timer } from 'lucide-react-native';
 
-import type { ChronoConfig, ChronoMode, HomeFormat, MixBlock } from '@/lib/chrono/types';
+import type { ChronoConfig, HomeFormat, MixBlock } from '@/lib/chrono/types';
 
 export const DEFAULT_CONFIG: ChronoConfig = {
   mode: 'mix',
-  amrap: 12,
-  cap: 15,
+  amrap: 720,
+  cap: 900,
   iv: 60,
   rounds: 10,
   tw: 20,
@@ -23,53 +23,41 @@ export const DEFAULT_CONFIG: ChronoConfig = {
   mix: [],
 };
 
-export type FieldDef = {
-  k: keyof ChronoConfig;
-  l: string;
-  u?: string;
-  min: number;
-  max: number;
-  step?: number;
-  /** interval display */
-  f?: boolean;
-  /** mm:ss display */
-  t?: boolean;
-  zero?: string;
-};
-
-export const DEFS: Record<Exclude<ChronoMode, 'mix'>, FieldDef[]> = {
-  amrap: [{ k: 'amrap', l: 'Durée', u: 'min', min: 1, max: 90, step: 1 }],
-  fort: [{ k: 'cap', l: 'Time cap', u: 'min', min: 0, max: 90, step: 1, zero: 'Aucun' }],
-  emom: [
-    { k: 'iv', l: 'Toutes les', f: true, min: 10, max: 600 },
-    { k: 'rounds', l: 'Rounds', min: 1, max: 99, step: 1 },
-  ],
-  tabata: [
-    { k: 'tw', l: 'Travail', t: true, min: 5, max: 600 },
-    { k: 'tr', l: 'Repos', t: true, min: 0, max: 600 },
-    { k: 'tn', l: 'Rounds', min: 1, max: 99, step: 1 },
-  ],
-  int: [
-    { k: 'iw', l: 'Travail', t: true, min: 5, max: 600 },
-    { k: 'ir', l: 'Repos', t: true, min: 0, max: 600 },
-    { k: 'in', l: 'Rounds', min: 1, max: 99, step: 1 },
-  ],
-  up: [],
-  down: [{ k: 'down', l: 'Durée', t: true, min: 5, max: 5400 }],
-};
+/** Longest duration the 2-digit-minute clock can show. */
+export const MAX_DURATION_S = 99 * 60 + 59;
+export const MAX_ROUNDS = 99;
 
 export const MIX_BLOCK_META: Record<
   MixBlock['m'],
   { n: string; min: number; max: number; v: number; fixed?: boolean }
 > = {
-  amrap: { n: 'AMRAP', min: 1, max: 60, v: 12 },
-  fort: { n: 'For Time', min: 0, max: 60, v: 15 },
-  emom: { n: 'EMOM', min: 1, max: 99, v: 10 },
-  tabata: { n: 'Tabata', min: 1, max: 99, v: 8 },
-  int: { n: 'Intervalles', min: 1, max: 99, v: 8 },
+  amrap: { n: 'AMRAP', min: 10, max: MAX_DURATION_S, v: 720 },
+  fort: { n: 'For Time', min: 0, max: MAX_DURATION_S, v: 900 },
+  emom: { n: 'EMOM', min: 1, max: MAX_ROUNDS, v: 10 },
+  tabata: { n: 'Tabata', min: 1, max: MAX_ROUNDS, v: 8 },
+  int: { n: 'Intervalles', min: 1, max: MAX_ROUNDS, v: 8 },
   up: { n: 'Libre', min: 0, max: 0, v: 0, fixed: true },
-  rest: { n: 'Repos', min: 5, max: 600, v: 60 },
+  rest: { n: 'Repos', min: 5, max: MAX_DURATION_S, v: 60 },
 };
+
+export type MixField = 'v' | 'iv' | 'rs';
+
+export type FieldLimits = { min: number; max: number; kind: 'duration' | 'count' };
+
+/** Bounds shared by the +/- steppers and the wheel picker. */
+export function fieldLimits(b: MixBlock, field: MixField): FieldLimits {
+  if (field === 'iv') return { min: 5, max: MAX_DURATION_S, kind: 'duration' };
+  if (field === 'rs') return { min: 0, max: MAX_DURATION_S, kind: 'duration' };
+  const meta = MIX_BLOCK_META[b.m];
+  const duration = b.m === 'amrap' || b.m === 'fort' || b.m === 'rest';
+  return { min: meta.min, max: meta.max, kind: duration ? 'duration' : 'count' };
+}
+
+export function defaultFieldValue(b: MixBlock, field: MixField): number {
+  if (field === 'iv') return b.iv || (b.m === 'emom' ? 60 : b.m === 'tabata' ? 20 : 40);
+  if (field === 'rs') return b.rs ?? (b.m === 'tabata' ? 10 : 20);
+  return b.v;
+}
 
 export const HOME_FORMATS: {
   id: HomeFormat;
@@ -88,9 +76,9 @@ export const HOME_FORMATS: {
 export function presetBlock(format: HomeFormat): MixBlock {
   switch (format) {
     case 'amrap':
-      return { m: 'amrap', v: 12 };
+      return { m: 'amrap', v: 720 };
     case 'fort':
-      return { m: 'fort', v: 15 };
+      return { m: 'fort', v: 900 };
     case 'emom':
       return { m: 'emom', v: 10, iv: 60 };
     case 'tabata':
@@ -109,8 +97,8 @@ export function workRestRounds(cfg: ChronoConfig): [number, number, number] {
 /** Total session length in ms (0 = open-ended). Last rest of tabata/int skipped. */
 export function totalMs(cfg: ChronoConfig): number {
   const m = cfg.mode;
-  if (m === 'amrap') return cfg.amrap * 60000;
-  if (m === 'fort') return cfg.cap ? cfg.cap * 60000 : 0;
+  if (m === 'amrap') return cfg.amrap * 1000;
+  if (m === 'fort') return cfg.cap ? cfg.cap * 1000 : 0;
   if (m === 'up') return 0;
   if (m === 'down') return cfg.down * 1000;
   if (m === 'int' || m === 'tabata') {
@@ -137,7 +125,7 @@ export function mixBlockSeconds(b: MixBlock): number {
   if (b.m === 'rest') return b.v;
   if (b.m === 'emom') return b.v * (b.iv || 60);
   if (b.m === 'up') return 0;
-  return b.v * 60;
+  return b.v;
 }
 
 export function mixTotalSeconds(mix: MixBlock[]): number {

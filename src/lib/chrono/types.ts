@@ -4,7 +4,7 @@ export type MixBlockKind = 'amrap' | 'fort' | 'emom' | 'tabata' | 'int' | 'up' |
 
 export interface MixBlock {
   m: MixBlockKind;
-  /** minutes (amrap/fort) | rounds (emom/int/tabata) | seconds (rest) | unused (up) */
+  /** seconds (amrap/fort/rest) | rounds (emom/int/tabata) | unused (up) */
   v: number;
   /** interval sec (emom) | work sec (int/tabata) */
   iv?: number;
@@ -23,7 +23,9 @@ export interface MixFavorite {
 
 export interface ChronoConfig {
   mode: ChronoMode;
+  /** seconds */
   amrap: number;
+  /** seconds, 0 = no cap */
   cap: number;
   iv: number;
   rounds: number;

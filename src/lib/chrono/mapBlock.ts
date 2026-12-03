@@ -1,9 +1,12 @@
+import { MAX_DURATION_S, MAX_ROUNDS } from '@/lib/chrono/defaults';
 import type { ChronoMode, MixBlock } from '@/lib/chrono/types';
 import type { TimerFormat, TimerPhase } from '@/lib/types';
 
 export type SetupParams = {
   mode: ChronoMode;
+  /** seconds */
   amrap?: number;
+  /** seconds */
   cap?: number;
   iv?: number;
   rounds?: number;
@@ -14,10 +17,10 @@ export type SetupParams = {
 };
 
 function phaseToMix(p: TimerPhase): MixBlock {
-  const s = Math.max(1, Math.round(p.seconds) || 1);
+  const s = Math.min(MAX_DURATION_S, Math.max(1, Math.round(p.seconds) || 1));
   const m = Math.max(1, Math.round(s / 60));
-  if (p.kind === 'amrap') return { m: 'amrap', v: m };
-  if (p.kind === 'fortime') return { m: 'fort', v: m };
+  if (p.kind === 'amrap') return { m: 'amrap', v: s };
+  if (p.kind === 'fortime') return { m: 'fort', v: s };
   if (p.kind === 'emom') return { m: 'emom', v: m, iv: 60 };
   if (p.kind === 'rest') return { m: 'rest', v: s };
   return { m: 'int', v: 1, iv: s, rs: 0 };
@@ -35,9 +38,9 @@ export function mapBlockToSetup(
     return { mode: 'mix', mix: plan.map(phaseToMix) };
   }
   const m = Math.max(1, Math.round(minutes) || 1);
-  if (timerFormat === 'amrap') return { mode: 'amrap', amrap: Math.min(90, m) };
-  if (timerFormat === 'fortime') return { mode: 'fort', cap: Math.min(90, m) };
-  if (timerFormat === 'emom') return { mode: 'emom', iv: 60, rounds: Math.min(99, m) };
+  if (timerFormat === 'amrap') return { mode: 'amrap', amrap: Math.min(MAX_DURATION_S, m * 60) };
+  if (timerFormat === 'fortime') return { mode: 'fort', cap: Math.min(MAX_DURATION_S, m * 60) };
+  if (timerFormat === 'emom') return { mode: 'emom', iv: 60, rounds: Math.min(MAX_ROUNDS, m) };
   if (timerFormat === 'tabata') return { mode: 'tabata', tw: 20, tr: 10, tn: 8 };
   return null;
 }

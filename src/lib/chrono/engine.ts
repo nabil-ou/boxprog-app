@@ -52,8 +52,8 @@ function nextBlockLabel(blocks: MixBlock[], fromIndex: number): string {
   const next = blocks[fromIndex + 1];
   if (!next) return '';
   if (next.m === 'rest') return `Repos ${fmt(next.v)}`;
-  if (next.m === 'amrap') return `AMRAP ${next.v} min`;
-  if (next.m === 'fort') return next.v ? `For Time cap ${next.v} min` : 'For Time';
+  if (next.m === 'amrap') return `AMRAP ${fmt(next.v)}`;
+  if (next.m === 'fort') return next.v ? `For Time cap ${fmt(next.v)}` : 'For Time';
   if (next.m === 'emom') return `EMOM ${next.v}×${fmt(next.iv || 60)}`;
   if (next.m === 'tabata') return `Tabata ${next.v || 8} rounds`;
   if (next.m === 'int') return `Intervalles ${next.v || 8} rounds`;

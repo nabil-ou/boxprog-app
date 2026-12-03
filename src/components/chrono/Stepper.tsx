@@ -10,11 +10,14 @@ export function Stepper({
   value,
   onMinus,
   onPlus,
+  onPressValue,
   colors,
 }: {
   value: string;
   onMinus: () => void;
   onPlus: () => void;
+  /** Makes the value tappable, e.g. to open a wheel picker. */
+  onPressValue?: () => void;
   colors?: { bg: string; border: string; text: string };
 }) {
   const c = useBrand();
@@ -37,7 +40,21 @@ export function Stepper({
         ]}>
         <Text style={[styles.btnTxt, { color: text }]}>−</Text>
       </HapticPressable>
-      <Text style={[styles.out, { color: text }]}>{value}</Text>
+      {onPressValue ? (
+        <HapticPressable
+          accessibilityRole="button"
+          accessibilityLabel={value}
+          accessibilityHint="Choisir la valeur"
+          hitSlop={6}
+          onPress={onPressValue}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <Text style={[styles.out, styles.tappable, { color: text, textDecorationColor: border }]}>
+            {value}
+          </Text>
+        </HapticPressable>
+      ) : (
+        <Text style={[styles.out, { color: text }]}>{value}</Text>
+      )}
       <HapticPressable
         accessibilityLabel="Plus"
         onPress={onPlus}
@@ -80,5 +97,9 @@ const styles = StyleSheet.create({
     fontFamily: DIGIT,
     fontSize: 28,
     fontVariant: ['tabular-nums'],
+  },
+  tappable: {
+    textDecorationLine: 'underline',
+    textDecorationStyle: 'dotted',
   },
 });

@@ -16,7 +16,14 @@ import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { APP_ICON_STROKE } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
 import { Stepper } from '@/components/chrono/Stepper';
-import { MIX_BLOCK_META, mixTotalSeconds } from '@/lib/chrono/defaults';
+import { ValuePickerSheet } from '@/components/chrono/ValuePickerSheet';
+import {
+  MIX_BLOCK_META,
+  defaultFieldValue,
+  fieldLimits,
+  mixTotalSeconds,
+  type MixField,
+} from '@/lib/chrono/defaults';
 import { durationStep, fmt, intervalStep } from '@/lib/chrono/format';
 import type { ChronoConfig, MixBlock } from '@/lib/chrono/types';
 import {
@@ -32,8 +39,8 @@ import {
 import { useBrand } from '@/providers/BoxProvider';
 
 function blockDurationLabel(b: MixBlock): string {
-  if (b.m === 'amrap') return `${b.v} min`;
-  if (b.m === 'fort') return b.v ? `${b.v} min` : 'Sans cap';
+  if (b.m === 'amrap') return fmt(b.v);
+  if (b.m === 'fort') return b.v ? fmt(b.v) : 'Sans cap';
   if (b.m === 'emom') return `${Math.round((b.v * (b.iv || 60)) / 60)} min`;
   if (b.m === 'tabata' || b.m === 'int') {
     const w = b.iv || (b.m === 'tabata' ? 20 : 40);
@@ -46,15 +53,11 @@ function blockDurationLabel(b: MixBlock): string {
   return '';
 }
 
-function fieldValue(b: MixBlock, field: 'v' | 'iv' | 'rs'): string {
-  if (field === 'iv') {
-    if (b.m === 'emom') return fmt(b.iv || 60);
-    return fmt(b.iv || (b.m === 'tabata' ? 20 : 40));
-  }
-  if (field === 'rs') return fmt(b.rs ?? (b.m === 'tabata' ? 10 : 20));
-  if (b.m === 'rest') return fmt(b.v);
-  if (b.m === 'amrap' || b.m === 'fort') return b.v === 0 && b.m === 'fort' ? 'Aucun' : `${b.v} min`;
-  return String(b.v);
+function fieldValue(b: MixBlock, field: MixField): string {
+  const value = defaultFieldValue(b, field);
+  if (fieldLimits(b, field).kind === 'count') return String(value);
+  if (b.m === 'fort' && field === 'v' && value === 0) return 'Aucun';
+  return fmt(value);
 }
 
 const ADDABLE: MixBlock['m'][] = ['amrap', 'fort', 'emom', 'tabata', 'int', 'up', 'rest'];
@@ -88,6 +91,7 @@ export function ChronoBuilder({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cdOpen, setCdOpen] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const [editing, setEditing] = useState<{ i: number; field: MixField; title: string } | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -113,26 +117,43 @@ export function ChronoBuilder({
       : `${mix.length} bloc${mix.length > 1 ? 's' : ''}${total > 0 ? ` • ${fmt(total)}` : ''}`;
   const ctaLabel = total > 0 ? `Démarrer • ${fmt(total)}` : 'Démarrer';
 
-  const bump = (i: number, field: 'v' | 'iv' | 'rs', dir: number) => {
+  const setField = (i: number, field: MixField, value: number) => {
     const next = mix.map((b) => ({ ...b }));
     const b = next[i];
-    const meta = MIX_BLOCK_META[b.m];
-    if (field === 'iv') {
-      const v = b.iv || (b.m === 'emom' ? 60 : b.m === 'tabata' ? 20 : 40);
-      const ref = dir > 0 ? v : v - 1;
-      const sp = b.m === 'emom' ? intervalStep(ref, dir) : durationStep(ref);
-      b.iv = Math.min(600, Math.max(5, v + sp * dir));
-    } else if (field === 'rs') {
-      const v = b.rs ?? (b.m === 'tabata' ? 10 : 20);
-      const ref = dir > 0 ? v : v - 1;
-      b.rs = Math.min(600, Math.max(0, v + durationStep(ref) * dir));
-    } else if (!meta.fixed) {
-      const ref = dir > 0 ? b.v : b.v - 1;
-      const sp = b.m === 'rest' ? (ref < 120 ? 15 : 30) : 1;
-      b.v = Math.min(meta.max, Math.max(meta.min, b.v + sp * dir));
-    }
+    if (field === 'v' && MIX_BLOCK_META[b.m].fixed) return;
+    const { min, max } = fieldLimits(b, field);
+    b[field] = Math.min(max, Math.max(min, Math.round(value)));
     onMix(next);
   };
+
+  const bump = (i: number, field: MixField, dir: number) => {
+    const b = mix[i];
+    const v = defaultFieldValue(b, field);
+    const ref = dir > 0 ? v : v - 1;
+    let step = 1;
+    if (field === 'iv') step = b.m === 'emom' ? intervalStep(ref, dir) : durationStep(ref);
+    else if (field === 'rs') step = durationStep(ref);
+    else if (b.m === 'rest') step = ref < 120 ? 15 : 30;
+    else if (b.m === 'amrap' || b.m === 'fort') step = 60;
+    setField(i, field, v + step * dir);
+  };
+
+  const fieldRow = (i: number, field: MixField, label: string) => {
+    const b = mix[i];
+    return (
+      <FieldRow
+        key={field}
+        label={label}
+        palette={c}
+        value={fieldValue(b, field)}
+        onMinus={() => bump(i, field, -1)}
+        onPlus={() => bump(i, field, 1)}
+        onPressValue={() => setEditing({ i, field, title: `${MIX_BLOCK_META[b.m].n} · ${label}` })}
+      />
+    );
+  };
+
+  const editingBlock = editing ? mix[editing.i] : undefined;
 
   const addBlock = (kind: MixBlock['m']) => {
     const meta = MIX_BLOCK_META[kind];
@@ -222,67 +243,15 @@ export function ChronoBuilder({
 
               {open && b.m !== 'up' ? (
                 <View style={[styles.fields, { borderTopColor: c.border }]}>
-                  {(b.m === 'amrap' || b.m === 'fort') && (
-                    <FieldRow
-                      label={b.m === 'fort' ? 'Time cap' : 'Durée'}
-                      palette={c}
-                      value={fieldValue(b, 'v')}
-                      onMinus={() => bump(i, 'v', -1)}
-                      onPlus={() => bump(i, 'v', 1)}
-                    />
-                  )}
-                  {b.m === 'emom' && (
-                    <>
-                      <FieldRow
-                        label="Intervalle"
-                        palette={c}
-                        value={fieldValue(b, 'iv')}
-                        onMinus={() => bump(i, 'iv', -1)}
-                        onPlus={() => bump(i, 'iv', 1)}
-                      />
-                      <FieldRow
-                        label="Tours"
-                        palette={c}
-                        value={fieldValue(b, 'v')}
-                        onMinus={() => bump(i, 'v', -1)}
-                        onPlus={() => bump(i, 'v', 1)}
-                      />
-                    </>
-                  )}
-                  {(b.m === 'tabata' || b.m === 'int') && (
-                    <>
-                      <FieldRow
-                        label="Travail"
-                        palette={c}
-                        value={fieldValue(b, 'iv')}
-                        onMinus={() => bump(i, 'iv', -1)}
-                        onPlus={() => bump(i, 'iv', 1)}
-                      />
-                      <FieldRow
-                        label="Repos"
-                        palette={c}
-                        value={fieldValue(b, 'rs')}
-                        onMinus={() => bump(i, 'rs', -1)}
-                        onPlus={() => bump(i, 'rs', 1)}
-                      />
-                      <FieldRow
-                        label="Tours"
-                        palette={c}
-                        value={fieldValue(b, 'v')}
-                        onMinus={() => bump(i, 'v', -1)}
-                        onPlus={() => bump(i, 'v', 1)}
-                      />
-                    </>
-                  )}
-                  {b.m === 'rest' && (
-                    <FieldRow
-                      label="Durée"
-                      palette={c}
-                      value={fieldValue(b, 'v')}
-                      onMinus={() => bump(i, 'v', -1)}
-                      onPlus={() => bump(i, 'v', 1)}
-                    />
-                  )}
+                  {(b.m === 'amrap' || b.m === 'fort') &&
+                    fieldRow(i, 'v', b.m === 'fort' ? 'Time cap' : 'Durée')}
+                  {b.m === 'emom' && [fieldRow(i, 'iv', 'Intervalle'), fieldRow(i, 'v', 'Tours')]}
+                  {(b.m === 'tabata' || b.m === 'int') && [
+                    fieldRow(i, 'iv', 'Travail'),
+                    fieldRow(i, 'rs', 'Repos'),
+                    fieldRow(i, 'v', 'Tours'),
+                  ]}
+                  {b.m === 'rest' && fieldRow(i, 'v', 'Durée')}
                 </View>
               ) : null}
 
@@ -415,6 +384,19 @@ export function ChronoBuilder({
           <Text style={[styles.saveAsNewTxt, { color: c.muted }]}>Enregistrer comme nouveau</Text>
         </HapticPressable>
       ) : null}
+
+      {editing && editingBlock ? (
+        <ValuePickerSheet
+          key={`${editing.i}-${editing.field}`}
+          open
+          title={editing.title}
+          value={defaultFieldValue(editingBlock, editing.field)}
+          limits={fieldLimits(editingBlock, editing.field)}
+          zeroLabel={editingBlock.m === 'fort' ? 'Sans time cap' : undefined}
+          onSelect={(v) => setField(editing.i, editing.field, v)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -424,18 +406,20 @@ function FieldRow({
   value,
   onMinus,
   onPlus,
+  onPressValue,
   palette,
 }: {
   label: string;
   value: string;
   onMinus: () => void;
   onPlus: () => void;
+  onPressValue: () => void;
   palette: Palette;
 }) {
   return (
     <View style={styles.fieldRow}>
       <Text style={[styles.fieldLabel, { color: palette.muted }]}>{label}</Text>
-      <Stepper value={value} onMinus={onMinus} onPlus={onPlus} />
+      <Stepper value={value} onMinus={onMinus} onPlus={onPlus} onPressValue={onPressValue} />
     </View>
   );
 }

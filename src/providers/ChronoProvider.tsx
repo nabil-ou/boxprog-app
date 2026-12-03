@@ -70,8 +70,8 @@ function paramsToMix(params: Record<string, string | undefined>): MixBlock[] | n
     const v = Number(params[k]);
     return Number.isFinite(v) ? v : fallback;
   };
-  if (mode === 'amrap') return [{ m: 'amrap', v: num('amrap', 12) }];
-  if (mode === 'fort') return [{ m: 'fort', v: num('cap', 15) }];
+  if (mode === 'amrap') return [{ m: 'amrap', v: num('amrap', 720) }];
+  if (mode === 'fort') return [{ m: 'fort', v: num('cap', 900) }];
   if (mode === 'emom') return [{ m: 'emom', v: num('rounds', 10), iv: num('iv', 60) }];
   if (mode === 'tabata')
     return [{ m: 'tabata', v: num('tn', 8), iv: num('tw', 20), rs: num('tr', 10) }];
