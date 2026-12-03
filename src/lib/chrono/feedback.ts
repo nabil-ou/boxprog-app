@@ -1,18 +1,17 @@
-import { Audio, InterruptionModeAndroid, InterruptionModeIOS, type AVPlaybackSource } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 
 let audioReady = false;
 
 async function ensureAudio() {
   if (audioReady) return;
-  await Audio.setAudioModeAsync({
-    playsInSilentModeIOS: true,
-    allowsRecordingIOS: false,
-    staysActiveInBackground: false,
-    shouldDuckAndroid: true,
-    playThroughEarpieceAndroid: false,
-    interruptionModeIOS: InterruptionModeIOS.DuckOthers,
-    interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
+  await setAudioModeAsync({
+    playsInSilentMode: true,
+    allowsRecording: false,
+    shouldPlayInBackground: false,
+    shouldRouteThroughEarpiece: false,
+    // Baisse la musique du téléphone le temps du bip, sur iOS comme sur Android.
+    interruptionMode: 'duckOthers',
   });
   audioReady = true;
 }
@@ -67,26 +66,37 @@ function toneWavBase64(freq: number, durationSec: number, volume = 0.9): string 
 
 const SOURCES = {
   /** Last 3 seconds — short sharp tick */
-  tick: { uri: `data:audio/wav;base64,${toneWavBase64(1100, 0.1, 0.95)}` } as AVPlaybackSource,
+  tick: `data:audio/wav;base64,${toneWavBase64(1100, 0.1, 0.95)}`,
   /** GO / top départ — higher double-feel longer tone */
-  go: { uri: `data:audio/wav;base64,${toneWavBase64(880, 0.28, 0.95)}` } as AVPlaybackSource,
+  go: `data:audio/wav;base64,${toneWavBase64(880, 0.28, 0.95)}`,
   /** Fin de séance — lower longer tone */
-  end: { uri: `data:audio/wav;base64,${toneWavBase64(420, 0.4, 0.95)}` } as AVPlaybackSource,
+  end: `data:audio/wav;base64,${toneWavBase64(420, 0.4, 0.95)}`,
 };
 
-async function play(source: AVPlaybackSource) {
+type Beep = keyof typeof SOURCES;
+
+/**
+ * Un lecteur par bip, créé au premier son puis rejoué : pas de latence de chargement
+ * à chaque seconde du décompte (et sur iOS, pas un nouveau fichier temporaire par bip).
+ */
+const players: Partial<Record<Beep, AudioPlayer>> = {};
+
+async function play(beep: Beep) {
   await ensureAudio();
-  const { sound } = await Audio.Sound.createAsync(source, { shouldPlay: true, volume: 1 });
-  sound.setOnPlaybackStatusUpdate((status) => {
-    if (!status.isLoaded) return;
-    if (status.didJustFinish) void sound.unloadAsync();
-  });
+  let player = players[beep];
+  if (!player) {
+    player = createAudioPlayer(SOURCES[beep]);
+    players[beep] = player;
+  }
+  // Rejoué depuis le début, même si le bip précédent n'était pas fini.
+  if (player.currentTime > 0) await player.seekTo(0);
+  player.play();
 }
 
 /** Countdown tick — each of the last 3 seconds. */
 export async function beepTick() {
   try {
-    await play(SOURCES.tick);
+    await play('tick');
   } catch {
     /* ignore */
   }
@@ -95,7 +105,7 @@ export async function beepTick() {
 /** Top départ / GO. */
 export async function beepGo() {
   try {
-    await play(SOURCES.go);
+    await play('go');
   } catch {
     /* ignore */
   }
@@ -104,7 +114,7 @@ export async function beepGo() {
 /** Fin de chrono. */
 export async function beepEnd() {
   try {
-    await play(SOURCES.end);
+    await play('end');
   } catch {
     /* ignore */
   }
