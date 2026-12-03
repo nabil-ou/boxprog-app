@@ -443,8 +443,10 @@ export class ChronoEngine {
       this.tourTotal = n;
       this.phaseLabel = wk ? 'Travail' : 'Repos';
       if (idx !== this.lastRound) {
+        // Bip de départ à chaque phase de travail (le 1er round a déjà bipé à la fin du compte à rebours).
+        const go = wk && this.lastRound >= 0;
         this.lastRound = idx;
-        this.onFeedback({ buzz: 'phase' });
+        this.onFeedback(go ? { beepGo: true, buzz: 'phase' } : { buzz: 'phase' });
       }
       const k = `i${idx}:${left}`;
       if (k !== this.lastKey) {
@@ -465,8 +467,10 @@ export class ChronoEngine {
       this.tourTotal = this.active.rounds;
       this.phaseLabel = 'Intervalle';
       if (rd !== this.lastRound) {
+        // Le départ du 1er round a déjà bipé à la fin du compte à rebours.
+        const go = this.lastRound >= 0;
         this.lastRound = rd;
-        this.onFeedback({ buzz: 'phase' });
+        this.onFeedback(go ? { beepGo: true, buzz: 'phase' } : { buzz: 'phase' });
       }
       const k = `e${rd}:${left}`;
       if (k !== this.lastKey) {
