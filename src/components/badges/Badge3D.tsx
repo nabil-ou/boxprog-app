@@ -49,6 +49,25 @@ export interface Badge3DHandle {
 }
 
 const TAP_MAX_DISTANCE = 6;
+
+/** Seuls réglages de pixelStorei que gère expo-gl : UNPACK_FLIP_Y_WEBGL et UNPACK_ALIGNMENT. */
+const EXGL_PIXEL_STORE = new Set([0x9240, 0x0cf5]);
+
+/**
+ * expo-gl ignore les autres réglages de pixelStorei (ceux que three envoie, à leur valeur par
+ * défaut) mais affiche « EXGL: gl.pixelStorei() doesn't support this parameter yet! » à chaque
+ * fois. On ne lui transmet que ceux qu'il gère : même rendu, sans le message.
+ */
+function quietPixelStorei(ctx: WebGLRenderingContext | WebGL2RenderingContext) {
+  const original = ctx.pixelStorei.bind(ctx);
+  try {
+    ctx.pixelStorei = (pname: number, param: number | boolean) => {
+      if (EXGL_PIXEL_STORE.has(pname)) original(pname, param as number);
+    };
+  } catch {
+    /* contexte non modifiable : on garde le comportement d'origine */
+  }
+}
 const TAP_MAX_MS = 400;
 
 /**
@@ -205,7 +224,10 @@ export const Badge3D = forwardRef<Badge3DHandle, Badge3DProps>(function Badge3D(
               gl.setClearColor(0x000000, 0);
               // expo-gl n'a pas WEBGL_lose_context : au démontage, react-three-fiber appelle
               // forceContextLoss() et three avertit pour rien (expo-gl libère déjà le contexte).
-              if (Platform.OS !== 'web') gl.forceContextLoss = () => {};
+              if (Platform.OS !== 'web') {
+                gl.forceContextLoss = () => {};
+                quietPixelStorei(gl.getContext());
+              }
             }}
           >
             <BadgeStage
