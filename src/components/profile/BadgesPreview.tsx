@@ -14,7 +14,7 @@ export function BadgesPreview() {
     <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={[styles.title, { color: c.text }]}>Mes badges</Text>
+          <Text style={[styles.title, { color: c.text }]}>Mes trophées</Text>
           <Text style={[styles.sub, { color: c.muted }]}>
             {unlocked} mouvement{unlocked > 1 ? 's' : ''} débloqué{unlocked > 1 ? 's' : ''}
           </Text>
@@ -24,12 +24,12 @@ export function BadgesPreview() {
           accessibilityLabel="Ma collection"
           hitSlop={8}
           onPress={() => router.push('/(tabs)/profil/badges')}>
-          <Text style={[styles.link, { color: c.primary }]}>Collection →</Text>
+          <Text style={[styles.link, { color: c.link }]}>Collection →</Text>
         </Pressable>
       </View>
 
       {loading ? (
-        <ActivityIndicator color={c.primary} style={{ marginVertical: Spacing.M }} />
+        <ActivityIndicator color={c.link} style={{ marginVertical: Spacing.M }} />
       ) : recent.length > 0 ? (
         <View style={styles.row}>
           {recent.map((badge) => (
@@ -43,12 +43,12 @@ export function BadgesPreview() {
         </View>
       ) : (
         <Text style={[styles.empty, { color: c.muted }]}>
-          Ajoute un PR gym pour débloquer ton premier badge
+          Ajoute un PR gym pour débloquer ton premier trophée
         </Text>
       )}
 
       <Text style={[styles.caption, { color: c.secondary }]}>
-        Chaque nouveau mouvement mérite son badge
+        Chaque nouveau mouvement mérite son trophée
       </Text>
     </View>
   );
@@ -80,8 +80,9 @@ const styles = StyleSheet.create({
     fontSize: FontSize.XS,
   },
   link: {
-    fontFamily: font.medium,
+    fontFamily: font.semibold,
     fontSize: FontSize.XS,
+    fontWeight: FontWeight.SEMI_BOLD,
   },
   row: {
     flexDirection: 'row',

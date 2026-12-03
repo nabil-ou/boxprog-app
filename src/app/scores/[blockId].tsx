@@ -57,7 +57,7 @@ export default function ScoresScreen() {
         }}
       />
       {!block && !error ? (
-        <ActivityIndicator color={c.primary} style={styles.spinner} />
+        <ActivityIndicator color={c.link} style={styles.spinner} />
       ) : error || !block ? (
         <Text style={[t.body, styles.empty, { color: c.danger }]}>{error || 'Bloc introuvable.'}</Text>
       ) : (

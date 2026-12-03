@@ -124,7 +124,7 @@ export default function WodScreen() {
         ]}
         keyboardShouldPersistTaps="handled">
         {!tracks || (loading && !week) ? (
-          <ActivityIndicator color={c.primary} style={styles.spinner} />
+          <ActivityIndicator color={c.link} style={styles.spinner} />
         ) : error ? (
           <Text style={[t.body, styles.empty, { color: c.danger }]}>{error}</Text>
         ) : !blocks.length ? (

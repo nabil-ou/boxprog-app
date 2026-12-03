@@ -7,4 +7,9 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    // JSX react-three-fiber (<mesh geometry=…>, <directionalLight intensity=…>)
+    files: ['src/components/badges/**'],
+    rules: { 'react/no-unknown-property': 'off' },
+  },
 ]);

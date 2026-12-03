@@ -169,7 +169,7 @@ export default function CommunityScreen() {
         {error ? (
           <Text style={[t.body, styles.center, { color: c.danger }]}>{error}</Text>
         ) : !rows ? (
-          <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.L }} />
+          <ActivityIndicator color={c.link} style={{ marginTop: Spacing.L }} />
         ) : (
           <>
             <RankPodium

@@ -13,6 +13,7 @@ export default function ProfileLayout() {
         contentStyle: { backgroundColor: c.background },
       }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="statistiques" />
       <Stack.Screen name="reglages" />
       <Stack.Screen name="mot-de-passe" />
       <Stack.Screen name="supprimer" />

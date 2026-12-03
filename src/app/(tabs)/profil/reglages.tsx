@@ -243,7 +243,7 @@ export default function SettingsScreen() {
             <View style={styles.flex}>
               <Text style={[styles.label, { color: c.text }]}>Profil public</Text>
               <Text style={[styles.hint, { color: c.muted }]}>
-                Les adhérents de la box voient tes PR et tes badges. Désactive pour les masquer : seuls ton nom et ta
+                Les adhérents de la box voient tes PR et tes trophées. Désactive pour les masquer : seuls ton nom et ta
                 photo restent visibles.
               </Text>
             </View>

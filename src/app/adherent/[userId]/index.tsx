@@ -80,7 +80,7 @@ export default function MemberProfileScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, Spacing.M) + Spacing.L }]}
         showsVerticalScrollIndicator={false}>
         {error && !profile ? <FormError message={error} /> : null}
-        {!profile && !error ? <ActivityIndicator color={c.primary} style={styles.spinner} /> : null}
+        {!profile && !error ? <ActivityIndicator color={c.link} style={styles.spinner} /> : null}
         {profile ? (
           <>
             <View style={[styles.identity, softShadow, { backgroundColor: c.surface }]}>
@@ -96,7 +96,7 @@ export default function MemberProfileScreen() {
                 <AppIcon icon={Lock} size={24} color={c.muted} />
                 <Text style={[styles.privateTitle, { color: c.text }]}>Profil privé</Text>
                 <Text style={[styles.note, { color: c.muted }]}>
-                  {profile.displayName} a choisi de ne pas montrer ses PR et ses badges.
+                  {profile.displayName} a choisi de ne pas montrer ses PR et ses trophées.
                 </Text>
               </View>
             ) : (
@@ -105,7 +105,7 @@ export default function MemberProfileScreen() {
                   {(
                     [
                       { id: 'pr' as const, label: 'PR' },
-                      { id: 'badges' as const, label: 'Badges' },
+                      { id: 'badges' as const, label: 'Trophées' },
                     ] as const
                   ).map((item) => {
                     const on = tab === item.id;
@@ -141,11 +141,11 @@ export default function MemberProfileScreen() {
                 ) : (
                   <View style={[styles.badges, softShadow, { backgroundColor: c.surface }]}>
                     {profile.badges === null ? (
-                      <Text style={[styles.empty, { color: c.muted }]}>Les badges ne sont pas encore disponibles.</Text>
+                      <Text style={[styles.empty, { color: c.muted }]}>Les trophées ne sont pas encore disponibles.</Text>
                     ) : profile.badges.length ? (
                       <RewardsList rewards={profile.badges} total={0} error={null} />
                     ) : (
-                      <Text style={[styles.empty, { color: c.muted }]}>Aucun badge pour l’instant.</Text>
+                      <Text style={[styles.empty, { color: c.muted }]}>Aucun trophée pour l’instant.</Text>
                     )}
                   </View>
                 )}

@@ -162,13 +162,13 @@ export function formatTierLabel(target: number, unit: PrUnit): string {
 
 export function nextTierHint(nextTarget: number, unit: PrUnit): string {
   if (unit === 's') {
-    return `Passe sous ${formatPrValue(nextTarget, unit)} pour le palier suivant.`;
+    return `Passe sous ${formatPrValue(nextTarget, unit)} pour le niveau suivant.`;
   }
   if (unit === 'reps') {
-    return `Atteins ${nextTarget} reps pour le palier suivant.`;
+    return `Atteins ${nextTarget} reps pour le niveau suivant.`;
   }
   if (unit === 'm') {
-    return `Atteins ${nextTarget} m pour le palier suivant.`;
+    return `Atteins ${nextTarget} m pour le niveau suivant.`;
   }
-  return `Atteins ${formatPrValue(nextTarget, unit)} pour le palier suivant.`;
+  return `Atteins ${formatPrValue(nextTarget, unit)} pour le niveau suivant.`;
 }

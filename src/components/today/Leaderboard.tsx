@@ -62,7 +62,7 @@ export function Leaderboard({
         onChange={setSex}
       />
       {!rows ? (
-        <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.L }} />
+        <ActivityIndicator color={c.link} style={{ marginTop: Spacing.L }} />
       ) : !list.length ? (
         <Text style={[t.body, styles.empty]}>Aucun score pour l’instant. Sois le premier</Text>
       ) : (

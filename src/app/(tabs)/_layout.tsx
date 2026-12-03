@@ -37,8 +37,8 @@ export default function TabLayout() {
         <Tabs.Screen name="wod" options={{ title: 'WOD' }} />
         <Tabs.Screen name="chrono" options={{ title: 'Chrono' }} />
         <Tabs.Screen name="communaute" options={{ title: 'Leaderboard' }} />
-        <Tabs.Screen name="records" options={{ title: 'PR' }} />
-        <Tabs.Screen name="profil" options={{ href: null }} />
+        <Tabs.Screen name="profil" options={{ title: 'Profil' }} />
+        <Tabs.Screen name="records" options={{ href: null, title: 'PR' }} />
         <Tabs.Screen name="reserver" options={{ href: null }} />
         <Tabs.Screen name="planning" options={{ href: null }} />
       </Tabs>

@@ -51,7 +51,7 @@ export function AppDrawer({ open, onClose }: { open: boolean; onClose: () => voi
                   styles.row,
                   { backgroundColor: pressed ? c.raised : 'transparent', opacity: pressed ? 0.9 : 1 },
                 ]}>
-                <AppIcon icon={CalendarDays} size={18} color={c.primary} />
+                <AppIcon icon={CalendarDays} size={18} color={c.link} />
                 <Text style={[styles.name, { color: c.text }]}>Planning</Text>
               </HapticPressable>
             ) : null}
@@ -62,7 +62,7 @@ export function AppDrawer({ open, onClose }: { open: boolean; onClose: () => voi
                 styles.row,
                 { backgroundColor: pressed ? c.raised : 'transparent', opacity: pressed ? 0.9 : 1 },
               ]}>
-              <AppIcon icon={User} size={18} color={c.primary} />
+              <AppIcon icon={User} size={18} color={c.link} />
               <Text style={[styles.name, { color: c.text }]}>Profil</Text>
             </HapticPressable>
           </View>

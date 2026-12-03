@@ -1,25 +1,22 @@
 import { router } from 'expo-router';
-import { Camera, Settings, User } from 'lucide-react-native';
+import { Camera, ChartNoAxesColumn, Settings, Trophy, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
 import { tabBarInset } from '@/components/AppTabBar';
-import { HapticPressable } from '@/components/HapticPressable';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { FormError } from '@/components/FormError';
+import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { AthleteSheet } from '@/components/profile/AthleteSheet';
 import { BadgesPreview } from '@/components/profile/BadgesPreview';
 import { ObjectivesSection } from '@/components/profile/ObjectivesSection';
+import { ProfileShortcut } from '@/components/profile/ProfileShortcut';
 import { SessionStatsCard } from '@/components/profile/SessionStatsCard';
 import {
-  ageYears,
-  formatAge,
-  formatCm,
-  formatKg,
   loadAthlete,
   saveAthlete,
   type Athlete,
@@ -35,7 +32,6 @@ import {
   type AvatarSource,
 } from '@/lib/avatar';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
-import { ROLE_LABEL } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
@@ -171,10 +167,6 @@ export default function ProfileScreen() {
   };
 
   const name = athlete?.fullName.trim() || 'Ton nom';
-  const role = box.my_role ? ROLE_LABEL[box.my_role] : '';
-  const display = box.my_display_name;
-  const showDisplay = Boolean(display && athlete && display !== athlete.fullName);
-  const age = formatAge(ageYears(athlete?.birthDate ?? null));
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
@@ -196,52 +188,55 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}>
         {error ? <FormError message={error} /> : null}
         {!athlete && !error ? (
-          <ActivityIndicator color={c.primary} style={{ marginTop: Spacing.XL }} />
+          <ActivityIndicator color={c.link} style={{ marginTop: Spacing.XL }} />
         ) : athlete ? (
           <>
-            <View style={[styles.card, styles.identity, softShadow, { backgroundColor: c.surface }]}>
-              <HapticPressable accessibilityRole="button" accessibilityLabel="Photo de profil" onPress={onPhoto} disabled={photoBusy}>
-                <Avatar name={name} uri={athlete.avatarUrl} size={96} />
+            <View style={[styles.identity, softShadow, { backgroundColor: c.surface }]}>
+              <HapticPressable
+                accessibilityRole="button"
+                accessibilityLabel="Photo de profil"
+                onPress={onPhoto}
+                disabled={photoBusy}>
+                <Avatar name={name} uri={athlete.avatarUrl} size={72} />
                 <View style={[styles.badge, { backgroundColor: c.accent, borderColor: c.surface }]}>
                   {photoBusy ? (
                     <ActivityIndicator color={c.onAccent} size="small" />
                   ) : (
-                    <Camera size={14} color={c.onAccent} strokeWidth={APP_ICON_STROKE} />
+                    <Camera size={12} color={c.onAccent} strokeWidth={APP_ICON_STROKE} />
                   )}
                 </View>
               </HapticPressable>
-              <Text style={[styles.name, { color: athlete.fullName.trim() ? c.text : c.muted }]}>{name}</Text>
-              {session?.user.email ? <Text style={{ color: c.muted }}>{session.user.email}</Text> : null}
-              <Text style={[styles.role, { color: c.muted }]}>
-                {[role, box.name].filter(Boolean).join(' · ')}
-              </Text>
-              {showDisplay ? <Text style={[styles.display, { color: c.secondary }]}>Au classement : {display}</Text> : null}
+              <View style={styles.identityBody}>
+                <Text
+                  style={[styles.name, { color: athlete.fullName.trim() ? c.text : c.muted }]}
+                  numberOfLines={1}>
+                  {name}
+                </Text>
+                <Button
+                  label="Modifier ma fiche"
+                  variant="outline"
+                  onPress={() => setEditing(true)}
+                  style={styles.editBtn}
+                />
+              </View>
             </View>
 
-            <HapticPressable
-              accessibilityRole="button"
-              accessibilityLabel="Modifier la fiche"
-              onPress={() => setEditing(true)}
-              style={[styles.stats, softShadow, { backgroundColor: c.surface }]}>
-              {[
-                { label: 'Âge', value: age },
-                { label: 'Taille', value: formatCm(athlete.heightCm) },
-                { label: 'Poids', value: formatKg(athlete.weightKg) },
-              ].map((stat, index) => (
-                <View
-                  key={stat.label}
-                  style={[styles.stat, index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.border }]}>
-                  <Text style={[styles.statValue, { color: c.text }]}>{stat.value}</Text>
-                  <Text style={[styles.statLabel, { color: c.muted }]}>{stat.label}</Text>
-                </View>
-              ))}
-            </HapticPressable>
+            <View style={styles.shortcuts}>
+              <ProfileShortcut
+                label="Mes PR"
+                icon={Trophy}
+                onPress={() => router.push('/(tabs)/records')}
+              />
+              <ProfileShortcut
+                label="Statistiques"
+                icon={ChartNoAxesColumn}
+                onPress={() => router.push('/(tabs)/profil/statistiques')}
+              />
+            </View>
 
-            <Button label="Modifier ma fiche" variant="outline" onPress={() => setEditing(true)} />
-
+            <SessionStatsCard boxId={box.id} />
             <BadgesPreview />
             <ObjectivesSection />
-            <SessionStatsCard boxId={box.id} />
           </>
         ) : null}
       </ScrollView>
@@ -268,60 +263,41 @@ const styles = StyleSheet.create({
     padding: Spacing.M,
     gap: Spacing.M,
   },
-  card: {
-    borderRadius: BorderRadius.XL,
-    padding: Spacing.L,
-  },
   identity: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.XXS,
+    gap: Spacing.M,
+    borderRadius: BorderRadius.XL,
+    padding: Spacing.M,
   },
   badge: {
     position: 'absolute',
     right: -2,
     bottom: -2,
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     borderRadius: BorderRadius.FULL,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  identityBody: {
+    flex: 1,
+    gap: Spacing.XS,
+  },
   name: {
     fontFamily: font.semibold,
-    fontSize: FontSize.XL,
+    fontSize: FontSize.L,
     fontWeight: FontWeight.SEMI_BOLD,
-    marginTop: Spacing.S,
-    textAlign: 'center',
   },
-  role: {
-    fontFamily: font.medium,
-    fontSize: FontSize.XS,
-    marginTop: Spacing.XXS,
-    textAlign: 'center',
+  editBtn: {
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    paddingVertical: Spacing.XS,
+    paddingHorizontal: Spacing.S,
   },
-  display: {
-    fontFamily: font.regular,
-    fontSize: FontSize.XS,
-    textAlign: 'center',
-  },
-  stats: {
+  shortcuts: {
     flexDirection: 'row',
-    borderRadius: BorderRadius.XL,
-    paddingVertical: Spacing.M,
-  },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: Spacing.XXS,
-  },
-  statValue: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.M,
-    fontWeight: FontWeight.SEMI_BOLD,
-  },
-  statLabel: {
-    fontFamily: font.regular,
-    fontSize: FontSize.XS,
+    gap: Spacing.S,
   },
 });

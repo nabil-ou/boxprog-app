@@ -47,7 +47,7 @@ export default function CommunicationScreen() {
       {/* Titre long déjà dans le corps : le header natif le tronque toujours. */}
       <Stack.Screen options={{ title: '', headerTitle: () => null }} />
       {!item && !error ? (
-        <ActivityIndicator color={c.primary} style={styles.spinner} />
+        <ActivityIndicator color={c.link} style={styles.spinner} />
       ) : error || !item ? (
         <Text style={[t.body, styles.message, { color: c.muted }]}>{error || 'Communication introuvable.'}</Text>
       ) : (

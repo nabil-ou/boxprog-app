@@ -308,7 +308,7 @@ export function SessionDetailSheet({
                   styles.wodLink,
                   { borderColor: c.border, backgroundColor: c.raised, opacity: pressed ? 0.9 : 1 },
                 ]}>
-                <AppIcon icon={Dumbbell} size={18} color={c.primary} />
+                <AppIcon icon={Dumbbell} size={18} color={c.link} />
                 <Text style={[styles.wodLinkText, { color: c.text }]}>Voir le contenu de la séance</Text>
                 <AppIcon icon={ChevronRight} size={18} color={c.muted} />
               </HapticPressable>
