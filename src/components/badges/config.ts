@@ -5,8 +5,12 @@
  */
 export const BADGES_BUCKET = 'badges';
 
-/** À incrémenter si tu remplaces des fichiers déjà en ligne (évite les vieux caches). */
-export const BADGES_ASSETS_VERSION = 1;
+/**
+ * À incrémenter si tu remplaces des fichiers déjà en ligne (évite les vieux caches).
+ * v2 : expo-asset garde sur le disque une réponse d'erreur comme si c'était l'image (fichier
+ * demandé avant son envoi) ; changer d'URL force un nouveau téléchargement.
+ */
+export const BADGES_ASSETS_VERSION = 2;
 
 const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 let baseUrl = `${supabaseUrl}/storage/v1/object/public/${BADGES_BUCKET}`;

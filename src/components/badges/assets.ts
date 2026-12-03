@@ -26,8 +26,14 @@ export const badgeTextureUrls = (id: string): string[] => [
   badgeFileUrl(id, 'mr.jpg'),
 ];
 
-/** Télécharge un badge à l'avance (ex. les 4 niveaux du mouvement affiché). */
+/**
+ * Télécharge un badge à l'avance (ex. les 4 niveaux du mouvement affiché).
+ * Les textures ne sont demandées qu'une fois le contour reçu : expo-asset, qui les télécharge
+ * pour react-three-fiber, ne vérifie pas le code HTTP et garderait sur le disque, pour toujours,
+ * la réponse d'erreur d'un fichier pas encore en ligne à la place de l'image.
+ */
 export function preloadBadge(id: string) {
-  loadBadgeShape(id).catch(() => {});
-  useLoader.preload(THREE.TextureLoader, badgeTextureUrls(id));
+  loadBadgeShape(id)
+    .then(() => useLoader.preload(THREE.TextureLoader, badgeTextureUrls(id)))
+    .catch(() => {});
 }
