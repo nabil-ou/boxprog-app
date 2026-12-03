@@ -1,5 +1,13 @@
-import { higherIsBetter } from '@/lib/badges/catalog';
-import { formatPrValue, type PersonalRecord, type PrUnit } from '@/lib/records';
+import { badgeValue, higherIsBetter, type BadgeDef } from '@/lib/badges/catalog';
+import { formatKm, formatPrValue, type PersonalRecord, type PrUnit } from '@/lib/records';
+
+/** Paliers du trophée Distance : la course à boucler. */
+const DISTANCE_RACES: Record<string, string> = {
+  '5': 'Boucler un 5 km',
+  '10': 'Boucler un 10 km',
+  '21.0975': 'Boucler un semi-marathon (21,0975 km)',
+  '42.195': 'Boucler un marathon (42,195 km)',
+};
 
 /** Ce qu'il faut réussir pour un palier, en toutes lettres (ex. « 10 répétitions consécutives »). */
 export function tierGoalLabel(target: number, unit: PrUnit): string {
@@ -7,23 +15,26 @@ export function tierGoalLabel(target: number, unit: PrUnit): string {
     return target > 1 ? `${target} répétitions consécutives` : '1 répétition complète';
   }
   if (unit === 'm') return `${target} mètres d’affilée`;
+  if (unit === 'km') {
+    return DISTANCE_RACES[String(target)] ?? `${formatKm(target)} km d’une traite`;
+  }
   if (unit === 'kg') return `${formatPrValue(target, unit)} sur une répétition`;
-  return `Moins de ${formatPrValue(target, unit)}`;
+  return `${formatPrValue(target, unit)} ou moins`;
 }
 
-/** Date (ISO) du premier PR qui a atteint ce palier, ou null s'il n'est pas atteint. */
+/** Date (ISO) de la première perf qui a atteint ce palier, ou null s'il n'est pas atteint. */
 export function tierUnlockedOn(
   rows: PersonalRecord[] | null,
-  movementId: string,
+  badge: BadgeDef,
   target: number,
-  unit: PrUnit,
 ): string | null {
   if (!rows) return null;
-  const better = higherIsBetter(unit);
+  const better = higherIsBetter(badge.unit);
   let first: string | null = null;
   for (const r of rows) {
-    if (r.movement_id !== movementId || r.value <= 0) continue;
-    if (better ? r.value < target : r.value > target) continue;
+    const value = badgeValue(badge, r);
+    if (value == null) continue;
+    if (better ? value < target : value > target) continue;
     const day = r.performed_on || r.created_at;
     if (day && (first == null || day < first)) first = day;
   }

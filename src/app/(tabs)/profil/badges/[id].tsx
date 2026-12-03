@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { TrophyDetail } from '@/components/profile/TrophyDetail';
 import { useBadges } from '@/hooks/useBadges';
+import { badgePrMovementId } from '@/lib/badges';
 import { usePersonalRecords } from '@/providers/RecordsProvider';
 
 export default function BadgeDetailScreen() {
@@ -16,7 +17,7 @@ export default function BadgeDetailScreen() {
       rows={rows}
       objective={badge ? { pinned: isObjective(badge.id), onChange: (on) => setObjective(badge.id, on) } : undefined}
       onOpenPr={() => {
-        if (badge) router.push(`/(tabs)/records/${badge.movementId}`);
+        if (badge) router.push(`/(tabs)/records/${badgePrMovementId(badge, badge.nextTarget)}`);
       }}
     />
   );

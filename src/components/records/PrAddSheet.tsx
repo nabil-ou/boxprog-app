@@ -9,10 +9,19 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { Button } from '@/components/Button';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { Field } from '@/components/Field';
+import {
+  DurationField,
+  durationParts,
+  durationSeconds,
+  EMPTY_DURATION,
+  type DurationParts,
+} from '@/components/records/DurationField';
 import { todayIso } from '@/lib/dates';
 import {
   formatPrDate,
   formatPrInput,
+  formatPrValue,
+  minRunSeconds,
   parsePrValue,
   type PersonalRecord,
   type PrMovement,
@@ -42,7 +51,7 @@ function invalidMessage(unit: PrUnit): string {
   if (unit === 'kg') return 'Entre un poids en kg, par exemple 100 ou 102,5';
   if (unit === 'reps') return 'Entre un nombre de répétitions';
   if (unit === 'm') return 'Entre une distance en mètres';
-  return 'Entre un temps, par exemple 1:30 ou 90';
+  return 'Entre un temps : minutes et secondes jusqu’à 59';
 }
 
 export function PrAddSheet({
@@ -64,8 +73,12 @@ export function PrAddSheet({
   const editing = Boolean(initial);
 
   const meta = recordMeta(movement.unit);
+  const timed = movement.unit === 's';
   const [value, setValue] = useState(() =>
-    initial ? formatPrInput(initial.value, movement.unit) : '',
+    initial && !timed ? formatPrInput(initial.value, movement.unit) : '',
+  );
+  const [duration, setDuration] = useState<DurationParts>(() =>
+    initial && timed ? durationParts(initial.value) : EMPTY_DURATION,
   );
   const [note, setNote] = useState(() => initial?.note ?? '');
   const [date, setDate] = useState(() => initial?.performed_on ?? todayIso());
@@ -84,9 +97,15 @@ export function PrAddSheet({
   };
 
   const save = async () => {
-    const parsed = parsePrValue(value, movement.unit);
+    const parsed = timed ? durationSeconds(duration) : parsePrValue(value, movement.unit);
     if (parsed == null) {
       setError(invalidMessage(movement.unit));
+      return;
+    }
+    // Garde-fou : 3:30 au lieu de 3:30:00 sur un marathon.
+    const fastest = minRunSeconds(movement);
+    if (fastest != null && parsed < fastest) {
+      setError(`${formatPrValue(parsed, 's')} est trop rapide pour ${movement.name} : vérifie les heures, minutes et secondes`);
       return;
     }
     if (note.trim().length > 1000) {
@@ -150,18 +169,30 @@ export function PrAddSheet({
               keyboardDismissMode="interactive"
               automaticallyAdjustKeyboardInsets
               showsVerticalScrollIndicator={false}>
-              <Field
-                label={meta.label}
-                placeholder={meta.placeholder}
-                value={value}
-                onChangeText={(next) => {
-                  setValue(next);
-                  if (error) setError(null);
-                }}
-                keyboardType={meta.keyboardType}
-                returnKeyType="done"
-                error={error}
-              />
+              {timed ? (
+                <DurationField
+                  label="Temps"
+                  value={duration}
+                  onChange={(next) => {
+                    setDuration(next);
+                    if (error) setError(null);
+                  }}
+                  error={error}
+                />
+              ) : (
+                <Field
+                  label={meta.label}
+                  placeholder={meta.placeholder}
+                  value={value}
+                  onChangeText={(next) => {
+                    setValue(next);
+                    if (error) setError(null);
+                  }}
+                  keyboardType={meta.keyboardType}
+                  returnKeyType="done"
+                  error={error}
+                />
+              )}
 
               <View style={styles.wrap}>
                 <Text style={[styles.label, { color: c.text }]}>Note</Text>

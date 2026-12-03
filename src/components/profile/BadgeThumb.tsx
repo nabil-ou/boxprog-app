@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { APP_ICON_STROKE } from '@/components/AppIcon';
 import { badgeFileUrl } from '@/components/badges/config';
 import { LOCKED_OPACITY, lockedBlurRadius, tierLook } from '@/components/profile/badgeTierLook';
-import { badgeArtId, badgeInitials, tierName, type BadgeWithStatus } from '@/lib/badges';
+import { badgeArtId, badgeMark, tierName, type BadgeWithStatus } from '@/lib/badges';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, mix, onColor } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -86,7 +86,7 @@ export function BadgeThumb({
                   fontSize: size * 0.28,
                 },
               ]}>
-              {badgeInitials(badge.name)}
+              {badgeMark(badge)}
             </Text>
             {locked ? (
               <View style={[styles.lock, { backgroundColor: c.surface }]}>

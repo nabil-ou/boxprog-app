@@ -37,6 +37,14 @@ const ART_MOVEMENTS: Record<string, MovementId> = {
   'squat-clean': 'squat-clean',
   'power-clean': 'power-clean',
   'split-jerk': 'split-jerk',
+  // Running
+  'run-400': 'run-400m',
+  'run-1000': 'run-1km',
+  'run-1600': 'run-1600m',
+  'run-5k': 'run-5km',
+  'run-10k': 'run-10km',
+  // Trophée Distance (5 km → marathon, quel que soit le temps)
+  'run-distance': 'race-finisher',
 };
 
 export function hasBadgeArt(movementId: string): boolean {

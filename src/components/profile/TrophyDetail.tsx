@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Check, Lock, Share as ShareIcon, Target, Trophy } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,14 +23,22 @@ import { shareTrophy } from '@/components/profile/shareTrophy';
 import { TierPill } from '@/components/profile/TierPill';
 import {
   badgeArtId,
-  badgeInitials,
+  badgeMark,
+  badgePrMovementId,
   type BadgeWithStatus,
   formatTierLabel,
   progressTowards,
   tierGoalLabel,
   tierUnlockedOn,
 } from '@/lib/badges';
-import { formatPrDate, formatPrValue, getMovement, type PersonalRecord, type PrCategory } from '@/lib/records';
+import {
+  formatPrDate,
+  formatPrNumber,
+  formatPrValue,
+  getMovement,
+  type PersonalRecord,
+  type PrCategory,
+} from '@/lib/records';
 import {
   BorderRadius,
   FontSize,
@@ -149,13 +158,13 @@ export function TrophyDetail({
 
   const locked = badge.tierIndex < 0;
   const canBeObjective = objective != null && badge.nextTarget != null;
-  const category = getMovement(badge.movementId)?.category;
+  const category = getMovement(badgePrMovementId(badge, null))?.category;
 
   const selected = shownTier ?? Math.max(badge.tierIndex, 0);
   const selectedUnlocked = badge.tierIndex >= selected;
   const selectedTarget = badge.tiers[selected];
   const unlockedOn = selectedUnlocked
-    ? tierUnlockedOn(rows, badge.movementId, selectedTarget, badge.unit)
+    ? tierUnlockedOn(rows, badge, selectedTarget)
     : null;
 
   // Badge 3D du palier choisi ; sinon (verrouillé, pas de visuel, échec) la vignette 2D.
@@ -250,6 +259,12 @@ export function TrophyDetail({
           <Text style={[styles.goal, { color: c.secondary }]}>
             {tierGoalLabel(selectedTarget, badge.unit)}
           </Text>
+          {badge.scale ? (
+            <Text style={[styles.scale, { color: c.muted }]}>
+              {badge.scale.sex === 'F' ? 'Barème femmes' : 'Barème hommes'}
+              {badge.scale.assumed ? ' (sexe non renseigné)' : ''}
+            </Text>
+          ) : null}
         </View>
 
         <View style={[styles.statsCard, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
@@ -296,7 +311,7 @@ export function TrophyDetail({
                     : { backgroundColor: c.raised, borderColor: c.border },
                 ]}>
                 <Text style={[styles.tierCoinTxt, { color: done ? ts.ink : c.muted }]}>
-                  {badgeInitials(badge.name)}
+                  {badgeMark(badge)}
                 </Text>
               </View>
             );
@@ -368,11 +383,7 @@ export function TrophyDetail({
                   </View>
                   <Text style={[styles.nextCount, { color: c.secondary }]}>
                     <Text style={[styles.nextCountStrong, { color: c.text }]}>
-                      {badge.best > 0
-                        ? badge.unit === 's'
-                          ? formatPrValue(badge.best, badge.unit)
-                          : badge.best
-                        : 0}
+                      {badge.best > 0 ? formatPrNumber(badge.best, badge.unit) : 0}
                     </Text>
                     {' / '}
                     {formatPrValue(badge.nextTarget, badge.unit)}
@@ -409,6 +420,19 @@ export function TrophyDetail({
           label={mine ? (locked ? 'Ajouter un PR' : 'Voir / ajouter un PR') : 'Voir ses PR'}
           onPress={onOpenPr}
         />
+        {badge.note ? <Text style={[styles.footnote, { color: c.muted }]}>{badge.note}</Text> : null}
+        {mine && badge.scale?.assumed ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/(tabs)/profil/reglages')}
+            hitSlop={6}>
+            <Text style={[styles.footnote, { color: c.muted }]}>
+              Barème hommes par défaut.{' '}
+              <Text style={[styles.footnoteLink, { color: c.link }]}>Indique ton sexe dans les réglages</Text>
+              {' '}pour le barème adapté.
+            </Text>
+          </Pressable>
+        ) : null}
         {mine ? (
           <Text style={[styles.footnote, { color: c.muted }]}>
             Les trophées se débloquent automatiquement selon ton meilleur PR
@@ -676,5 +700,15 @@ const styles = StyleSheet.create({
     fontFamily: font.regular,
     fontSize: FontSize.XS,
     textAlign: 'center',
+  },
+  footnoteLink: {
+    fontFamily: font.semibold,
+    textDecorationLine: 'underline',
+  },
+  scale: {
+    fontFamily: font.regular,
+    fontSize: FontSize.XS,
+    textAlign: 'center',
+    marginTop: 2,
   },
 });

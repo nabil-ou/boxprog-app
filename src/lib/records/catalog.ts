@@ -24,7 +24,7 @@ export type PrFamilyId =
   | 'girls'
   | 'heroes';
 
-export type PrUnit = 'kg' | 'reps' | 's' | 'm';
+export type PrUnit = 'kg' | 'reps' | 's' | 'm' | 'km';
 
 export interface PrFamily {
   id: PrFamilyId;
@@ -38,6 +38,8 @@ export interface PrMovement {
   family: PrFamilyId;
   category: PrCategory;
   unit: PrUnit;
+  /** Course chronométrée : distance parcourue (km). À partir de 5 km, elle compte pour le trophée Distance. */
+  distanceKm?: number;
 }
 
 export const PR_CATEGORIES: {
@@ -135,9 +137,15 @@ export const PR_MOVEMENTS: PrMovement[] = [
   { id: 'weighted-ring-mu', name: 'Weighted ring muscle-up', family: 'weighted', category: 'gym', unit: 'kg' },
   { id: 'weighted-strict-hspu', name: 'Weighted strict HSPU', family: 'weighted', category: 'gym', unit: 'kg' },
   { id: 'weighted-kipping-hspu', name: 'Weighted kipping HSPU', family: 'weighted', category: 'gym', unit: 'kg' },
+  // Cardio — Run : chronos, le plus bas gagne
+  { id: 'run-400', name: '400 m', family: 'run', category: 'cardio', unit: 's', distanceKm: 0.4 },
+  { id: 'run-1000', name: '1000 m', family: 'run', category: 'cardio', unit: 's', distanceKm: 1 },
+  { id: 'run-1600', name: '1600 m', family: 'run', category: 'cardio', unit: 's', distanceKm: 1.6 },
+  { id: 'run-5k', name: '5 km', family: 'run', category: 'cardio', unit: 's', distanceKm: 5 },
+  { id: 'run-10k', name: '10 km', family: 'run', category: 'cardio', unit: 's', distanceKm: 10 },
+  { id: 'run-semi', name: 'Semi-marathon', family: 'run', category: 'cardio', unit: 's', distanceKm: 21.0975 },
+  { id: 'run-marathon', name: 'Marathon', family: 'run', category: 'cardio', unit: 's', distanceKm: 42.195 },
   // Cardio stubs
-  { id: 'run-400', name: '400 m', family: 'run', category: 'cardio', unit: 's' },
-  { id: 'run-1600', name: '1600 m', family: 'run', category: 'cardio', unit: 's' },
   { id: 'row-500', name: '500 m row', family: 'row', category: 'cardio', unit: 's' },
   { id: 'row-2000', name: '2000 m row', family: 'row', category: 'cardio', unit: 's' },
   { id: 'bike-cal', name: '50 cal bike', family: 'bike', category: 'cardio', unit: 's' },
@@ -194,12 +202,14 @@ export function entriesFor(rows: PersonalRecord[], unit: PrUnit): PrEntry[] {
     }));
 }
 
-/** null si la saisie est vide ou ne correspond pas à l'unité. */
+/** null si la saisie est vide ou ne correspond pas à l'unité. Temps : h:mm:ss, m:ss ou secondes. */
 export function parsePrValue(raw: string, unit: PrUnit): number | null {
   const text = raw.trim().replace(',', '.');
   if (!text) return null;
   const ok = (n: number) => (n > 0 && n <= 100000 ? n : null);
   if (unit === 's') {
+    const long = text.match(/^(\d+):([0-5]\d):([0-5]\d)$/);
+    if (long) return ok(Number(long[1]) * 3600 + Number(long[2]) * 60 + Number(long[3]));
     const clock = text.match(/^(\d+):([0-5]\d)$/);
     if (clock) return ok(Number(clock[1]) * 60 + Number(clock[2]));
     if (!/^\d+$/.test(text)) return null;
@@ -213,10 +223,15 @@ export function parsePrValue(raw: string, unit: PrUnit): number | null {
   return ok(Number(text));
 }
 
+/** Plus petit temps plausible (s) pour une course : 1:40 / km, plus rapide que les records du monde. */
+export function minRunSeconds(movement: PrMovement): number | null {
+  return movement.distanceKm ? Math.ceil(movement.distanceKm * 100) : null;
+}
+
 export function historyTitle(unit: PrUnit): string {
   if (unit === 'kg') return 'Historique · 1 RM';
   if (unit === 'reps') return 'Historique · max';
-  if (unit === 'm') return 'Historique · distance';
+  if (unit === 'm' || unit === 'km') return 'Historique · distance';
   return 'Historique · temps';
 }
 
@@ -239,24 +254,39 @@ export function listTitleForCategory(category: PrCategory): string {
   return 'Mes records · benchmarks';
 }
 
+/** Durée en secondes → `m:ss`, ou `h:mm:ss` à partir d'une heure. */
+export function formatDuration(value: number): string {
+  const total = Math.round(value);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Kilomètres à la française, jusqu'à 4 décimales (21,0975). */
+export function formatKm(value: number): string {
+  return String(Number(value.toFixed(4))).replace('.', ',');
+}
+
+/** Valeur sans son unité (« 1:45:30 », « 21,0975 », « 100 »). */
+export function formatPrNumber(value: number, unit: PrUnit): string {
+  if (unit === 's') return formatDuration(value);
+  if (unit === 'km') return formatKm(value);
+  return String(value);
+}
+
 export function formatPrValue(value: number, unit: PrUnit): string {
   if (unit === 'kg') return `${value} kg`;
   if (unit === 'reps') return `${value} reps`;
   if (unit === 'm') return `${value} m`;
-  // seconds → mm:ss
-  const m = Math.floor(value / 60);
-  const s = value % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
+  if (unit === 'km') return `${formatKm(value)} km`;
+  return formatDuration(value);
 }
 
 /** Valeur prête à réinjecter dans le champ de saisie. */
 export function formatPrInput(value: number, unit: PrUnit): string {
-  if (unit === 's') {
-    const m = Math.floor(value / 60);
-    const s = value % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
-  }
-  return String(value);
+  return formatPrNumber(value, unit);
 }
 
 export function filterMovements(

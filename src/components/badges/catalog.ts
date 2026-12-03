@@ -30,6 +30,12 @@ export type MovementId =
   | "squat-clean"
   | "power-clean"
   | "split-jerk"
+  | "run-400m"
+  | "run-1km"
+  | "run-1600m"
+  | "run-5km"
+  | "run-10km"
+  | "race-finisher"
   | "toes-to-bar"
   | "rope-climb"
   | "pistol-squat";
@@ -93,6 +99,12 @@ export const MOVEMENTS: readonly Movement[] = [
   { id: "squat-clean", group: "Weightlifting", label: "Squat Clean", short: "Squat Clean", engraving: ["SQUAT", "CLEAN"] },
   { id: "power-clean", group: "Weightlifting", label: "Power Clean", short: "Power Clean", engraving: ["POWER", "CLEAN"] },
   { id: "split-jerk", group: "Weightlifting", label: "Split Jerk", short: "Split Jerk", engraving: ["SPLIT", "JERK"] },
+  { id: "run-400m", group: "Running", label: "400 m Run", short: "400 m", engraving: ["RUN", "400 M"] },
+  { id: "run-1km", group: "Running", label: "1 km Run", short: "1 km", engraving: ["RUN", "1 KM"] },
+  { id: "run-1600m", group: "Running", label: "1600 m Run", short: "1600 m", engraving: ["RUN", "1600 M"] },
+  { id: "run-5km", group: "Running", label: "5 km Run", short: "5 km", engraving: ["RUN", "5 KM"] },
+  { id: "run-10km", group: "Running", label: "10 km Run", short: "10 km", engraving: ["RUN", "10 KM"] },
+  { id: "race-finisher", group: "Running", label: "Race Finisher", short: "Race Finisher", engraving: ["RACE", "FINISHER"] },
   { id: "toes-to-bar", group: "Other", label: "Toes-to-Bar", short: "Toes-to-Bar", engraving: ["", "TOES-TO-BAR"] },
   { id: "rope-climb", group: "Other", label: "Rope Climb", short: "Rope Climb", engraving: ["ROPE", "CLIMB"] },
   { id: "pistol-squat", group: "Other", label: "Pistol Squat", short: "Pistol Squat", engraving: ["PISTOL", "SQUAT"] },
