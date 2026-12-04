@@ -4,7 +4,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppDrawer } from '@/components/AppDrawer';
 import { tabBarInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from '@/components/AppIcon';
@@ -39,7 +38,6 @@ export default function CommunityScreen() {
   const c = useBrand();
   const t = textStyles(c);
   const insets = useSafeAreaInsets();
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const now = new Date();
   const [kind, setKind] = useState<Kind>('month');
@@ -120,7 +118,7 @@ export default function CommunityScreen() {
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader
         title="Leaderboard"
-        onOpenMenu={() => setDrawerOpen(true)}
+        logo
         right={
           <HapticPressable
             accessibilityRole="button"
@@ -197,7 +195,6 @@ export default function CommunityScreen() {
           </>
         )}
       </ScrollView>
-      <AppDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </View>
   );
 }

@@ -10,13 +10,13 @@ import { GoBackButton } from '@/components/GoBackButton';
 import { FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
-/** Header bandeau primary — logo menu / retour / icône + titre centré + slot droit optionnel, et contenu sous le titre. */
+/** Header bandeau primary — logo de la box / retour / icône + titre centré + slot droit optionnel, et contenu sous le titre. */
 export function PrimaryHeader({
   title,
   icon: Icon,
   right,
   back,
-  onOpenMenu,
+  logo,
   children,
 }: {
   title: string;
@@ -24,7 +24,8 @@ export function PrimaryHeader({
   right?: ReactNode;
   /** `true` : retour par défaut ; une fonction remplace ce comportement. */
   back?: boolean | (() => void);
-  onOpenMenu?: () => void;
+  /** Affiche le logo de la box (menu staff) à gauche. */
+  logo?: boolean;
   /** Affiché sous la ligne de titre, dans le bandeau (filtres…). */
   children?: ReactNode;
 }) {
@@ -36,8 +37,8 @@ export function PrimaryHeader({
       <StatusBar style={c.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
       <View style={styles.row}>
         <View style={styles.side}>
-          {onOpenMenu ? (
-            <BoxLogoButton onPress={onOpenMenu} />
+          {logo ? (
+            <BoxLogoButton />
           ) : back ? (
             <GoBackButton color={c.onPrimary} onPress={typeof back === 'function' ? back : undefined} />
           ) : Icon ? (

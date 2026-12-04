@@ -15,12 +15,10 @@ export function HomeHeader({
   firstName,
   fullName,
   avatarUrl,
-  onOpenMenu,
 }: {
   firstName: string;
   fullName?: string;
   avatarUrl?: string | null;
-  onOpenMenu: () => void;
 }) {
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -30,7 +28,7 @@ export function HomeHeader({
     <View style={[styles.wrap, { backgroundColor: c.primary, paddingTop: insets.top + Spacing.XS }]}>
       <StatusBar style={c.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
       <View style={styles.row}>
-        <BoxLogoButton onPress={onOpenMenu} />
+        <BoxLogoButton />
         <Text style={[styles.greeting, { color: c.onPrimary }]} numberOfLines={1}>
           {greeting}
         </Text>

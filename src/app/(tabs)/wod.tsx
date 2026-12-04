@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppDrawer } from '@/components/AppDrawer';
 import { tabBarInset } from '@/components/AppTabBar';
 import { CHRONO_MINI_BAR_HEIGHT } from '@/components/chrono/ChronoMiniBar';
 import { BlockCard } from '@/components/today/BlockCard';
@@ -40,7 +39,6 @@ export default function WodScreen() {
   const today = todayIso();
   const params = useLocalSearchParams<{ day?: string; trackId?: string }>();
   const [day, setDay] = useState(today);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [sheetBlock, setSheetBlock] = useState<Block | null>(null);
   const memberLevel = boxLevel(box, box.my_level);
@@ -110,7 +108,6 @@ export default function WodScreen() {
         day={day}
         today={today}
         onDayChange={setDay}
-        onOpenMenu={() => setDrawerOpen(true)}
       />
 
       <ScrollView
@@ -148,8 +145,6 @@ export default function WodScreen() {
           ))
         )}
       </ScrollView>
-
-      <AppDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       {sheetBlock ? (
         <BlockSheet

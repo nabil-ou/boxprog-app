@@ -29,14 +29,12 @@ function favoriteSummary(fav: MixFavorite): string {
 export function ModeHome({
   onSelect,
   onCreate,
-  onOpenMenu,
   favorites,
   onOpenFavorite,
   onDeleteFavorite,
 }: {
   onSelect: (format: HomeFormat) => void;
   onCreate: () => void;
-  onOpenMenu: () => void;
   favorites: MixFavorite[];
   onOpenFavorite: (id: string) => void;
   onDeleteFavorite: (id: string) => void;
@@ -59,7 +57,7 @@ export function ModeHome({
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader
         title="Chrono"
-        onOpenMenu={onOpenMenu}
+        logo
         right={
           <Timer size={22} color={c.accent} strokeWidth={APP_ICON_STROKE} />
         }

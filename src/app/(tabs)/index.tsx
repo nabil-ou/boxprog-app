@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppDrawer } from '@/components/AppDrawer';
 import { tabBarInset } from '@/components/AppTabBar';
 import { FeaturedSection } from '@/components/home/FeaturedSection';
 import { HomeHeader } from '@/components/home/HomeHeader';
@@ -16,7 +15,6 @@ export default function HomeScreen() {
   const { session } = useAuth();
   const c = useBrand();
   const insets = useSafeAreaInsets();
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [fullName, setFullName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -52,7 +50,6 @@ export default function HomeScreen() {
         firstName={firstName}
         fullName={fullName}
         avatarUrl={avatarUrl}
-        onOpenMenu={() => setDrawerOpen(true)}
       />
 
       <ScrollView
@@ -64,7 +61,6 @@ export default function HomeScreen() {
         <ReservationsSection />
         <FeaturedSection />
       </ScrollView>
-      <AppDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </View>
   );
 }

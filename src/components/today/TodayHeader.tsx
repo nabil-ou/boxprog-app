@@ -22,7 +22,6 @@ export function TodayHeader({
   day,
   today,
   onDayChange,
-  onOpenMenu,
 }: {
   tracks: Track[];
   selectedTrackId: string | null;
@@ -30,7 +29,6 @@ export function TodayHeader({
   day: string;
   today: string;
   onDayChange: (day: string) => void;
-  onOpenMenu: () => void;
 }) {
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -45,7 +43,7 @@ export function TodayHeader({
     <View style={[styles.wrap, { backgroundColor: c.primary, paddingTop: insets.top + Spacing.XS }]}>
       <StatusBar style={c.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
       <View style={styles.top}>
-        <BoxLogoButton onPress={onOpenMenu} label="Ouvrir le menu" />
+        <BoxLogoButton />
         <View style={styles.titleWrap}>
           <TrackPicker
             tracks={tracks}
