@@ -130,7 +130,7 @@ function clock(...times: string[]): number[] {
 
 type SexTiers = Record<AthleteSex, readonly number[]>;
 
-const CLEAN_AND_JERK: SexTiers = { H: [40, 60, 80, 100], F: [25, 40, 55, 70] };
+const CLEAN_AND_JERK: SexTiers = { H: [50, 75, 95, 115], F: [35, 50, 65, 80] };
 
 /**
  * Barèmes hommes / femmes — Bronze, Argent, Or, Diamant — pensés pour les adhérents d'une box,
@@ -148,20 +148,20 @@ const SEX_TIERS: Record<string, SexTiers> = {
     F: clock('1:25:00', '1:10:00', '59:00', '51:00'),
   },
   // Haltérophilie
-  'squat-clean': { H: [45, 65, 85, 110], F: [30, 45, 60, 75] },
-  'power-clean': { H: [40, 60, 80, 100], F: [25, 40, 55, 70] },
-  'squat-snatch': { H: [30, 45, 60, 80], F: [20, 30, 40, 55] },
-  'power-snatch': { H: [25, 40, 55, 70], F: [15, 25, 35, 50] },
+  'squat-clean': { H: [50, 75, 100, 120], F: [35, 50, 70, 85] },
+  'power-clean': { H: [50, 70, 90, 110], F: [30, 45, 65, 80] },
+  'squat-snatch': { H: [40, 65, 100, 110], F: [25, 40, 65, 75] },
+  'power-snatch': { H: [35, 55, 80, 95], F: [20, 35, 55, 65] },
   'clean-and-jerk': CLEAN_AND_JERK,
   // Pas de barème à lui : celui du clean & jerk, qui n'a pas encore de visuel.
   'split-jerk': CLEAN_AND_JERK,
   // Force
-  'back-squat': { H: [60, 90, 120, 160], F: [40, 60, 85, 110] },
-  'front-squat': { H: [50, 75, 100, 130], F: [35, 50, 70, 90] },
-  deadlift: { H: [80, 120, 160, 200], F: [55, 80, 110, 140] },
-  'bench-press': { H: [40, 60, 80, 105], F: [25, 40, 55, 70] },
-  'strict-press': { H: [30, 40, 55, 70], F: [20, 30, 35, 45] },
-  'oh-squat': { H: [30, 50, 65, 90], F: [20, 35, 45, 60] },
+  'back-squat': { H: [80, 110, 150, 190], F: [50, 75, 100, 130] },
+  'front-squat': { H: [60, 95, 130, 160], F: [40, 65, 85, 110] },
+  deadlift: { H: [100, 140, 190, 230], F: [65, 100, 130, 160] },
+  'bench-press': { H: [50, 75, 100, 125], F: [30, 50, 65, 85] },
+  'strict-press': { H: [40, 55, 70, 90], F: [25, 35, 45, 55] },
+  'oh-squat': { H: [40, 65, 90, 115], F: [25, 45, 60, 80] },
 };
 
 /** Sans barème H/F connu : celui des hommes, le plus exigeant, pour qu'indiquer son sexe ne retire rien. */
