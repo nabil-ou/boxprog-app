@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { TrophyDetail } from '@/components/profile/TrophyDetail';
 import { badgePrMovementId } from '@/lib/badges';
 import { loadMemberProfile, memberBadges, peekMemberProfile, toPersonalRecords, type MemberProfile } from '@/lib/memberProfile';
+import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 function param(value: string | string[] | undefined) {
@@ -16,6 +17,7 @@ export default function MemberTrophyScreen() {
   const { userId: rawUser, badgeId: rawBadge } = useLocalSearchParams<{ userId: string; badgeId: string }>();
   const userId = param(rawUser) ?? '';
   const badgeId = param(rawBadge) ?? '';
+  const { session } = useAuth();
   const box = useActiveBox();
   const c = useBrand();
   // Déjà en cache quand on arrive depuis la fiche de l'adhérent.
@@ -46,6 +48,7 @@ export default function MemberTrophyScreen() {
       badge={badge}
       rows={rows}
       owner="member"
+      showRecords={userId === session?.user.id || Boolean(profile?.shareRecords)}
       onOpenPr={() => {
         if (badge) router.push(`/adherent/${userId}/${badgePrMovementId(badge, badge.nextTarget)}`);
       }}

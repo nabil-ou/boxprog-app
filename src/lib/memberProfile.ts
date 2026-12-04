@@ -23,8 +23,10 @@ export type PublicRecord = {
 export type MemberProfile = {
   displayName: string;
   avatarUrl: string | null;
-  /** false : les autres adhérents ne reçoivent pas les PR. */
-  isPublic: boolean;
+  /** PR visibles des autres adhérents (toujours vrai sur sa propre fiche côté serveur). */
+  shareRecords: boolean;
+  /** Collection de trophées visible des autres adhérents. */
+  shareCollection: boolean;
   records: PublicRecord[];
   /** Barème H/F de ses trophées de course (null : non renseigné). */
   sex: AthleteSex | null;
@@ -68,7 +70,9 @@ export async function loadMemberProfile(boxId: string, userId: string): Promise<
   const profile: MemberProfile = {
     displayName: typeof row.display_name === 'string' && row.display_name.trim() ? row.display_name.trim() : 'Adhérent',
     avatarUrl: typeof row.avatar_url === 'string' ? row.avatar_url : null,
-    isPublic: row.is_public !== false,
+    // Avant la migration du partage, seul is_public existe et vaut pour les deux.
+    shareRecords: typeof row.share_records === 'boolean' ? row.share_records : row.is_public !== false,
+    shareCollection: typeof row.share_collection === 'boolean' ? row.share_collection : row.is_public !== false,
     records: asRecords(row.records),
     sex: sex === 'F' || sex === 'H' ? sex : null,
   };

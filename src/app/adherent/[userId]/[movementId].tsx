@@ -9,6 +9,7 @@ import { PrProgressChart } from '@/components/records/PrProgressChart';
 import { asPersonalRecords, loadMemberProfile, peekMemberProfile, type MemberProfile } from '@/lib/memberProfile';
 import { entriesFor, formatPrDate, formatPrValue, getMovement, historyTitle } from '@/lib/records';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
+import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 function param(value: string | string[] | undefined) {
@@ -19,6 +20,7 @@ export default function MemberPrScreen() {
   const { userId: rawUser, movementId: rawMovement } = useLocalSearchParams<{ userId: string; movementId: string }>();
   const userId = param(rawUser) ?? '';
   const movementId = param(rawMovement) ?? '';
+  const { session } = useAuth();
   const box = useActiveBox();
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -75,7 +77,9 @@ export default function MemberPrScreen() {
         showsVerticalScrollIndicator={false}>
         {error && !profile ? <FormError message={error} /> : null}
         {!profile && !error ? <ActivityIndicator color={c.link} style={styles.spinner} /> : null}
-        {profile ? (
+        {profile && !profile.shareRecords && userId !== session?.user.id ? (
+          <Text style={[styles.missing, { color: c.muted }]}>Ses PR ne sont pas partagés.</Text>
+        ) : profile ? (
           <>
             <PrProgressChart entries={history} unit={movement.unit} />
             <Text style={[styles.section, { color: c.text }]}>{historyTitle(movement.unit)}</Text>

@@ -20,6 +20,7 @@ import {
   prGroups,
   type MemberProfile,
 } from '@/lib/memberProfile';
+import { mySharing } from '@/lib/membership';
 import { type PrCategory } from '@/lib/records';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
@@ -28,9 +29,14 @@ import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 type Tab = 'badges' | 'pr';
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'badges', label: 'Trophées' },
+  { id: 'badges', label: 'Collection' },
   { id: 'pr', label: 'PR' },
 ];
+
+/** « a, b et c » */
+function joinList(items: string[]) {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}` : (items[0] ?? '');
+}
 
 function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -76,7 +82,22 @@ export default function MemberProfileScreen() {
   );
 
   const isMine = userId === session?.user.id;
-  const hidden = profile ? !profile.isPublic && !isMine : false;
+  const canBadges = isMine || Boolean(profile?.shareCollection);
+  const canPr = isMine || Boolean(profile?.shareRecords);
+  const tabs = TABS.filter((item) => (item.id === 'badges' ? canBadges : canPr));
+  const current: Tab | undefined = tabs.some((item) => item.id === tab) ? tab : tabs[0]?.id;
+  const sharing = mySharing(box);
+  const hiddenFromOthers = [
+    !sharing.photo && 'ta photo',
+    profile && !profile.shareRecords && 'tes PR',
+    profile && !profile.shareCollection && 'ta collection',
+  ].filter(Boolean) as string[];
+  const notShared =
+    tabs.length === 1
+      ? current === 'badges'
+        ? 'Ses PR ne sont pas partagés.'
+        : 'Sa collection n’est pas partagée.'
+      : null;
   const values = useMemo(() => bestValues(profile?.records ?? []), [profile]);
   const groups = useMemo(() => prGroups(profile?.records ?? [], category), [profile, category]);
   const trophies = useMemo(() => memberTrophies(profile?.records ?? [], profile?.sex ?? null), [profile]);
@@ -99,45 +120,49 @@ export default function MemberProfileScreen() {
             <View style={[styles.identity, softShadow, { backgroundColor: c.surface }]}>
               <Avatar name={profile.displayName} uri={profile.avatarUrl} size={96} />
               <Text style={[styles.name, { color: c.text }]}>{profile.displayName}</Text>
-              {!profile.isPublic && isMine ? (
-                <Text style={[styles.note, { color: c.muted }]}>Ton profil est privé : les autres ne voient que ton nom et ta photo.</Text>
+              {isMine && hiddenFromOthers.length ? (
+                <Text style={[styles.note, { color: c.muted }]}>
+                  Les autres adhérents ne voient pas {joinList(hiddenFromOthers)}.
+                </Text>
               ) : null}
             </View>
 
-            {hidden ? (
+            {!tabs.length ? (
               <View style={[styles.private, softShadow, { backgroundColor: c.surface }]}>
                 <AppIcon icon={Lock} size={24} color={c.muted} />
                 <Text style={[styles.privateTitle, { color: c.text }]}>Profil privé</Text>
                 <Text style={[styles.note, { color: c.muted }]}>
-                  {profile.displayName} a choisi de ne pas montrer ses trophées et ses PR.
+                  {profile.displayName} a choisi de ne pas montrer sa collection et ses PR.
                 </Text>
               </View>
             ) : (
               <>
-                <View style={styles.tabs} accessibilityRole="tablist">
-                  {TABS.map((item) => {
-                    const on = tab === item.id;
-                    return (
-                      <HapticPressable
-                        key={item.id}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: on }}
-                        onPress={() => setTab(item.id)}
-                        style={styles.tab}>
-                        <Text
-                          style={[
-                            styles.tabLabel,
-                            { color: on ? c.text : c.muted, fontFamily: on ? font.semibold : font.medium },
-                          ]}>
-                          {item.label}
-                        </Text>
-                        <View style={[styles.underline, { backgroundColor: on ? c.accent : 'transparent' }]} />
-                      </HapticPressable>
-                    );
-                  })}
-                </View>
+                {tabs.length > 1 ? (
+                  <View style={styles.tabs} accessibilityRole="tablist">
+                    {tabs.map((item) => {
+                      const on = current === item.id;
+                      return (
+                        <HapticPressable
+                          key={item.id}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: on }}
+                          onPress={() => setTab(item.id)}
+                          style={styles.tab}>
+                          <Text
+                            style={[
+                              styles.tabLabel,
+                              { color: on ? c.text : c.muted, fontFamily: on ? font.semibold : font.medium },
+                            ]}>
+                            {item.label}
+                          </Text>
+                          <View style={[styles.underline, { backgroundColor: on ? c.accent : 'transparent' }]} />
+                        </HapticPressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
 
-                {tab === 'badges' ? (
+                {current === 'badges' ? (
                   <View style={[styles.badges, softShadow, { backgroundColor: c.surface }]}>
                     {trophies.length ? (
                       <>
@@ -170,6 +195,7 @@ export default function MemberProfileScreen() {
                     )}
                   </>
                 )}
+                {notShared ? <Text style={[styles.note, { color: c.muted }]}>{notShared}</Text> : null}
               </>
             )}
           </>

@@ -109,6 +109,7 @@ export function TrophyDetail({
   badge,
   rows,
   owner = 'me',
+  showRecords = true,
   objective,
   onOpenPr,
 }: {
@@ -117,6 +118,8 @@ export function TrophyDetail({
   rows: PersonalRecord[] | null;
   /** `member` : trophée d'un autre adhérent, en lecture seule (ni objectif ni partage). */
   owner?: 'me' | 'member';
+  /** false : l'adhérent ne partage que sa collection, ni record ni accès à ses PR. */
+  showRecords?: boolean;
   objective?: { pinned: boolean; onChange: (on: boolean) => void };
   onOpenPr: () => void;
 }) {
@@ -278,13 +281,17 @@ export function TrophyDetail({
         </View>
 
         <View style={[styles.statsCard, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <View style={styles.stat}>
-            <Text style={[styles.statLabel, { color: c.secondary }]}>{mine ? 'Mon record' : 'Son record'}</Text>
-            <Text style={[styles.statValue, { color: c.text }]}>
-              {badge.best > 0 ? formatPrValue(badge.best, badge.unit) : '—'}
-            </Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: c.border }]} />
+          {showRecords ? (
+            <>
+              <View style={styles.stat}>
+                <Text style={[styles.statLabel, { color: c.secondary }]}>{mine ? 'Mon record' : 'Son record'}</Text>
+                <Text style={[styles.statValue, { color: c.text }]}>
+                  {badge.best > 0 ? formatPrValue(badge.best, badge.unit) : '—'}
+                </Text>
+              </View>
+              <View style={[styles.statDivider, { backgroundColor: c.border }]} />
+            </>
+          ) : null}
           <View style={styles.stat}>
             <Text style={[styles.statLabel, { color: c.secondary }]}>
               {selectedUnlocked ? 'Débloqué le' : 'Objectif'}
@@ -384,21 +391,27 @@ export function TrophyDetail({
             {nextIndex != null && badge.nextTarget != null ? (
               <>
                 <Text style={[styles.nextTitle, { color: c.text }]}>Prochain niveau</Text>
-                <View style={styles.nextProgress}>
-                  <View style={styles.nextBar}>
-                    <ProgressBar
-                      value={progressTowards(badge.best, badge.nextTarget, badge.unit)}
-                      height={8}
-                    />
-                  </View>
-                  <Text style={[styles.nextCount, { color: c.secondary }]}>
-                    <Text style={[styles.nextCountStrong, { color: c.text }]}>
-                      {badge.best > 0 ? formatPrNumber(badge.best, badge.unit) : 0}
+                {showRecords ? (
+                  <View style={styles.nextProgress}>
+                    <View style={styles.nextBar}>
+                      <ProgressBar
+                        value={progressTowards(badge.best, badge.nextTarget, badge.unit)}
+                        height={8}
+                      />
+                    </View>
+                    <Text style={[styles.nextCount, { color: c.secondary }]}>
+                      <Text style={[styles.nextCountStrong, { color: c.text }]}>
+                        {badge.best > 0 ? formatPrNumber(badge.best, badge.unit) : 0}
+                      </Text>
+                      {' / '}
+                      {formatPrValue(badge.nextTarget, badge.unit)}
                     </Text>
-                    {' / '}
-                    {formatPrValue(badge.nextTarget, badge.unit)}
+                  </View>
+                ) : (
+                  <Text style={[styles.nextCount, { color: c.secondary }]}>
+                    {formatTierLabel(badge.nextTarget, badge.unit)}
                   </Text>
-                </View>
+                )}
               </>
             ) : (
               <>
@@ -426,10 +439,12 @@ export function TrophyDetail({
           </Pressable>
         ) : null}
 
-        <Button
-          label={mine ? (locked ? 'Ajouter un PR' : 'Voir / ajouter un PR') : 'Voir ses PR'}
-          onPress={onOpenPr}
-        />
+        {showRecords ? (
+          <Button
+            label={mine ? (locked ? 'Ajouter un PR' : 'Voir / ajouter un PR') : 'Voir ses PR'}
+            onPress={onOpenPr}
+          />
+        ) : null}
         {badge.note ? <Text style={[styles.footnote, { color: c.muted }]}>{badge.note}</Text> : null}
         {mine && badge.scale?.assumed ? (
           <Pressable
