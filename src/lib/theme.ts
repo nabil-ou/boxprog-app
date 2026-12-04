@@ -57,14 +57,36 @@ export function tint(hex: string, amount: number, toward = "#FFFFFF"): string {
   return mix(hex, toward, amount);
 }
 
+/** `hex` avec une opacité de 0 à 1, au format #RRGGBBAA. */
+export function withAlpha(hex: string, alpha: number): string {
+  const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
+  return `${isHex(hex) ? hex : "#000000"}${a.toString(16).padStart(2, "0").toUpperCase()}`;
+}
+
 /** Assombrit ou éclaircit jusqu’à un contraste lisible sur `background`. */
-function readableOn(color: string, background: string): string {
+export function readableOn(color: string, background: string): string {
   let out = isHex(color) ? color : "#111111";
   const toward = luminance(background) > 0.4 ? "#000000" : "#FFFFFF";
   for (let i = 0; i < 16 && contrast(out, background) < 4.5; i++) {
     out = mix(out, toward, 0.18);
   }
   return out;
+}
+
+const isDarkGround = (background: string) => luminance(background) < 0.2;
+
+/** Primaire en encre (texte, icône) sur `background` : éclaircie sur fond sombre, où une primaire foncée disparaît. */
+export function primaryInk(primary: string, background: string): string {
+  return isDarkGround(background)
+    ? mix(primary, "#FFFFFF", 0.85)
+    : readableOn(primary, background);
+}
+
+/** Fond léger teinté de la primaire, en transparence sur `background`. */
+export function primaryWash(primary: string, background: string, alpha = 0.12): string {
+  return isDarkGround(background)
+    ? withAlpha(mix(primary, "#FFFFFF", 0.5), alpha + 0.1)
+    : withAlpha(primary, alpha);
 }
 
 export const Spacing = {

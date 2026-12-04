@@ -153,11 +153,11 @@ export function RunStage({
           <ScrollView contentContainerStyle={styles.panelBody} showsVerticalScrollIndicator={false}>
             <Text style={styles.panelTitle}>{brief.title}</Text>
             {brief.level ? <Text style={styles.panelLevel}>{brief.level}</Text> : null}
-            {brief.body ? <StyledText text={brief.body} style={styles.panelText} /> : null}
+            {brief.body ? <StyledText text={brief.body} style={styles.panelText} ground={LED.bg} /> : null}
             {brief.tip ? (
               <View style={styles.tip}>
                 <Text style={styles.panelLevel}>Coach tip</Text>
-                <StyledText text={brief.tip} style={[styles.panelText, styles.tipText]} />
+                <StyledText text={brief.tip} style={[styles.panelText, styles.tipText]} ground={LED.bg} />
               </View>
             ) : null}
           </ScrollView>

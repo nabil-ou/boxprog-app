@@ -4,7 +4,7 @@ import {
   CirclePlus,
   Eye,
   Lightbulb,
-  Ribbon,
+  Crown,
   Timer,
   Users,
   type LucideIcon,
@@ -37,6 +37,8 @@ import {
   font,
   kindColor,
   mix,
+  primaryInk,
+  primaryWash,
   softShadow,
   tint,
 } from "@/lib/theme";
@@ -109,7 +111,7 @@ function Disclosure({
   }));
 
   const tip = tone === "tip";
-  const ink = tip ? c.primary : c.muted;
+  const ink = tip ? primaryInk(c.primary, c.background) : c.muted;
   const textStyle = [tip ? styles.tipBody : styles.levelBody, { color: mix(c.text, c.muted, 0.5) }];
 
   return (
@@ -130,7 +132,7 @@ function Disclosure({
     >
       <View style={styles.disclosureRow}>
         {icon ? (
-          <View style={[styles.tipIcon, { backgroundColor: tint(c.primary, 0.82, c.background) }]}>
+          <View style={[styles.tipIcon, { backgroundColor: primaryWash(c.primary, c.background) }]}>
             <AppIcon icon={icon} size={13} color={ink} />
           </View>
         ) : null}
@@ -352,7 +354,7 @@ export function BlockCard({
         </View>
         {block.premium ? (
           <View style={styles.crown} accessibilityLabel="Premium">
-            <AppIcon icon={Ribbon} size={16} color={c.accent} />
+            <AppIcon icon={Crown} size={16} color={c.accent} />
           </View>
         ) : null}
         {hasDetails ? (
@@ -519,7 +521,7 @@ const styles = StyleSheet.create({
   body: {
     fontFamily: font.semibold,
     fontSize: FontSize.XS,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   crown: {
     position: "absolute",
@@ -569,7 +571,7 @@ const styles = StyleSheet.create({
     fontFamily: font.semibold,
     fontSize: FontSize.XS,
     fontWeight: FontWeight.SEMI_BOLD,
-    lineHeight: 18,
+    lineHeight: 20,
     paddingLeft: 30,
     paddingTop: Spacing.XS,
   },
@@ -577,7 +579,7 @@ const styles = StyleSheet.create({
     fontFamily: font.semibold,
     fontSize: FontSize.XS,
     fontWeight: FontWeight.SEMI_BOLD,
-    lineHeight: 18,
+    lineHeight: 20,
     paddingTop: Spacing.XS,
   },
   actions: {
