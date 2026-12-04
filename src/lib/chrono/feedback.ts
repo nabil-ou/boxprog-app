@@ -1,7 +1,22 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 
 let audioReady = false;
+
+/**
+ * Session audio rendue après le dernier bip. Tant qu'elle est active, iOS garde la musique
+ * des autres apps baissée (duckOthers) : il faut la désactiver pour que le volume remonte.
+ * Le délai couvre l'écart d'une seconde entre les bips du décompte (3, 2, 1, GO) pour que
+ * la musique reste baissée pendant tout le décompte au lieu de pomper à chaque bip.
+ */
+const RELEASE_DELAY_MS = 1200;
+/** iOS refuse la désactivation tant que le lecteur n'a pas fini de relâcher l'audio. */
+const RELEASE_RETRY_MS = 400;
+const RELEASE_MAX_RETRIES = 6;
+
+let sessionActive = false;
+let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+let releasing: Promise<void> | null = null;
 
 async function ensureAudio() {
   if (audioReady) return;
@@ -64,16 +79,20 @@ function toneWavBase64(freq: number, durationSec: number, volume = 0.9): string 
   return typeof btoa !== 'undefined' ? btoa(binary) : Buffer.from(bytes).toString('base64');
 }
 
-const SOURCES = {
+const TONES = {
   /** Last 3 seconds — short sharp tick */
-  tick: `data:audio/wav;base64,${toneWavBase64(1100, 0.1, 0.95)}`,
+  tick: { freq: 1100, durationSec: 0.1 },
   /** GO / top départ — higher double-feel longer tone */
-  go: `data:audio/wav;base64,${toneWavBase64(880, 0.28, 0.95)}`,
+  go: { freq: 880, durationSec: 0.28 },
   /** Fin de séance — lower longer tone */
-  end: `data:audio/wav;base64,${toneWavBase64(420, 0.4, 0.95)}`,
+  end: { freq: 420, durationSec: 0.4 },
 };
 
-type Beep = keyof typeof SOURCES;
+type Beep = keyof typeof TONES;
+
+const SOURCES = Object.fromEntries(
+  Object.entries(TONES).map(([k, t]) => [k, `data:audio/wav;base64,${toneWavBase64(t.freq, t.durationSec, 0.95)}`]),
+) as Record<Beep, string>;
 
 /**
  * Un lecteur par bip, créé au premier son puis rejoué : pas de latence de chargement
@@ -81,16 +100,61 @@ type Beep = keyof typeof SOURCES;
  */
 const players: Partial<Record<Beep, AudioPlayer>> = {};
 
-async function play(beep: Beep) {
-  await ensureAudio();
-  let player = players[beep];
-  if (!player) {
-    player = createAudioPlayer(SOURCES[beep]);
-    players[beep] = player;
+function cancelRelease() {
+  if (releaseTimer) {
+    clearTimeout(releaseTimer);
+    releaseTimer = null;
   }
-  // Rejoué depuis le début, même si le bip précédent n'était pas fini.
-  if (player.currentTime > 0) await player.seekTo(0);
-  player.play();
+}
+
+/** Rend la session audio (et donc le volume de la musique) une fois les bips finis. */
+function scheduleRelease(delayMs: number, attempt = 0) {
+  cancelRelease();
+  releaseTimer = setTimeout(() => {
+    releaseTimer = null;
+    if (!sessionActive) return;
+    // Un bip encore en cours : on attend qu'il se termine.
+    if (Object.values(players).some((p) => p?.playing)) {
+      if (attempt < RELEASE_MAX_RETRIES) scheduleRelease(RELEASE_RETRY_MS, attempt + 1);
+      return;
+    }
+    releasing = (async () => {
+      try {
+        await setIsAudioActiveAsync(false);
+        sessionActive = false;
+      } catch {
+        if (attempt < RELEASE_MAX_RETRIES) scheduleRelease(RELEASE_RETRY_MS, attempt + 1);
+      }
+    })().finally(() => {
+      releasing = null;
+    });
+  }, delayMs);
+}
+
+async function play(beep: Beep) {
+  cancelRelease();
+  await ensureAudio();
+  // Ne pas réactiver la session pendant qu'on est en train de la rendre.
+  if (releasing) await releasing;
+  if (!sessionActive) {
+    // Indispensable aussi sur Android : après setIsAudioActiveAsync(false), play() est ignoré.
+    await setIsAudioActiveAsync(true);
+    sessionActive = true;
+  }
+  try {
+    let player = players[beep];
+    if (!player) {
+      // On gère nous-mêmes la fin de session (scheduleRelease) : la désactivation automatique
+      // d'expo-audio échoue sans bruit sur iOS et laisse la musique baissée.
+      player = createAudioPlayer(SOURCES[beep], { keepAudioSessionActive: true });
+      players[beep] = player;
+    }
+    // Rejoué depuis le début, même si le bip précédent n'était pas fini.
+    if (player.currentTime > 0) await player.seekTo(0);
+    player.play();
+  } finally {
+    scheduleRelease(TONES[beep].durationSec * 1000 + RELEASE_DELAY_MS);
+  }
 }
 
 /** Countdown tick — each of the last 3 seconds. */
