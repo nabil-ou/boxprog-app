@@ -4,12 +4,23 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { FormError } from '@/components/FormError';
+import { FeedbackVideoField } from '@/components/today/FeedbackVideoField';
 import { LevelChips } from '@/components/today/LevelChips';
+import { useFeedbackVideoDraft } from '@/hooks/useFeedbackVideoDraft';
 import { fmtDateTime } from '@/lib/dates';
+import { setFeedbackVideo, uploadFeedbackVideo, videoSupported } from '@/lib/feedbackVideo';
 import { decodeScore, encodeScore } from '@/lib/scoring';
 import { errMsg, supabase } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
-import { FEEDBACK_MAX, boxLevel, type Block, type Feedback, type Level, type ScoreRow } from '@/lib/types';
+import {
+  FEEDBACK_COLUMNS,
+  FEEDBACK_MAX,
+  boxLevel,
+  type Block,
+  type Feedback,
+  type Level,
+  type ScoreRow,
+} from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
@@ -41,6 +52,11 @@ export function NoteForm({
   const [fb, setFb] = useState(mineFeedback);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const video = useFeedbackVideoDraft();
+  const [removeVideo, setRemoveVideo] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const compressing = video.draft?.status === 'compressing';
+  const readyVideo = video.draft?.status === 'ready' ? video.draft : null;
 
   useEffect(() => {
     if (!mineScore || !t) return;
@@ -53,6 +69,7 @@ export function NoteForm({
   useEffect(() => {
     setFb(mineFeedback);
     setBody(mineFeedback?.body || '');
+    setRemoveVideo(false);
   }, [mineFeedback]);
 
   const labels =
@@ -62,9 +79,15 @@ export function NoteForm({
   const buttonLabel = hasExisting ? 'Mettre à jour' : 'Enregistrer';
 
   const submit = async () => {
+    if (compressing) return;
     const uid = session!.user.id;
     const text = body.trim();
     let scoreValue = 0;
+
+    if (withFeedback && readyVideo && !text) {
+      setError('Écris quelques mots pour accompagner ta vidéo');
+      return;
+    }
 
     if (scored) {
       scoreValue = encodeScore(t, +a || 0, +b || 0);
@@ -109,7 +132,7 @@ export function NoteForm({
       const { data, error: fbErr } = await supabase
         .from('feedbacks')
         .upsert({ block_id: block.id, user_id: uid, body: text }, { onConflict: 'block_id,user_id' })
-        .select('id, block_id, user_id, body, created_at, updated_at')
+        .select(FEEDBACK_COLUMNS)
         .single();
       if (fbErr) {
         setBusy(false);
@@ -117,8 +140,30 @@ export function NoteForm({
         if (nextScore) onSaved({ score: nextScore });
         return;
       }
-      nextFeedback = data as Feedback;
-      setFb(nextFeedback);
+      let row = data as Feedback;
+      setFb(row);
+
+      // Le texte est enregistré : en cas d’échec de la vidéo, la feuille reste ouverte
+      // avec la vidéo compressée, prête à être renvoyée.
+      try {
+        if (readyVideo) {
+          setUploading(true);
+          const path = await uploadFeedbackVideo(block.box_id, uid, row.id, readyVideo.uri);
+          row = await setFeedbackVideo(row.id, path);
+          video.clear();
+        } else if (removeVideo && row.video_path) {
+          row = await setFeedbackVideo(row.id, null);
+        }
+      } catch (e) {
+        setUploading(false);
+        setBusy(false);
+        setError(errMsg(e));
+        return;
+      }
+      setUploading(false);
+      setRemoveVideo(false);
+      nextFeedback = row;
+      setFb(row);
     }
 
     setBusy(false);
@@ -137,6 +182,8 @@ export function NoteForm({
     }
     setBody('');
     setFb(undefined);
+    video.clear();
+    setRemoveVideo(false);
     onSaved({ feedback: null });
   };
 
@@ -181,6 +228,20 @@ export function NoteForm({
             ]}
             textAlignVertical="top"
           />
+          {videoSupported ? (
+            <FeedbackVideoField
+              draft={video.draft}
+              existing={fb?.video_path ? { path: fb.video_path, uploadedAt: fb.video_uploaded_at ?? null } : null}
+              removing={removeVideo}
+              uploading={uploading}
+              disabled={busy}
+              error={video.error}
+              onPick={video.pick}
+              onClearDraft={video.clear}
+              onRemoveExisting={() => setRemoveVideo(true)}
+              onUndoRemove={() => setRemoveVideo(false)}
+            />
+          ) : null}
           {fb || scored ? (
             <Text style={[styles.hint, { color: c.muted }]}>
               {fb ? `Envoyé ${fmtDateTime(fb.created_at)}.` : 'Optionnel.'}
@@ -190,7 +251,12 @@ export function NoteForm({
       ) : null}
 
       <FormError message={error} />
-      <Button label={buttonLabel} onPress={submit} busy={busy} />
+      <Button
+        label={compressing ? 'Compression de la vidéo…' : buttonLabel}
+        onPress={submit}
+        busy={busy}
+        disabled={compressing}
+      />
       {fb ? <Button label="Supprimer mon retour" variant="ghost" onPress={removeFeedback} disabled={busy} /> : null}
     </View>
   );

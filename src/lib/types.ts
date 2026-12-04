@@ -96,11 +96,16 @@ export interface Feedback {
   block_id: string;
   user_id: string;
   body: string;
+  /** Chemin Storage (bucket feedback-videos) ; null si pas de vidéo ou purgée après 6 mois. */
+  video_path?: string | null;
+  video_uploaded_at?: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export const FEEDBACK_MAX = 1000;
+
+export const FEEDBACK_COLUMNS = 'id, block_id, user_id, body, video_path, video_uploaded_at, created_at, updated_at';
 
 /** true forcé / false coupé / sinon selon feedback_kinds de la box. */
 export const feedbackOn = (b: Pick<Block, 'kind' | 'feedback'>, box: Pick<BoxPublic, 'feedback_kinds'>) =>

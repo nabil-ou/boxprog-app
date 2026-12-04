@@ -70,7 +70,9 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "react-native-compressor",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true
