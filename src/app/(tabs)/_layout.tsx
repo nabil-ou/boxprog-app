@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 
 import { AppTabBar } from '@/components/AppTabBar';
-import { useReminderSync } from '@/hooks/useReminderSync';
+import { useSessionReminderSync } from '@/hooks/useSessionReminderSync';
 import { tapLight } from '@/lib/haptics';
 import { FontSize, FontWeight, font } from '@/lib/theme';
 import { BadgeObjectivesProvider } from '@/providers/BadgeObjectivesProvider';
@@ -10,7 +10,7 @@ import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 export default function TabLayout() {
   const box = useActiveBox();
   const c = useBrand();
-  useReminderSync(box.training_days, box.name);
+  useSessionReminderSync(box.id, box.name);
 
   return (
     <BadgeObjectivesProvider>

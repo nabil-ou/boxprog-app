@@ -47,6 +47,10 @@ export interface BoxPublic {
   my_premium: boolean | null;
   /** Absent tant que la migration n'est pas appliquée : public. */
   my_profile_public?: boolean | null;
+  /** Partage avec les adhérents de la box. Absents tant que la migration n'est pas appliquée. */
+  my_share_photo?: boolean | null;
+  my_share_records?: boolean | null;
+  my_share_collection?: boolean | null;
 }
 
 export type CycleMode = 'general' | 'own' | 'none';

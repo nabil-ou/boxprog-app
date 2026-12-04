@@ -176,9 +176,9 @@ export default function ProfileScreen() {
         right={
           <HapticPressable
             accessibilityRole="button"
-            accessibilityLabel="Réglages"
+            accessibilityLabel="Paramètres"
             hitSlop={8}
-            onPress={() => router.push('/(tabs)/profil/reglages')}>
+            onPress={() => router.push('/(tabs)/profil/parametres')}>
             <Settings size={22} color={c.onPrimary} strokeWidth={APP_ICON_STROKE} />
           </HapticPressable>
         }

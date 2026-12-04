@@ -7,6 +7,12 @@ import type { Scheme } from '@/lib/theme';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+export const THEME_LABELS: Record<ThemePreference, string> = {
+  light: 'Clair',
+  dark: 'Sombre',
+  system: 'Automatique',
+};
+
 const KEY = 'boxprog-theme';
 
 function loadPreference(): ThemePreference {

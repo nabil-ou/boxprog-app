@@ -47,7 +47,11 @@ export function PrimaryHeader({
             <View style={styles.spacer} />
           )}
         </View>
-        <Text style={[styles.title, { color: c.onPrimary }]} numberOfLines={1}>
+        <Text
+          style={[styles.title, { color: c.onPrimary }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}>
           {title}
         </Text>
         <View style={[styles.side, styles.sideRight]}>{right ?? <View style={styles.spacer} />}</View>

@@ -17,6 +17,7 @@ import {
   type Session,
 } from '@/lib/booking';
 import { addDays, longDate, todayIso } from '@/lib/dates';
+import { onBookingsChanged } from '@/lib/reminders';
 import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, textStyles } from '@/lib/theme';
 import { useBox, useBrand } from '@/providers/BoxProvider';
@@ -108,6 +109,7 @@ export default function ReservationsScreen() {
     try {
       const status = await bookClass(session.id, session.day);
       await reload();
+      if (box) await onBookingsChanged(box.id, box.name, status === 'booked');
       if (status === 'waitlist') {
         Alert.alert(
           'Inscrit sur la liste d’attente',
@@ -130,6 +132,7 @@ export default function ReservationsScreen() {
     try {
       await cancelClass(session.id, session.day);
       await reload();
+      if (box) void onBookingsChanged(box.id, box.name, false);
       return true;
     } catch (e) {
       Alert.alert('Réservation impossible', errMsg(e));

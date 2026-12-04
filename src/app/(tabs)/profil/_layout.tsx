@@ -14,7 +14,11 @@ export default function ProfileLayout() {
       }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="statistiques" />
-      <Stack.Screen name="reglages" />
+      <Stack.Screen name="parametres" />
+      <Stack.Screen name="informations" />
+      <Stack.Screen name="visibilite" />
+      <Stack.Screen name="apparence" />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="mot-de-passe" />
       <Stack.Screen name="supprimer" />
       <Stack.Screen name="badges" />

@@ -434,11 +434,11 @@ export function TrophyDetail({
         {mine && badge.scale?.assumed ? (
           <Pressable
             accessibilityRole="link"
-            onPress={() => router.push('/(tabs)/profil/reglages')}
+            onPress={() => router.push('/(tabs)/profil/informations')}
             hitSlop={6}>
             <Text style={[styles.footnote, { color: c.muted }]}>
               Barème hommes par défaut.{' '}
-              <Text style={[styles.footnoteLink, { color: c.link }]}>Indique ton sexe dans les réglages</Text>
+              <Text style={[styles.footnoteLink, { color: c.link }]}>Indique ton sexe dans tes informations personnelles</Text>
               {' '}pour le barème adapté.
             </Text>
           </Pressable>

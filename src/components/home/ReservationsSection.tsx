@@ -10,6 +10,7 @@ import { ReservationCard } from '@/components/home/ReservationCard';
 import { reservationFromSession } from '@/components/home/mock';
 import { bookClass, cancelClass, isSessionUpcoming, loadMyBookings, type Session } from '@/lib/booking';
 import { longDate } from '@/lib/dates';
+import { onBookingsChanged } from '@/lib/reminders';
 import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, textStyles } from '@/lib/theme';
 import { useBox, useBrand } from '@/providers/BoxProvider';
@@ -60,6 +61,7 @@ export function ReservationsSection() {
     try {
       const status = await bookClass(session.id, session.day);
       await reload();
+      if (box) await onBookingsChanged(box.id, box.name, status === 'booked');
       if (status === 'waitlist') {
         Alert.alert(
           'Inscrit sur la liste d’attente',
@@ -82,6 +84,7 @@ export function ReservationsSection() {
     try {
       await cancelClass(session.id, session.day);
       await reload();
+      if (box) void onBookingsChanged(box.id, box.name, false);
       return true;
     } catch (e) {
       Alert.alert('Réservation impossible', errMsg(e));
