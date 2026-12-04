@@ -1,8 +1,8 @@
-import React, { Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { useFrame, useLoader, useThree } from './fiber';
-import { badgeTextureUrls, loadBadgeShape } from './assets';
+import { useFrame, useThree } from './fiber';
+import { loadBadgeAssets, peekBadgeAssets, type BadgeAssets } from './assets';
 import { BADGE_HEIGHT, buildBadgeGeometry } from './geometry';
 import { getBadge, TIERS, type Tier } from './catalog';
 
@@ -124,21 +124,55 @@ function makeMaterials(tier: Tier, map: THREE.Texture, normalMap: THREE.Texture,
   return { front, back, side };
 }
 
-function BadgeMesh({
+/**
+ * Couche d'un badge : rien tant que ses fichiers ne sont pas arrivés, puis le badge d'un coup.
+ *
+ * Pas de Suspense (ni `use`, ni `useLoader`) dans la scène 3D. Quand un badge suspendu finit
+ * de charger, React reprend le rendu de la scène par petits morceaux et rend la main entre deux,
+ * avec les contextes de l'app recopiés dans la scène (navigation, thème…) encore posés.
+ * React Native et react-three-fiber rangent ces valeurs au même endroit : pendant cette pause,
+ * l'app lisait celles de la scène, et la navigation se croyait imbriquée dans une autre
+ * (« nested NavigationContainer »). Avec un simple état, la scène se rend d'un seul tenant.
+ */
+function BadgeLayer({
   id,
   onCommit,
 }: {
   id: string;
   onCommit: (id: string, alive: boolean) => void;
 }) {
+  const [assets, setAssets] = useState<BadgeAssets | null>(() => peekBadgeAssets(id) ?? null);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    if (assets) return;
+    let alive = true;
+    loadBadgeAssets(id).then(
+      a => { if (alive) setAssets(a); },
+      (e: unknown) => { if (alive) setError(e instanceof Error ? e : new Error(String(e))); },
+    );
+    return () => { alive = false; };
+  }, [id, assets]);
+
+  if (error) throw error; // pris par LayerBoundary
+  return assets ? <BadgeMesh id={id} assets={assets} onCommit={onCommit} /> : null;
+}
+
+function BadgeMesh({
+  id,
+  assets: { shape, map, normalMap, mr },
+  onCommit,
+}: {
+  id: string;
+  assets: BadgeAssets;
+  onCommit: (id: string, alive: boolean) => void;
+}) {
   const tier = getBadge(id)?.tier ?? TIERS[0];
-  const shape = use(loadBadgeShape(id));
-  const [map, normalMap, mr] = useLoader(THREE.TextureLoader, badgeTextureUrls(id));
   const maxAniso = useThree(s => s.gl.capabilities.getMaxAnisotropy());
 
   const geo = useMemo(() => buildBadgeGeometry(shape), [shape]);
   const mats = useMemo(() => {
-    // Textures partagées via le cache de useLoader : needsUpdate seulement si un réglage change.
+    // Textures partagées via le cache de loadBadgeAssets : needsUpdate seulement si un réglage change.
     // Sinon chaque montage renvoie (et redécode) les 3 grandes images au GPU.
     if (map.colorSpace !== THREE.SRGBColorSpace) {
       map.colorSpace = THREE.SRGBColorSpace;
@@ -292,7 +326,7 @@ export function BadgeStage({
   useLayoutEffect(() => { announce.current = true; }, [id]);
   /**
    * Badge visible. Les autres couches restent montées mais cachées : changer de palier revient
-   * à basculer `visible`, sans remonter de mesh, ni attendre Suspense, ni renvoyer au GPU.
+   * à basculer `visible`, sans remonter de mesh, ni recharger les fichiers, ni renvoyer au GPU.
    */
   const [shownId, setShownId] = useState<string | null>(null);
   const shownRef = useRef(shownId);
@@ -436,17 +470,15 @@ export function BadgeStage({
         <group ref={spinGroup}>
           {layerIds.map(layerId => (
             <LayerBoundary key={layerId} id={layerId} onError={onLayerError}>
-              <Suspense fallback={null}>
-                <group
-                  visible={layerId === shownId}
-                  ref={g => {
-                    if (g) groups.current.set(layerId, g);
-                    else groups.current.delete(layerId);
-                  }}
-                >
-                  <BadgeMesh id={layerId} onCommit={onCommit} />
-                </group>
-              </Suspense>
+              <group
+                visible={layerId === shownId}
+                ref={g => {
+                  if (g) groups.current.set(layerId, g);
+                  else groups.current.delete(layerId);
+                }}
+              >
+                <BadgeLayer id={layerId} onCommit={onCommit} />
+              </group>
             </LayerBoundary>
           ))}
         </group>
