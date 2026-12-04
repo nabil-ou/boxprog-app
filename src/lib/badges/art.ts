@@ -24,6 +24,10 @@ const ART_MOVEMENTS: Record<string, MovementId> = {
   'bar-mu': 'bar-muscle-up',
   'ring-mu': 'ring-muscle-up',
   pistols: 'pistol-squat',
+  'single-unders': 'single-unders',
+  'double-unders': 'double-unders',
+  crossovers: 'crossovers',
+  'rope-climb': 'rope-climb',
   // Strength
   'back-squat': 'back-squat',
   'front-squat': 'front-squat',

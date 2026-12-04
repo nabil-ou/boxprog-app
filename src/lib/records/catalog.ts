@@ -17,6 +17,8 @@ export type PrFamilyId =
   | 'hs'
   | 'muscle'
   | 'legs'
+  | 'jump'
+  | 'climb'
   | 'weighted'
   | 'run'
   | 'row'
@@ -67,6 +69,8 @@ export const PR_FAMILIES: PrFamily[] = [
   { id: 'hs', label: 'HSPU', category: 'gym' },
   { id: 'muscle', label: 'Muscle-up', category: 'gym' },
   { id: 'legs', label: 'Legs', category: 'gym' },
+  { id: 'jump', label: 'Jump rope', category: 'gym' },
+  { id: 'climb', label: 'Rope climb', category: 'gym' },
   { id: 'weighted', label: 'Weighted', category: 'gym' },
   { id: 'run', label: 'Run', category: 'cardio' },
   { id: 'row', label: 'Row', category: 'cardio' },
@@ -129,6 +133,12 @@ export const PR_MOVEMENTS: PrMovement[] = [
   { id: 'ring-mu', name: 'Ring muscle-up', family: 'muscle', category: 'gym', unit: 'reps' },
   // Gym — Legs
   { id: 'pistols', name: 'Pistols', family: 'legs', category: 'gym', unit: 'reps' },
+  // Gym — Jump rope (max sans casser)
+  { id: 'single-unders', name: 'Single-unders', family: 'jump', category: 'gym', unit: 'reps' },
+  { id: 'double-unders', name: 'Double-unders', family: 'jump', category: 'gym', unit: 'reps' },
+  { id: 'crossovers', name: 'Crossovers', family: 'jump', category: 'gym', unit: 'reps' },
+  // Gym — Rope climb (montées enchaînées)
+  { id: 'rope-climb', name: 'Rope climb', family: 'climb', category: 'gym', unit: 'reps' },
   // Gym — Weighted (1 RM)
   { id: 'weighted-pullup', name: 'Weighted pull-up', family: 'weighted', category: 'gym', unit: 'kg' },
   { id: 'weighted-chest-to-bar', name: 'Weighted chest to bar', family: 'weighted', category: 'gym', unit: 'kg' },

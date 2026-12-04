@@ -1,9 +1,10 @@
+import { hasBadgeArt } from '@/lib/badges/art';
 import { getMovement, PR_MOVEMENTS, type PersonalRecord, type PrMovement, type PrUnit } from '@/lib/records';
 
 /** Sexe de l'athlète, tel que saisi sur son adhésion. */
 export type AthleteSex = 'F' | 'H';
 
-/** Paliers reps (gym bodyweight). */
+/** Paliers reps par défaut, pour un mouvement sans paliers propres (voir GYM_TIERS). */
 export const BADGE_TIERS_REPS = [1, 5, 10, 15] as const;
 /** Alias historique. */
 export const BADGE_TIERS = BADGE_TIERS_REPS;
@@ -44,6 +45,10 @@ const TAGLINES: Record<string, string> = {
   'bar-mu': 'Passer au-dessus de la barre.',
   'ring-mu': 'Ton premier passage au-dessus des anneaux.',
   pistols: 'Squat sur une jambe.',
+  'single-unders': 'Le rythme de la corde.',
+  'double-unders': 'Deux tours de corde par saut.',
+  crossovers: 'Bras croisés, la corde passe.',
+  'rope-climb': 'Jusqu’en haut de la corde.',
   fran: 'Le benchmark mythique thrusters + pull-ups.',
   grace: '30 clean & jerk chronométrés.',
   murph: 'Le hero WOD ultime.',
@@ -69,7 +74,43 @@ const REQUIREMENTS: Record<string, string> = {
   hswalk: 'Parcourir la distance en handstand walk sans chute.',
   'bar-mu': 'Bar muscle-up complet, du hang au support bras tendus.',
   'ring-mu': 'Ring muscle-up complet, sans assistance.',
-  pistols: 'Pistol squat complet de chaque côté, sans aide des mains au sol.',
+  pistols: 'Pistol squats complets en alternant les jambes, sans aide des mains au sol : chaque jambe compte pour une rep.',
+  'single-unders': 'Enchaîner des single-unders sans casser : un passage de corde par saut.',
+  'double-unders': 'Enchaîner des double-unders sans casser : la corde passe deux fois sous les pieds à chaque saut.',
+  crossovers: 'Enchaîner des crossovers sans casser : bras croisés devant soi à chaque passage de corde.',
+  'rope-climb': 'Enchaîner des montées de corde complètes jusqu’à la cible (environ 4,5 m), sans pause au sol.',
+};
+
+/**
+ * Gymnastique : paliers propres à chaque mouvement, communs hommes / femmes — Bronze (premières
+ * réussites), Argent (maîtrisé), Or (avancé), Diamant (remarquable). Reps, sauf handstand walk (m).
+ */
+const GYM_TIERS: Record<string, readonly number[]> = {
+  // Tractions
+  'strict-pullup': [1, 5, 10, 15],
+  'kipping-pullup': [3, 10, 20, 30],
+  'butterfly-pullup': [3, 10, 20, 35],
+  'chest-to-bar': [1, 3, 6, 12],
+  'kipping-chest-to-bar': [3, 8, 15, 25],
+  'butterfly-chest-to-bar': [3, 10, 20, 30],
+  // Muscle-ups
+  'bar-mu': [1, 5, 15, 25],
+  'ring-mu': [1, 5, 10, 15],
+  // Dips
+  'bar-dips': [3, 8, 15, 25],
+  'ring-dips': [1, 5, 10, 20],
+  // Handstand
+  'strict-hspu': [1, 8, 15, 25],
+  'kipping-hspu': [5, 15, 25, 40],
+  hswalk: [3, 5, 15, 25],
+  // Corde à sauter
+  'single-unders': [25, 75, 150, 300],
+  'double-unders': [5, 25, 50, 100],
+  crossovers: [3, 10, 25, 50],
+  // Autres
+  'toes-to-bar': [5, 15, 30, 50],
+  pistols: [2, 10, 20, 40],
+  'rope-climb': [1, 3, 5, 8],
 };
 
 /** Paliers temps (secondes) — du plus accessible au plus exigeant. */
@@ -82,13 +123,45 @@ const TIME_TIERS: Record<string, readonly number[]> = {
   murph: [3600, 3000, 2700, 2400],
 };
 
-/** Course : paliers temps (secondes) hommes / femmes — Bronze, Argent, Or, Diamant. */
-const RUN_TIERS: Record<string, Record<AthleteSex, readonly number[]>> = {
-  'run-400': { H: [100, 85, 70, 60], F: [115, 100, 85, 70] },
-  'run-1000': { H: [330, 285, 240, 210], F: [360, 315, 270, 240] },
-  'run-1600': { H: [540, 450, 390, 345], F: [600, 510, 435, 390] },
-  'run-5k': { H: [1800, 1500, 1320, 1140], F: [1980, 1680, 1440, 1260] },
-  'run-10k': { H: [3600, 3000, 2700, 2400], F: [3900, 3300, 2880, 2580] },
+/** Chronos « m:ss » ou « h:mm:ss » → secondes. */
+function clock(...times: string[]): number[] {
+  return times.map((time) => time.split(':').reduce((total, part) => total * 60 + Number(part), 0));
+}
+
+type SexTiers = Record<AthleteSex, readonly number[]>;
+
+const CLEAN_AND_JERK: SexTiers = { H: [40, 60, 80, 100], F: [25, 40, 55, 70] };
+
+/**
+ * Barèmes hommes / femmes — Bronze, Argent, Or, Diamant — pensés pour les adhérents d'une box,
+ * pas seulement pour les compétiteurs. Course : temps à battre. Haltéro et force : meilleur 1RM
+ * en kg, barre comprise.
+ */
+const SEX_TIERS: Record<string, SexTiers> = {
+  // Course
+  'run-400': { H: clock('1:55', '1:35', '1:20', '1:10'), F: clock('2:10', '1:50', '1:35', '1:25') },
+  'run-1000': { H: clock('6:00', '5:00', '4:15', '3:40'), F: clock('6:45', '5:40', '4:50', '4:15') },
+  'run-1600': { H: clock('10:00', '8:30', '7:00', '6:00'), F: clock('11:00', '9:30', '8:00', '7:00') },
+  'run-5k': { H: clock('35:00', '29:00', '24:00', '21:00'), F: clock('40:00', '33:00', '27:00', '24:00') },
+  'run-10k': {
+    H: clock('1:15:00', '1:02:00', '52:00', '45:00'),
+    F: clock('1:25:00', '1:10:00', '59:00', '51:00'),
+  },
+  // Haltérophilie
+  'squat-clean': { H: [45, 65, 85, 110], F: [30, 45, 60, 75] },
+  'power-clean': { H: [40, 60, 80, 100], F: [25, 40, 55, 70] },
+  'squat-snatch': { H: [30, 45, 60, 80], F: [20, 30, 40, 55] },
+  'power-snatch': { H: [25, 40, 55, 70], F: [15, 25, 35, 50] },
+  'clean-and-jerk': CLEAN_AND_JERK,
+  // Pas de barème à lui : celui du clean & jerk, qui n'a pas encore de visuel.
+  'split-jerk': CLEAN_AND_JERK,
+  // Force
+  'back-squat': { H: [60, 90, 120, 160], F: [40, 60, 85, 110] },
+  'front-squat': { H: [50, 75, 100, 130], F: [35, 50, 70, 90] },
+  deadlift: { H: [80, 120, 160, 200], F: [55, 80, 110, 140] },
+  'bench-press': { H: [40, 60, 80, 105], F: [25, 40, 55, 70] },
+  'strict-press': { H: [30, 40, 55, 70], F: [20, 30, 35, 45] },
+  'oh-squat': { H: [30, 50, 65, 90], F: [20, 35, 45, 60] },
 };
 
 /** Sans barème H/F connu : celui des hommes, le plus exigeant, pour qu'indiquer son sexe ne retire rien. */
@@ -97,9 +170,6 @@ const DEFAULT_SEX: AthleteSex = 'H';
 /** Trophée Distance (km), commun hommes / femmes, sans condition de temps : 5 km, 10 km, semi, marathon. */
 export const DISTANCE_TIERS = [5, 10, 21.0975, 42.195] as const;
 export const DISTANCE_BADGE_ID = 'run-distance';
-
-/** Chronos sans trophée propre pour l'instant (ils comptent pour la distance). */
-const NO_BADGE = new Set(['run-semi', 'run-marathon']);
 
 /** Courses chronométrées assez longues pour un palier de distance : chacune prouve sa distance. */
 const DISTANCE_RACES = PR_MOVEMENTS.filter((m) => (m.distanceKm ?? 0) >= DISTANCE_TIERS[0]);
@@ -110,11 +180,15 @@ const MARKS: Record<string, string> = {
   'run-1600': '1600',
   'run-5k': '5K',
   'run-10k': '10K',
+  'single-unders': 'SU',
+  'double-unders': 'DU',
 };
 
 export function tiersForMovement(m: PrMovement, sex: AthleteSex | null = null): readonly number[] {
-  const run = RUN_TIERS[m.id];
-  if (run) return run[sex ?? DEFAULT_SEX];
+  const scaled = SEX_TIERS[m.id];
+  if (scaled) return scaled[sex ?? DEFAULT_SEX];
+  const gym = GYM_TIERS[m.id];
+  if (gym) return gym;
   if (m.unit === 'reps') return BADGE_TIERS_REPS;
   if (m.unit === 'm') return [5, 10, 15, 25];
   if (m.unit === 'km') return DISTANCE_TIERS;
@@ -149,7 +223,7 @@ function fromMovement(m: PrMovement, sex: AthleteSex | null): BadgeDef {
         ? `Améliore ton temps sur ${m.name} pour passer les niveaux.`
         : `Atteins les niveaux (${unitHint}) sur ${m.name}.`),
     tiers,
-    scale: RUN_TIERS[m.id] ? { sex: sex ?? DEFAULT_SEX, assumed: sex == null } : null,
+    scale: SEX_TIERS[m.id] ? { sex: sex ?? DEFAULT_SEX, assumed: sex == null } : null,
     feeders: [],
     mark: MARKS[m.id],
   };
@@ -170,7 +244,12 @@ const DISTANCE_BADGE: BadgeDef = {
   note: 'Se débloque avec tes chronos sur 5 km, 10 km, semi-marathon et marathon, quel que soit le temps.',
 };
 
-const BADGE_MOVEMENTS = PR_MOVEMENTS.filter((m) => !NO_BADGE.has(m.id));
+/**
+ * Seuls les mouvements qui ont leur visuel 3D animé ont un trophée. Pour en ajouter un :
+ * mettre ses fichiers en ligne dans le bucket « badges », puis le relier dans ART_MOVEMENTS (art.ts).
+ * Les chronos sans trophée propre (semi, marathon) comptent quand même pour la Distance.
+ */
+const BADGE_MOVEMENTS = PR_MOVEMENTS.filter((m) => hasBadgeArt(m.id));
 
 function catalogFor(sex: AthleteSex | null): BadgeDef[] {
   // Distance juste après les trophées chrono de course.
@@ -185,7 +264,7 @@ const CATALOGS = {
   unknown: catalogFor(null),
 };
 
-/** Un trophée par mouvement PR (sauf semi et marathon), barème hommes par défaut. */
+/** Un trophée par mouvement PR qui a son visuel 3D, barème hommes par défaut. */
 export const BADGES: BadgeDef[] = CATALOGS.unknown;
 
 /** @deprecated utilise BADGES */
