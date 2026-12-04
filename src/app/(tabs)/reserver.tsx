@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
-import { tabBarInset } from '@/components/AppTabBar';
+import { pageBottomInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { SessionSlotRow } from '@/components/booking/SessionSlotRow';
@@ -142,7 +142,7 @@ export default function BookSessionScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: tabBarInset(insets.bottom) },
+          { paddingBottom: pageBottomInset(insets.bottom) },
         ]}
         showsVerticalScrollIndicator={false}>
         {loading ? (

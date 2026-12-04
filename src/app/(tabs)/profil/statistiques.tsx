@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
-import { tabBarInset } from '@/components/AppTabBar';
+import { pageBottomInset } from '@/components/AppTabBar';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
@@ -93,7 +93,7 @@ export default function StatistiquesScreen() {
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader title="Statistiques" back />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: pageBottomInset(insets.bottom) }]}
         showsVerticalScrollIndicator={false}>
         <View style={[styles.segments, { backgroundColor: c.raised }]}>
           {KINDS.map((item) => {

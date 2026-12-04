@@ -1,7 +1,10 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useSegments } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { ChartNoAxesColumn, Dumbbell, House, Timer, User } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppIcon } from '@/components/AppIcon';
 import { PressableScale } from '@/components/PressableScale';
@@ -28,6 +31,25 @@ export function tabBarInset(bottomInset: number) {
   return dockBottom(bottomInset) + DOCK_HEIGHT + Spacing.S;
 }
 
+/** Espace sous le contenu d’une page sans barre (sous-pages des onglets, pages hors onglets). */
+export function pageBottomInset(bottomInset: number) {
+  return Math.max(bottomInset, Spacing.M) + Spacing.L;
+}
+
+/** Onglets dont la page d’accueil affiche la barre (l’accueil est la racine de « (tabs) »). */
+const TAB_ROOTS = new Set(['wod', 'chrono', 'communaute', 'profil']);
+
+/**
+ * La barre ne s’affiche que sur la page d’accueil d’un onglet. Les sous-pages (PR, collection,
+ * statistiques, réglages, réserver, planning, chrono personnalisé…) la masquent.
+ */
+export function useTabBarVisible() {
+  const segments: readonly string[] = useSegments();
+  if (segments[0] !== '(tabs)') return false;
+  const rest = segments.slice(1).filter((s) => s !== 'index');
+  return rest.length === 0 || (rest.length === 1 && TAB_ROOTS.has(rest[0]));
+}
+
 /** Onglets visibles, dans l’ordre d’affichage. Les autres routes de (tabs) restent navigables mais hors barre. */
 const TABS: { name: string; label: string; icon: LucideIcon; center?: boolean }[] = [
   { name: 'index', label: 'Accueil', icon: House },
@@ -46,9 +68,22 @@ export const TAB_BAR_WIDTH =
 export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
   const c = useBrand();
   const focusedName = state.routes[state.index]?.name;
+  const visible = useTabBarVisible();
+  const bottom = dockBottom(insets.bottom);
+  const shown = useSharedValue(visible ? 1 : 0);
+
+  useEffect(() => {
+    shown.value = withTiming(visible ? 1 : 0, { duration: 220 });
+  }, [visible, shown]);
+
+  // Glisse sous l’écran pendant que la sous-page arrive, revient au retour.
+  const slide = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    transform: [{ translateY: (1 - shown.value) * (DOCK_HEIGHT + bottom) }],
+  }));
 
   return (
-    <View pointerEvents="box-none" style={[styles.frame, { bottom: dockBottom(insets.bottom) }]}>
+    <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[styles.frame, { bottom }, slide]}>
       <View pointerEvents="box-none" style={styles.dock}>
         <View
           pointerEvents="none"
@@ -105,7 +140,7 @@ export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
           })}
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

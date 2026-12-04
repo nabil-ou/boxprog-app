@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { tabBarInset } from "@/components/AppTabBar";
+import { pageBottomInset } from "@/components/AppTabBar";
 import { PrimaryHeader } from "@/components/PrimaryHeader";
 import { PrCategoryRow } from "@/components/records/PrCategoryRow";
 import { PrFamilyChips } from "@/components/records/PrFamilyChips";
@@ -48,7 +48,7 @@ export default function RecordsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: tabBarInset(insets.bottom) },
+          { paddingBottom: pageBottomInset(insets.bottom) },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

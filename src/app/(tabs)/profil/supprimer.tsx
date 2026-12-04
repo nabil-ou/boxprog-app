@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarInset } from '@/components/AppTabBar';
+import { pageBottomInset } from '@/components/AppTabBar';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { FormError } from '@/components/FormError';
@@ -45,7 +45,7 @@ export default function DeleteAccountScreen() {
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader title="Supprimer le compte" back />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: pageBottomInset(insets.bottom) }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>
         <View style={[styles.card, softShadow, { backgroundColor: c.surface }]}>

@@ -1,10 +1,10 @@
-import { router, useSegments } from 'expo-router';
+import { router } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
-import { TAB_BAR_WIDTH, tabBarInset } from '@/components/AppTabBar';
+import { TAB_BAR_WIDTH, tabBarInset, useTabBarVisible } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { SegmentColon, SegmentDisplay } from '@/components/chrono/SevenSegment';
 import { LED, clockValue, hasRounds, phaseColor, roundValue } from '@/lib/chrono/display';
@@ -20,7 +20,7 @@ const BUTTON = 44;
 export function ChronoMiniBar() {
   const { minimized, setMinimized, togglePause, reset } = useChronoRun();
   const snap = useChronoSnap();
-  const segments = useSegments();
+  const tabBarVisible = useTabBarVisible();
   const insets = useSafeAreaInsets();
 
   if (!minimized || snap.phase === 'idle') return null;
@@ -29,8 +29,7 @@ export function ChronoMiniBar() {
   const paused = snap.phase === 'pause';
   const clock = clockValue(snap);
   const color = phaseColor(snap.displayPhase);
-  const bottom =
-    segments[0] === '(tabs)' ? tabBarInset(insets.bottom) : Math.max(insets.bottom, Spacing.M);
+  const bottom = tabBarVisible ? tabBarInset(insets.bottom) : Math.max(insets.bottom, Spacing.M);
 
   const expand = () => {
     setMinimized(false);
