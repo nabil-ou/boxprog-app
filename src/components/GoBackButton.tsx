@@ -27,6 +27,7 @@ export function GoBackButton({
     <HapticPressable
       accessibilityRole="button"
       accessibilityLabel="Retour"
+      haptic="light"
       hitSlop={8}
       onPress={onPress ?? goBack}
       style={styles.btn}>

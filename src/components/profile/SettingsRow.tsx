@@ -43,7 +43,6 @@ export function SettingsRow({
   return (
     <HapticPressable
       accessibilityRole="button"
-      haptic={destructive ? 'medium' : 'light'}
       onPress={onPress}
       disabled={busy}
       style={({ pressed }) => ({ opacity: pressed || busy ? 0.7 : 1 })}>

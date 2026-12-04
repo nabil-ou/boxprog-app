@@ -71,7 +71,6 @@ export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
               return (
                 <View key={tab.name} style={styles.slot}>
                   <PressableScale
-                    haptic="none"
                     scale={0.94}
                     accessibilityRole="tab"
                     accessibilityLabel={tab.label}

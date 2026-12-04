@@ -289,7 +289,6 @@ export function BlockCard({
             accessibilityLabel={blockTitle(block)}
             accessibilityHint={hasDetails ? "Affiche ou masque le contenu du bloc" : undefined}
             disabled={!hasDetails}
-            haptic={hasDetails ? "light" : "none"}
             onPress={toggle}>
             <View style={styles.titleRow}>
               <Text style={[styles.title, { color: c.text, flex: 1 }]}>

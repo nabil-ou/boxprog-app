@@ -138,7 +138,6 @@ export function TrackPicker({
         <View style={styles.root}>
           <HapticPressable
             style={styles.backdrop}
-            haptic="none"
             onPress={close}
             accessibilityLabel="Fermer"
           />

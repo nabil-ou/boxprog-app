@@ -13,7 +13,6 @@ import { FormError } from '@/components/FormError';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SettingsRow } from '@/components/profile/SettingsRow';
 import { openAppSettings } from '@/lib/avatar';
-import { tapLight } from '@/lib/haptics';
 import {
   ensureReminderPermission,
   formatReminderTime,
@@ -100,7 +99,6 @@ export default function SettingsScreen() {
 
   const chooseProfilePublic = async (next: boolean) => {
     if (!userId || next === profilePublic) return;
-    tapLight();
     const previous = profilePublic;
     setProfilePublic(next);
     setError(null);

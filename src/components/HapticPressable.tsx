@@ -3,12 +3,15 @@ import { Pressable, type PressableProps } from 'react-native';
 import { tapLight, tapMedium } from '@/lib/haptics';
 
 export type HapticPressableProps = PressableProps & {
-  /** Default `light`. Use `none` to opt out (e.g. nested press handlers). */
+  /**
+   * Sans vibration par défaut : seuls le bouton retour (GoBackButton) et la barre d'onglets
+   * vibrent au toucher.
+   */
   haptic?: 'light' | 'medium' | 'none';
 };
 
 export function HapticPressable({
-  haptic = 'light',
+  haptic = 'none',
   disabled,
   onPressIn,
   ...rest
