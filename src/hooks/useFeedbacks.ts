@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
-import type { Feedback } from '@/lib/types';
+import { FEEDBACK_COLUMNS, type Feedback } from '@/lib/types';
 
 export interface FeedbackSummary {
   count: Map<string, number>;
@@ -20,7 +20,7 @@ export function useFeedbacks(blockIds: string[]) {
     }
     const [{ data: s }, { data }] = await Promise.all([
       supabase.auth.getSession(),
-      supabase.from('feedbacks').select('id, block_id, user_id, body, created_at, updated_at').in('block_id', key.split(',')),
+      supabase.from('feedbacks').select(FEEDBACK_COLUMNS).in('block_id', key.split(',')),
     ]);
     const me = s.session?.user.id;
     const count = new Map<string, number>();
