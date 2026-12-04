@@ -38,6 +38,8 @@ import {
   getMovement,
   type PersonalRecord,
   type PrCategory,
+  type PrFamilyId,
+  type PrMovement,
 } from '@/lib/records';
 import {
   BorderRadius,
@@ -57,11 +59,18 @@ const HALO_SIZE = 360;
 const TIER_MEDAL = 60;
 
 const CATEGORY_LABELS: Record<PrCategory, string> = {
-  lift: 'Haltérophilie',
+  lift: 'Force',
   gym: 'Gymnastique',
   cardio: 'Cardio',
   benchmarks: 'Benchmarks',
 };
+
+/** Dans « lift », seuls l'épaulé, l'arraché et le jeté relèvent de l'haltérophilie ; squats, presses et soulevés de terre sont de la force. */
+const WEIGHTLIFTING: ReadonlySet<PrFamilyId> = new Set(['cleans', 'snatches', 'jerks', 'olympic']);
+
+function categoryLabel(m: PrMovement) {
+  return WEIGHTLIFTING.has(m.family) ? 'Haltérophilie' : CATEGORY_LABELS[m.category];
+}
 
 /** Visuel d'un palier : couleur si gagné, version grise (ou badge atténué) sinon. */
 function TierMedal({
@@ -158,7 +167,8 @@ export function TrophyDetail({
 
   const locked = badge.tierIndex < 0;
   const canBeObjective = objective != null && badge.nextTarget != null;
-  const category = getMovement(badgePrMovementId(badge, null))?.category;
+  const movement = getMovement(badgePrMovementId(badge, null));
+  const category = movement ? categoryLabel(movement) : null;
 
   const selected = shownTier ?? Math.max(badge.tierIndex, 0);
   const selectedUnlocked = badge.tierIndex >= selected;
@@ -223,7 +233,7 @@ export function TrophyDetail({
             <>
               <View style={[styles.eyebrowLine, { backgroundColor: c.border }]} />
               <Text style={[styles.eyebrow, { color: c.secondary }]}>
-                {CATEGORY_LABELS[category].toUpperCase()}
+                {category.toUpperCase()}
               </Text>
               <View style={[styles.eyebrowLine, { backgroundColor: c.border }]} />
             </>
