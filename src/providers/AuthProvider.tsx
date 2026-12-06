@@ -47,7 +47,8 @@ async function openAuthLink(url: string): Promise<LinkResult> {
   if (!p.access_token || !p.refresh_token) return null;
   const { error } = await supabase.auth.setSession({ access_token: p.access_token, refresh_token: p.refresh_token });
   if (error) return { error: errMsg(error) };
-  return { recovery: p.type === 'recovery' };
+  // Invitation d'un adhérent ajouté par sa box : comme une réinitialisation, il choisit son mot de passe.
+  return { recovery: p.type === 'recovery' || p.type === 'invite' };
 }
 
 /** Adresse de retour dans l'app pour les liens envoyés par e-mail. */
