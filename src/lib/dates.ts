@@ -36,11 +36,6 @@ export function fullWeek(monday: string): string[] {
   return [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i));
 }
 
-export function weekDays(monday: string, training: number[]): string[] {
-  const set = new Set(training.length ? training : [1, 2, 3, 4, 5, 6]);
-  return [1, 2, 3, 4, 5, 6, 7].filter((d) => set.has(d)).map((d) => addDays(monday, d - 1));
-}
-
 const DOW_SHORT = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'];
 const DOW_LONG = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const MONTHS = [
