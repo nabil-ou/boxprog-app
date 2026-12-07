@@ -3,7 +3,7 @@ import { useSegments } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { ChartNoAxesColumn, Dumbbell, House, Timer, User } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -23,6 +23,9 @@ const ITEM_GAP = 4;
 const SIDE_INSET = Spacing.M;
 
 function dockBottom(bottomInset: number) {
+  // Android : la barre de navigation système (gestes ou boutons) reste libre, la pastille se pose au-dessus.
+  if (Platform.OS === 'android') return bottomInset + Spacing.XS;
+  // iOS : la pastille empiète un peu sur la zone de l’indicateur d’accueil.
   return bottomInset > 0 ? Math.max(bottomInset - 8, Spacing.S) : Spacing.M;
 }
 
@@ -132,7 +135,13 @@ export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
                 onPress={onPress}
                 onLongPress={onLongPress}
                 style={styles.item}>
-                <View style={[styles.active, { backgroundColor: focused ? c.neutral : 'transparent' }]}>
+                <View style={styles.active}>
+                  {/* Fond toujours peint et masqué par l’opacité : sur Android, passer le fond de
+                      « transparent » à une couleur fait perdre l’arrondi (fond carré). */}
+                  <View
+                    pointerEvents="none"
+                    style={[styles.highlight, { backgroundColor: c.neutral, opacity: focused ? 1 : 0 }]}
+                  />
                   <AppIcon icon={tab.icon} size={ICON_SIZE} color={color} />
                 </View>
               </Pressable>
@@ -184,9 +193,12 @@ const styles = StyleSheet.create({
   active: {
     width: 40,
     height: 36,
-    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  highlight: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 18,
   },
   slot: {
     width: CHRONO_RING,
