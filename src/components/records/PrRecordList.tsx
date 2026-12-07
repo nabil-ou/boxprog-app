@@ -6,6 +6,7 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from "@/components/AppIcon";
 import {
   formatPrValue,
+  isBoxMovement,
   type PrFamily,
   type PrMovement,
 } from "@/lib/records";
@@ -78,7 +79,14 @@ export function PrRecordList({
                   { opacity: pressed ? 0.85 : 1 },
                 ]}
               >
-                <Text style={[styles.name, { color: c.text }]}>{m.name}</Text>
+                <View style={styles.nameRow}>
+                  <Text style={[styles.name, { color: c.text }]} numberOfLines={2}>{m.name}</Text>
+                  {isBoxMovement(m) ? (
+                    <View style={[styles.tag, { backgroundColor: c.accent }]}>
+                      <Text style={[styles.tagTxt, { color: c.onAccent }]}>Perso</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <View style={styles.valueRow}>
                   <Text
                     style={[
@@ -130,10 +138,26 @@ const styles = StyleSheet.create({
     gap: Spacing.S,
     minHeight: 48,
   },
-  name: {
+  nameRow: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.XS,
+  },
+  name: {
+    flexShrink: 1,
     fontFamily: font.regular,
     fontSize: FontSize.S,
+  },
+  tag: {
+    borderRadius: BorderRadius.S,
+    paddingHorizontal: Spacing.XS,
+    paddingVertical: 2,
+  },
+  tagTxt: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.XXS,
+    fontWeight: FontWeight.SEMI_BOLD,
   },
   valueRow: {
     flexDirection: "row",

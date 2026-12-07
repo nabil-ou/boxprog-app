@@ -22,7 +22,6 @@ import {
   entriesFor,
   formatPrDate,
   formatPrValue,
-  getMovement,
   historyTitle,
   type PersonalRecord,
 } from '@/lib/records';
@@ -51,11 +50,13 @@ export default function MovementDetailScreen() {
   /** Trophées débloqués par le dernier enregistrement, montrés l'un après l'autre. */
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
   const [betweenCelebrations, setBetweenCelebrations] = useState(false);
-  const { rows, add, update } = usePersonalRecords();
+  const { rows, add, update, findMovement } = usePersonalRecords();
   const sex = useActiveBox().my_sex;
   const sheetOpen = editing !== undefined;
 
-  const movement = useMemo(() => (id ? getMovement(id) : undefined), [id]);
+  const movement = useMemo(() => (id ? findMovement(id) : undefined), [id, findMovement]);
+  // Épreuve de la box archivée : on corrige ses perfs, on n'en ajoute plus.
+  const canAdd = !movement?.archived;
   const mine = useMemo(
     () => (rows && id ? rows.filter((row) => row.movement_id === id) : []),
     [rows, id],
@@ -100,16 +101,20 @@ export default function MovementDetailScreen() {
         <Text style={[styles.headerTitle, { color: c.onPrimary }]} numberOfLines={1}>
           {movement.name}
         </Text>
-        <HapticPressable
-          accessibilityLabel="Ajouter une performance"
-          hitSlop={8}
-          onPress={openCreate}
-          style={({ pressed }) => [
-            styles.addBtn,
-            { backgroundColor: c.accent, opacity: pressed ? 0.88 : 1 },
-          ]}>
-          <AppIcon icon={Plus} size={18} color={c.onAccent} />
-        </HapticPressable>
+        {canAdd ? (
+          <HapticPressable
+            accessibilityLabel="Ajouter une performance"
+            hitSlop={8}
+            onPress={openCreate}
+            style={({ pressed }) => [
+              styles.addBtn,
+              { backgroundColor: c.accent, opacity: pressed ? 0.88 : 1 },
+            ]}>
+            <AppIcon icon={Plus} size={18} color={c.onAccent} />
+          </HapticPressable>
+        ) : (
+          <View style={styles.addBtn} />
+        )}
       </View>
 
       <ScrollView
@@ -148,6 +153,22 @@ export default function MovementDetailScreen() {
 
         {tab === 'progression' ? (
           <>
+            {movement.description ? (
+              <Text style={[styles.feeds, { color: c.muted }]}>{movement.description}</Text>
+            ) : null}
+            {movement.content ? (
+              <View style={[styles.content, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <Text style={[styles.contentTitle, { color: c.muted }]}>L’ÉPREUVE</Text>
+                <Text style={[styles.contentTxt, { color: c.text }]} selectable>
+                  {movement.content}
+                </Text>
+              </View>
+            ) : null}
+            {movement.archived ? (
+              <Text style={[styles.feeds, { color: c.muted }]}>
+                Épreuve archivée par ta box : tu peux encore corriger tes perfs, plus en ajouter.
+              </Text>
+            ) : null}
             {fedBadges.length > 0 ? (
               <Text style={[styles.feeds, { color: c.muted }]}>
                 {hasOwnBadge ? 'Compte aussi' : 'Pas encore de trophée chrono : ce temps compte'} pour le trophée{' '}
@@ -209,7 +230,7 @@ export default function MovementDetailScreen() {
           <PrPercentages oneRm={oneRm} unit={movement.unit} />
         )}
 
-        {tab === 'progression' ? (
+        {tab === 'progression' && canAdd ? (
           <HapticPressable
             accessibilityRole="button"
             onPress={openCreate}
@@ -343,6 +364,23 @@ const styles = StyleSheet.create({
     fontFamily: font.regular,
     fontSize: FontSize.XS,
     lineHeight: 18,
+  },
+  content: {
+    borderRadius: BorderRadius.L,
+    borderWidth: 1,
+    padding: Spacing.M,
+    gap: Spacing.XS,
+  },
+  contentTitle: {
+    fontFamily: font.medium,
+    fontSize: FontSize.XXS + 1,
+    fontWeight: FontWeight.MEDIUM,
+    letterSpacing: 0.6,
+  },
+  contentTxt: {
+    fontFamily: font.regular,
+    fontSize: FontSize.S,
+    lineHeight: 22,
   },
   sectionTitle: {
     fontFamily: font.semibold,

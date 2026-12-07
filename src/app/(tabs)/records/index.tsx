@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -24,17 +24,32 @@ import { usePersonalRecords } from "@/providers/RecordsProvider";
 export default function RecordsScreen() {
   const c = useBrand();
   const insets = useSafeAreaInsets();
-  const { bestByMovement, error } = usePersonalRecords();
+  const { bestByMovement, error, boxMovements, reloadBoxMovements } = usePersonalRecords();
   const [category, setCategory] = useState<PrCategory>("lift");
   const [family, setFamily] = useState<PrFamilyId | "all">("all");
   const [query, setQuery] = useState("");
 
-  const families = useMemo(() => familiesForCategory(category), [category]);
+  // Nouvelles épreuves créées par la box depuis le back-office.
+  useFocusEffect(
+    useCallback(() => {
+      reloadBoxMovements();
+    }, [reloadBoxMovements]),
+  );
+
+  // Épreuve archivée : visible seulement si l'adhérent y a des perfs.
+  const boxShown = useMemo(
+    () => boxMovements.filter((m) => !m.archived || bestByMovement[m.id] != null),
+    [boxMovements, bestByMovement],
+  );
+  const families = useMemo(
+    () => familiesForCategory(category, boxShown.length > 0),
+    [category, boxShown.length],
+  );
 
   const groups = useMemo(() => {
-    const items = filterMovements(category, family, query);
+    const items = filterMovements(category, family, query, boxShown);
     return groupByFamily(items);
-  }, [category, family, query]);
+  }, [category, family, query, boxShown]);
 
   const onCategoryChange = (next: PrCategory) => {
     setCategory(next);

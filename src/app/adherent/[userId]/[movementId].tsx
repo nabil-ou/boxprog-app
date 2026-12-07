@@ -7,10 +7,11 @@ import { FormError } from '@/components/FormError';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { PrProgressChart } from '@/components/records/PrProgressChart';
 import { asPersonalRecords, loadMemberProfile, peekMemberProfile, type MemberProfile } from '@/lib/memberProfile';
-import { entriesFor, formatPrDate, formatPrValue, getMovement, historyTitle } from '@/lib/records';
+import { entriesFor, formatPrDate, formatPrValue, historyTitle } from '@/lib/records';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { usePersonalRecords } from '@/providers/RecordsProvider';
 
 function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -24,7 +25,8 @@ export default function MemberPrScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const insets = useSafeAreaInsets();
-  const movement = useMemo(() => (movementId ? getMovement(movementId) : undefined), [movementId]);
+  const { findMovement } = usePersonalRecords();
+  const movement = useMemo(() => (movementId ? findMovement(movementId) : undefined), [movementId, findMovement]);
   const [profile, setProfile] = useState<MemberProfile | null>(() => (userId ? peekMemberProfile(box.id, userId) : null));
   const [error, setError] = useState<string | null>(null);
 

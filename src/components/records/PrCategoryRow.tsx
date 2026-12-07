@@ -43,6 +43,8 @@ export function PrCategoryRow({
             <Text
               style={[styles.label, { color: active ? c.onPrimary : c.text }]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
             >
               {cat.label}
             </Text>

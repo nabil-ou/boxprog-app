@@ -24,7 +24,8 @@ export type PrFamilyId =
   | 'row'
   | 'bike'
   | 'girls'
-  | 'heroes';
+  | 'heroes'
+  | 'box';
 
 export type PrUnit = 'kg' | 'reps' | 's' | 'm' | 'km';
 
@@ -42,6 +43,12 @@ export interface PrMovement {
   unit: PrUnit;
   /** Course chronométrée : distance parcourue (km). À partir de 5 km, elle compte pour le trophée Distance. */
   distanceKm?: number;
+  /** Épreuve de la box : texte de l'admin. */
+  description?: string;
+  /** Épreuve de la box : déroulé complet (ateliers, distances, charges…), sur plusieurs lignes. */
+  content?: string;
+  /** Épreuve de la box archivée : plus de nouvelle perf, l'historique reste. */
+  archived?: boolean;
 }
 
 export const PR_CATEGORIES: {
@@ -75,6 +82,8 @@ export const PR_FAMILIES: PrFamily[] = [
   { id: 'run', label: 'Run', category: 'cardio' },
   { id: 'row', label: 'Row', category: 'cardio' },
   { id: 'bike', label: 'Bike', category: 'cardio' },
+  // Épreuves propres à la box (box_pr_events), en tête des benchmarks avec un tag « Perso ».
+  { id: 'box', label: 'Épreuves de la box', category: 'benchmarks' },
   { id: 'girls', label: 'Girls', category: 'benchmarks' },
   { id: 'heroes', label: 'Heroes', category: 'benchmarks' },
 ];
@@ -183,8 +192,36 @@ export interface PersonalRecord {
   created_at: string;
 }
 
-export function getMovement(id: string): PrMovement | undefined {
-  return PR_MOVEMENTS.find((m) => m.id === id);
+/** Catalogue, puis épreuves de la box passées en `extra`. */
+export function getMovement(id: string, extra: PrMovement[] = []): PrMovement | undefined {
+  return PR_MOVEMENTS.find((m) => m.id === id) ?? extra.find((m) => m.id === id);
+}
+
+/** Ligne de box_pr_events : épreuve propre à la box (compétition, hybride race…). */
+export interface BoxPrEventRow {
+  movement_id: string;
+  name: string;
+  unit: string;
+  description: string | null;
+  content?: string | null;
+  archived: boolean;
+}
+
+const BOX_UNITS: PrUnit[] = ['s', 'reps', 'kg', 'm'];
+
+export function boxMovement(row: BoxPrEventRow): PrMovement | null {
+  const unit = BOX_UNITS.find((u) => u === row.unit);
+  if (!unit) return null;
+  return {
+    id: row.movement_id,
+    name: row.name,
+    family: 'box',
+    category: 'benchmarks',
+    unit,
+    description: row.description ?? '',
+    content: row.content ?? '',
+    archived: row.archived,
+  };
 }
 
 /** Temps : le plus bas gagne. Le reste : le plus haut. À égalité, la date la plus récente. */
@@ -253,9 +290,13 @@ export function formatPrDate(iso: string): string {
 /** Classic % of 1RM for the Pourcentages tab. */
 export const PR_PERCENTAGES = [110, 105, 100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 40, 30, 20] as const;
 
-export function familiesForCategory(category: PrCategory): PrFamily[] {
-  return PR_FAMILIES.filter((f) => f.category === category);
+/** `withBox` : la famille des épreuves de la box, seulement quand la box en a. */
+export function familiesForCategory(category: PrCategory, withBox = false): PrFamily[] {
+  return PR_FAMILIES.filter((f) => f.category === category && (withBox || f.id !== 'box'));
 }
+
+/** Épreuve créée par la box (tag « Perso » dans les listes). */
+export const isBoxMovement = (movement: PrMovement) => movement.family === 'box';
 
 export function listTitleForCategory(category: PrCategory): string {
   if (category === 'lift') return 'Mes records · 1 RM';
@@ -303,9 +344,10 @@ export function filterMovements(
   category: PrCategory,
   familyId: PrFamilyId | 'all',
   query: string,
+  extra: PrMovement[] = [],
 ): PrMovement[] {
   const q = query.trim().toLowerCase();
-  return PR_MOVEMENTS.filter((m) => {
+  return [...PR_MOVEMENTS, ...extra].filter((m) => {
     if (m.category !== category) return false;
     if (familyId !== 'all' && m.family !== familyId) return false;
     if (q && !m.name.toLowerCase().includes(q)) return false;

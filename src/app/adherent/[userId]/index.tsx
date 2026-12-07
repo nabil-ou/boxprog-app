@@ -25,6 +25,7 @@ import { type PrCategory } from '@/lib/records';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { usePersonalRecords } from '@/providers/RecordsProvider';
 
 type Tab = 'badges' | 'pr';
 
@@ -53,6 +54,7 @@ export default function MemberProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('badges');
   const [category, setCategory] = useState<PrCategory>('lift');
+  const { boxMovements } = usePersonalRecords();
 
   useEffect(() => {
     if (!userId) {
@@ -98,8 +100,11 @@ export default function MemberProfileScreen() {
         ? 'Ses PR ne sont pas partagés.'
         : 'Sa collection n’est pas partagée.'
       : null;
-  const values = useMemo(() => bestValues(profile?.records ?? []), [profile]);
-  const groups = useMemo(() => prGroups(profile?.records ?? [], category), [profile, category]);
+  const values = useMemo(() => bestValues(profile?.records ?? [], boxMovements), [profile, boxMovements]);
+  const groups = useMemo(
+    () => prGroups(profile?.records ?? [], category, boxMovements),
+    [profile, category, boxMovements],
+  );
   const trophies = useMemo(() => memberTrophies(profile?.records ?? [], profile?.sex ?? null), [profile]);
 
   const openPr = (movementId: string) => {

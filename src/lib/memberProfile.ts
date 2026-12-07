@@ -84,18 +84,18 @@ export function asPersonalRecords(records: PublicRecord[], movementId: string): 
   return toPersonalRecords(records.filter((row) => row.movement_id === movementId));
 }
 
-/** Meilleure valeur par mouvement connu du catalogue. */
-export function bestValues(records: PublicRecord[]): Record<string, number> {
+/** Meilleure valeur par mouvement connu du catalogue ou épreuve de la box (`extra`). */
+export function bestValues(records: PublicRecord[], extra: PrMovement[] = []): Record<string, number> {
   const grouped = new Map<string, PersonalRecord[]>();
   for (const row of records) {
-    if (!getMovement(row.movement_id)) continue;
+    if (!getMovement(row.movement_id, extra)) continue;
     const list = grouped.get(row.movement_id) ?? [];
     list.push({ ...row, note: '' });
     grouped.set(row.movement_id, list);
   }
   const values: Record<string, number> = {};
   for (const [id, rows] of grouped) {
-    const movement = getMovement(id);
+    const movement = getMovement(id, extra);
     const best = movement ? bestRecord(rows, movement.unit) : undefined;
     if (best) values[id] = best.value;
   }
@@ -105,9 +105,12 @@ export function bestValues(records: PublicRecord[]): Record<string, number> {
 export function prGroups(
   records: PublicRecord[],
   category: PrCategory,
+  extra: PrMovement[] = [],
 ): { family: PrFamily; items: PrMovement[] }[] {
-  const values = bestValues(records);
-  return groupByFamily(PR_MOVEMENTS.filter((movement) => movement.category === category && values[movement.id] != null));
+  const values = bestValues(records, extra);
+  return groupByFamily(
+    [...PR_MOVEMENTS, ...extra].filter((movement) => movement.category === category && values[movement.id] != null),
+  );
 }
 
 /** PR de l'adhérent au format des tiens (sans note). */

@@ -1,7 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { errMsg, supabase } from '@/lib/supabase';
-import { getMovement, type PersonalRecord, type PrUnit } from '@/lib/records';
+import {
+  boxMovement,
+  getMovement,
+  type BoxPrEventRow,
+  type PersonalRecord,
+  type PrMovement,
+  type PrUnit,
+} from '@/lib/records';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox } from '@/providers/BoxProvider';
 
@@ -24,6 +31,11 @@ interface RecordsState {
   error: string | null;
   /** Meilleure valeur par mouvement, pour la liste. */
   bestByMovement: Record<string, number>;
+  /** Épreuves propres à la box (archivées comprises), créées par ses admins. */
+  boxMovements: PrMovement[];
+  /** Mouvement du catalogue ou épreuve de la box. */
+  findMovement: (id: string) => PrMovement | undefined;
+  reloadBoxMovements: () => Promise<void>;
   add: (input: NewRecord) => Promise<string | null>;
   update: (input: UpdateRecord) => Promise<string | null>;
 }
@@ -54,6 +66,20 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id;
   const [rows, setRows] = useState<PersonalRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [boxMovements, setBoxMovements] = useState<PrMovement[]>([]);
+
+  // Table absente (migration pas encore appliquée) ou erreur réseau : on garde la liste connue.
+  const reloadBoxMovements = useCallback(async () => {
+    const { data, error: err } = await supabase
+      .from('box_pr_events')
+      .select('movement_id, name, unit, description, content, archived')
+      .eq('box_id', box.id)
+      .order('created_at');
+    if (err) return;
+    setBoxMovements(
+      ((data || []) as BoxPrEventRow[]).map(boxMovement).filter((m): m is PrMovement => m != null),
+    );
+  }, [box.id]);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -76,6 +102,13 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    setBoxMovements([]);
+    reloadBoxMovements();
+  }, [reloadBoxMovements]);
+
+  const findMovement = useCallback((id: string) => getMovement(id, boxMovements), [boxMovements]);
 
   const add = useCallback(async (input: NewRecord) => {
     if (!userId) return 'Session expirée';
@@ -120,17 +153,17 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
   const bestByMovement = useMemo(() => {
     const map: Record<string, number> = {};
     for (const row of rows || []) {
-      const unit: PrUnit | undefined = getMovement(row.movement_id)?.unit;
+      const unit: PrUnit | undefined = findMovement(row.movement_id)?.unit;
       if (!unit) continue;
       const current = map[row.movement_id];
       if (current == null || (unit === 's' ? row.value < current : row.value > current)) map[row.movement_id] = row.value;
     }
     return map;
-  }, [rows]);
+  }, [rows, findMovement]);
 
   const value = useMemo(
-    () => ({ rows, error, bestByMovement, add, update }),
-    [rows, error, bestByMovement, add, update],
+    () => ({ rows, error, bestByMovement, boxMovements, findMovement, reloadBoxMovements, add, update }),
+    [rows, error, bestByMovement, boxMovements, findMovement, reloadBoxMovements, add, update],
   );
   return <RecordsContext.Provider value={value}>{children}</RecordsContext.Provider>;
 }
