@@ -7,6 +7,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "blue-monkey-fitness",
     "userInterfaceStyle": "automatic",
+    "androidNavigationBar": {
+      "enforceContrast": false
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.boxprog.bluemonkey",
