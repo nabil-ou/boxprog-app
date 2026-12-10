@@ -1,4 +1,4 @@
-import { MAX_DURATION_S, MAX_ROUNDS } from '@/lib/chrono/defaults';
+import { MAX_DURATION_S, MAX_ROUNDS, MIN_DURATION_S } from '@/lib/chrono/defaults';
 import type { ChronoMode, MixBlock } from '@/lib/chrono/types';
 import type { TimerFormat, TimerPhase } from '@/lib/types';
 
@@ -26,11 +26,11 @@ function isMixBlock(p: TimerPhase | MixBlock): p is MixBlock {
 function phaseToMix(p: TimerPhase): MixBlock {
   const s = Math.min(MAX_DURATION_S, Math.max(1, Math.round(p.seconds) || 1));
   const m = Math.max(1, Math.round(s / 60));
-  if (p.kind === 'amrap') return { m: 'amrap', v: Math.max(10, s) };
-  if (p.kind === 'fortime') return { m: 'fort', v: s };
+  if (p.kind === 'amrap') return { m: 'amrap', v: Math.max(MIN_DURATION_S, s) };
+  if (p.kind === 'fortime') return { m: 'fort', v: Math.max(MIN_DURATION_S, s) };
   if (p.kind === 'emom') return { m: 'emom', v: Math.min(MAX_ROUNDS, m), iv: 60 };
-  if (p.kind === 'rest') return { m: 'rest', v: Math.max(5, s) };
-  return { m: 'int', v: 1, iv: Math.max(5, s), rs: 0 };
+  if (p.kind === 'rest') return { m: 'rest', v: Math.max(MIN_DURATION_S, s) };
+  return { m: 'int', v: 1, iv: Math.max(MIN_DURATION_S, s), rs: 0 };
 }
 
 /** Plan déjà au format mix : on le passe tel quel, sans le réécrire en intervalles. */

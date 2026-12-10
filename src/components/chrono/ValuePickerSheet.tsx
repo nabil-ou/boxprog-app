@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { HapticPressable } from '@/components/HapticPressable';
 import { WHEEL_ITEM_HEIGHT, WheelColumn } from '@/components/chrono/WheelColumn';
-import type { FieldLimits } from '@/lib/chrono/defaults';
+import { clampField, type FieldLimits } from '@/lib/chrono/defaults';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
@@ -42,20 +42,26 @@ export function ValuePickerSheet({
     if (open) setDraft(value);
   }, [open, value]);
 
-  const { min, max, kind } = limits;
-  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const { min, max, kind, allowZero } = limits;
+  const clamp = (v: number) => clampField(limits, v);
 
   const minutes = Math.floor(draft / 60);
   const seconds = draft % 60;
-  const minMinute = Math.floor(min / 60);
+  // With 0 allowed, the floor is 00:00 and 1…min-1 s are greyed out on the seconds wheel.
+  const floor = allowZero ? 0 : min;
+  const minMinute = Math.floor(floor / 60);
   const maxMinute = Math.floor(max / 60);
   const secRange = useMemo(
     () => ({
-      lo: minutes === minMinute ? min % 60 : 0,
+      lo: minutes === minMinute ? floor % 60 : 0,
       hi: minutes === maxMinute ? max % 60 : 59,
     }),
-    [minutes, minMinute, maxMinute, min, max],
+    [minutes, minMinute, maxMinute, floor, max],
   );
+  const secondAllowed = (s: number) => {
+    const total = minutes * 60 + s;
+    return total >= min || (allowZero === true && total === 0);
+  };
 
   if (!open) return null;
 
@@ -95,6 +101,7 @@ export function ValuePickerSheet({
                   selected={seconds}
                   minIndex={secRange.lo}
                   maxIndex={secRange.hi}
+                  isAllowed={secondAllowed}
                   accessibilityLabel="Secondes"
                   onChange={(s) => setDraft(clamp(minutes * 60 + s))}
                 />

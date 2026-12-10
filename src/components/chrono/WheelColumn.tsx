@@ -18,12 +18,16 @@ export const WHEEL_ITEM_HEIGHT = 44;
 const VISIBLE = 5;
 const PAD = ((VISIBLE - 1) / 2) * WHEEL_ITEM_HEIGHT;
 
-/** One snapping wheel. Items outside `minIndex`…`maxIndex` are dimmed and snap back. */
+/**
+ * One snapping wheel. Items outside `minIndex`…`maxIndex`, or rejected by `isAllowed`, are
+ * dimmed and snap back to the closest allowed item.
+ */
 export function WheelColumn({
   items,
   selected,
   minIndex = 0,
   maxIndex = items.length - 1,
+  isAllowed,
   onChange,
   accessibilityLabel,
   width = 72,
@@ -32,6 +36,7 @@ export function WheelColumn({
   selected: number;
   minIndex?: number;
   maxIndex?: number;
+  isAllowed?: (index: number) => boolean;
   onChange: (index: number) => void;
   accessibilityLabel: string;
   width?: number;
@@ -42,8 +47,18 @@ export function WheelColumn({
   const currentRef = useRef(selected);
   const dragging = useRef(false);
   const laidOut = useRef(false);
+  /** Valeur vers laquelle la roue revient après un lâcher hors limites, sinon null. */
+  const snapBack = useRef<number | null>(null);
 
-  const clamp = (i: number) => Math.min(maxIndex, Math.max(minIndex, i));
+  const allowed = (i: number) => i >= minIndex && i <= maxIndex && (isAllowed?.(i) ?? true);
+  const clamp = (i: number) => {
+    if (allowed(i)) return i;
+    for (let d = 1; d < items.length; d++) {
+      if (allowed(i + d)) return i + d;
+      if (allowed(i - d)) return i - d;
+    }
+    return Math.min(maxIndex, Math.max(minIndex, i));
+  };
   const indexAt = (y: number) =>
     Math.min(items.length - 1, Math.max(0, Math.round(y / WHEEL_ITEM_HEIGHT)));
 
@@ -60,6 +75,11 @@ export function WheelColumn({
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = indexAt(e.nativeEvent.contentOffset.y);
+    // Pendant le retour vers une valeur autorisée, les positions traversées ne comptent pas.
+    if (snapBack.current !== null) {
+      if (i === snapBack.current) snapBack.current = null;
+      return;
+    }
     if (i === currentRef.current) return;
     currentRef.current = i;
     setCurrent(i);
@@ -70,7 +90,14 @@ export function WheelColumn({
     dragging.current = false;
     const i = indexAt(y);
     const target = clamp(i);
-    if (target !== i) scrollTo(target, true);
+    if (target !== i) {
+      // iOS peut interrompre le retour animé (la roue reste sur la valeur interdite et
+      // renvoie un « fin de défilement ») : on bascule alors sans animation au lieu de
+      // relancer l'animation en boucle.
+      const retry = snapBack.current === target;
+      snapBack.current = target;
+      scrollTo(target, !retry);
+    }
     currentRef.current = target;
     setCurrent(target);
     onChange(target);
@@ -108,6 +135,7 @@ export function WheelColumn({
         onScroll={onScroll}
         onScrollBeginDrag={() => {
           dragging.current = true;
+          snapBack.current = null;
         }}
         onScrollEndDrag={(e) => {
           const vy = e.nativeEvent.velocity?.y ?? 0;
@@ -115,7 +143,7 @@ export function WheelColumn({
         }}
         onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}>
         {items.map((label, i) => {
-          const disabled = i < minIndex || i > maxIndex;
+          const disabled = !allowed(i);
           return (
             <Pressable
               key={i}

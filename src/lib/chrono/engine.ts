@@ -285,7 +285,8 @@ export class ChronoEngine {
   private nextBlock() {
     this.mixI += 1;
     this.active = applyMixBlock(this.cfg, this.mixBlocks[this.mixI]);
-    this.cd = this.active.mode === 'down' ? 0 : 3000;
+    // Le bloc suivant enchaîne sans compte à rebours : seul le départ de la séance en a un.
+    this.cd = 0;
     this.start = this.now();
     this.lastKey = '';
     this.lastRound = -1;
@@ -299,7 +300,7 @@ export class ChronoEngine {
     this.top = this.topName();
     this.sub = '';
     this.phaseLabel = this.active.mode === 'down' ? 'Repos' : 'Départ';
-    this.emit();
+    this.tick();
   }
 
   private showRes() {
@@ -405,7 +406,8 @@ export class ChronoEngine {
       this.big = fmt(left);
       this.bar = r / T;
       this.sub = '';
-      this.displayPhase = 'run';
+      // Un bloc de repos prend la couleur du repos des intervalles.
+      this.displayPhase = m === 'down' ? 'rest' : 'run';
       this.phaseLabel = m === 'down' ? 'Repos' : 'Restant';
       this.tour = 0;
       this.tourTotal = 0;

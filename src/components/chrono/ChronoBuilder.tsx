@@ -19,6 +19,7 @@ import { Stepper } from '@/components/chrono/Stepper';
 import { ValuePickerSheet } from '@/components/chrono/ValuePickerSheet';
 import {
   MIX_BLOCK_META,
+  clampField,
   defaultFieldValue,
   fieldLimits,
   mixTotalSeconds,
@@ -117,12 +118,11 @@ export function ChronoBuilder({
       : `${mix.length} bloc${mix.length > 1 ? 's' : ''}${total > 0 ? ` • ${fmt(total)}` : ''}`;
   const ctaLabel = total > 0 ? `Démarrer • ${fmt(total)}` : 'Démarrer';
 
-  const setField = (i: number, field: MixField, value: number) => {
+  const setField = (i: number, field: MixField, value: number, dir = 0) => {
     const next = mix.map((b) => ({ ...b }));
     const b = next[i];
     if (field === 'v' && MIX_BLOCK_META[b.m].fixed) return;
-    const { min, max } = fieldLimits(b, field);
-    b[field] = Math.min(max, Math.max(min, Math.round(value)));
+    b[field] = clampField(fieldLimits(b, field), value, dir);
     onMix(next);
   };
 
@@ -135,7 +135,7 @@ export function ChronoBuilder({
     else if (field === 'rs') step = durationStep(ref);
     else if (b.m === 'rest') step = ref < 120 ? 15 : 30;
     else if (b.m === 'amrap' || b.m === 'fort') step = 60;
-    setField(i, field, v + step * dir);
+    setField(i, field, v + step * dir, dir);
   };
 
   const fieldRow = (i: number, field: MixField, label: string) => {
@@ -392,7 +392,13 @@ export function ChronoBuilder({
           title={editing.title}
           value={defaultFieldValue(editingBlock, editing.field)}
           limits={fieldLimits(editingBlock, editing.field)}
-          zeroLabel={editingBlock.m === 'fort' ? 'Sans time cap' : undefined}
+          zeroLabel={
+            editing.field === 'rs'
+              ? 'Sans repos'
+              : editingBlock.m === 'fort'
+                ? 'Sans time cap'
+                : undefined
+          }
           onSelect={(v) => setField(editing.i, editing.field, v)}
           onClose={() => setEditing(null)}
         />
