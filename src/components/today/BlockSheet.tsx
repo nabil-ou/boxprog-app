@@ -1,6 +1,19 @@
 import { X } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Dimensions,
+  Keyboard,
+  LayoutAnimation,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type KeyboardEvent,
+} from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,6 +47,71 @@ export function BlockSheet({
   const accent = kindColor(block.kind, box.kind_colors);
   const sub = block.timer_format ? blockSubtitle(block) : '';
   const progress = useSharedValue(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null);
+  const scrollY = useRef(0);
+  const viewportH = useRef(0);
+  const [keyboardH, setKeyboardH] = useState(0);
+
+  // La feuille est collée au bas de l'écran : on réserve en bas la hauteur du clavier pour
+  // que la zone qui défile s'arrête au-dessus. Android ne redimensionne pas la fenêtre en
+  // affichage bord à bord, il faut donc le faire aussi.
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const animate = (e: KeyboardEvent) => {
+      if (ios) {
+        LayoutAnimation.configureNext({
+          duration: e.duration || 250,
+          update: { type: LayoutAnimation.Types.keyboard },
+        });
+      }
+    };
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      animate(e);
+      // Place prise depuis le bas de l'écran. Sur Android, `height` oublie la barre de
+      // navigation : le haut du clavier (`screenY`) donne la vraie valeur.
+      const { height, screenY } = e.endCoordinates;
+      const fromTop = Dimensions.get('screen').height - screenY;
+      setKeyboardH(screenY > 0 && fromTop > 0 ? Math.max(height, fromTop) : height);
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => {
+      animate(e);
+      setKeyboardH(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  /**
+   * Fait défiler jusqu'au champ en cours de saisie. Le bas du champ passe en premier : on écrit
+   * en fin de texte, donc le curseur y est, même quand le champ dépasse la zone visible.
+   */
+  const revealFocused = useCallback(() => {
+    // Une image plus tard : le champ qui vient de grandir a alors sa nouvelle hauteur.
+    requestAnimationFrame(() => {
+      const input = TextInput.State.currentlyFocusedInput();
+      const content = contentRef.current;
+      const view = viewportH.current;
+      if (!input || !content || !view) return;
+      input.measureLayout(
+        content,
+        (_x, y, _w, h) => {
+          const margin = Spacing.S;
+          const top = scrollY.current;
+          let next = top;
+          if (y + h + margin > top + view) next = y + h + margin - view;
+          else if (y - margin < top && h + 2 * margin <= view) next = y - margin;
+          next = Math.max(0, next);
+          if (next === top) return;
+          scrollY.current = next;
+          scrollRef.current?.scrollTo({ y: next, animated: true });
+        },
+        () => {},
+      );
+    });
+  }, []);
 
   useEffect(() => {
     progress.value = withTiming(1, { duration: 280 });
@@ -63,7 +141,7 @@ export function BlockSheet({
             {
               backgroundColor: c.surface,
               paddingTop: Spacing.M,
-              paddingBottom: Math.max(insets.bottom, Spacing.M),
+              paddingBottom: keyboardH ? keyboardH + Spacing.S : Math.max(insets.bottom, Spacing.M),
             },
           ]}>
           <View style={styles.head}>
@@ -82,23 +160,34 @@ export function BlockSheet({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={styles.body}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
-            automaticallyAdjustKeyboardInsets
-            showsVerticalScrollIndicator={false}>
-            <NoteForm
-              block={block}
-              mineScore={mine}
-              mineFeedback={myFeedback}
-              initialLevel={memberLevel}
-              withFeedback={withFeedback}
-              onSaved={() => {
-                load();
-                close();
-              }}
-            />
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              scrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            onLayout={(e) => {
+              viewportH.current = e.nativeEvent.layout.height;
+              revealFocused();
+            }}
+            onContentSizeChange={revealFocused}>
+            <View ref={contentRef} collapsable={false}>
+              <NoteForm
+                block={block}
+                mineScore={mine}
+                mineFeedback={myFeedback}
+                initialLevel={memberLevel}
+                withFeedback={withFeedback}
+                onSaved={() => {
+                  load();
+                  close();
+                }}
+              />
+            </View>
           </ScrollView>
         </Animated.View>
       </View>

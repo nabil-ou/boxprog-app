@@ -289,6 +289,9 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 172,
+    // Au-delà, le texte défile dans le champ : iOS y garde le curseur visible, au-dessus du
+    // clavier, même quand on corrige une ligne au milieu d'un long retour.
+    maxHeight: 220,
     borderWidth: 1,
     borderRadius: BorderRadius.M,
     paddingHorizontal: Spacing.S,
