@@ -3,15 +3,21 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
 
 import { errMsg, supabase } from '@/lib/supabase';
-import { FEEDBACK_COLUMNS, type Feedback } from '@/lib/types';
+import { FEEDBACK_MEDIA_COLUMNS, type FeedbackMedia } from '@/lib/types';
 
 const BUCKET = 'feedback-videos';
 const MB = 1024 * 1024;
 
+/** Médias par retour (même valeur que le web et la base). */
+export const FEEDBACK_MEDIA_MAX = 10;
 /** Limite du bucket (même valeur que le web). */
 export const FEEDBACK_VIDEO_MAX_BYTES = 20 * MB;
-/** Au-delà, le débit qui tient dans 20 Mo devient trop faible pour lire un mouvement. */
-export const FEEDBACK_VIDEO_MAX_SECONDS = 180;
+/** Petites vidéos uniquement pour l’instant (contrôlé aussi en base). */
+export const FEEDBACK_VIDEO_MAX_SECONDS = 30;
+/** Marge d’arrondi : une vidéo « de 30 s » dure souvent 30,2 s. */
+const VIDEO_MAX_MS = FEEDBACK_VIDEO_MAX_SECONDS * 1000 + 500;
+/** Grand côté des photos envoyées : assez pour lire une position, léger à stocker. */
+const PHOTO_MAX_SIDE = 1600;
 
 /** Taille visée après compression : marge sous la limite, l’encodeur dépasse parfois un peu son débit. */
 const TARGET_BYTES = 17 * MB;
@@ -21,17 +27,20 @@ const AUDIO_BPS = 128_000;
 const VIDEO_BPS_MAX = 1_500_000;
 const VIDEO_BPS_MIN = 450_000;
 
-const UNAVAILABLE = 'L’ajout de vidéo sera disponible après la prochaine mise à jour de l’app.';
+const UNAVAILABLE = 'L’ajout de photos et vidéos sera disponible après la prochaine mise à jour de l’app.';
 
-export const videoSupported = Platform.OS === 'ios' || Platform.OS === 'android';
+export const mediaSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 
-export interface PickedVideo {
+export interface PickedMedia {
+  kind: 'image' | 'video';
   uri: string;
   durationMs: number | null;
   bytes: number | null;
+  width: number;
+  height: number;
 }
 
-export interface CompressedVideo {
+export interface CompressedMedia {
   uri: string;
   bytes: number;
 }
@@ -67,35 +76,75 @@ function withMaxSize(bitrate: number) {
 }
 
 /** Charge les modules natifs avant le premier appui (évite l’attente à l’ouverture de la galerie). */
-export function preloadFeedbackVideo() {
-  if (!videoSupported) return;
+export function preloadFeedbackMedia() {
+  if (!mediaSupported) return;
   compressor().catch(() => {});
   import('expo-image-picker').catch(() => {});
+  import('expo-image-manipulator').catch(() => {});
 }
 
 /**
- * Galerie uniquement : filmer depuis l’app demanderait l’accès au micro.
+ * Galerie uniquement, plusieurs photos et vidéos d’un coup (`limit` au plus) : filmer depuis
+ * l’app demanderait l’accès au micro. Les vidéos de plus de 30 s sont écartées (`tooLong`).
  * iOS : export 720p par le système plutôt que la copie brute (passthrough). La copie brute
  * passe par la photothèque et déclenche la demande d’accès à toutes les photos ; l’export
  * convertit aussi proprement les vidéos HDR des iPhone en SDR.
  */
-export async function pickFeedbackVideo(): Promise<PickedVideo | null> {
-  if (!requireOptionalNativeModule('ExponentImagePicker')) throw new Error(UNAVAILABLE);
+export async function pickFeedbackMedia(limit: number): Promise<{ picked: PickedMedia[]; tooLong: number }> {
+  if (!requireOptionalNativeModule('ExponentImagePicker') || !requireOptionalNativeModule('ExpoImageManipulator')) {
+    throw new Error(UNAVAILABLE);
+  }
   await compressor();
   const ImagePicker = await import('expo-image-picker');
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['videos'],
+    mediaTypes: ['images', 'videos'],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    orderedSelection: true,
+    quality: 1,
     videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
   });
-  const asset = result.canceled ? null : result.assets[0];
-  if (!asset) return null;
-  if (asset.duration && asset.duration > FEEDBACK_VIDEO_MAX_SECONDS * 1000) {
-    discardPickedVideo(asset.uri);
-    throw new Error(
-      `Vidéo trop longue : ${FEEDBACK_VIDEO_MAX_SECONDS / 60} min maximum. Coupe-la dans ta galerie puis réessaie.`,
-    );
+  if (result.canceled) return { picked: [], tooLong: 0 };
+  const picked: PickedMedia[] = [];
+  let tooLong = 0;
+  for (const asset of result.assets.slice(0, limit)) {
+    const kind = asset.type === 'video' || asset.type === 'pairedVideo' ? 'video' : 'image';
+    if (kind === 'video' && asset.duration && asset.duration > VIDEO_MAX_MS) {
+      discardLocalFile(asset.uri);
+      tooLong += 1;
+      continue;
+    }
+    picked.push({
+      kind,
+      uri: asset.uri,
+      durationMs: kind === 'video' ? (asset.duration ?? null) : null,
+      bytes: asset.fileSize ?? null,
+      width: asset.width,
+      height: asset.height,
+    });
   }
-  return { uri: asset.uri, durationMs: asset.duration ?? null, bytes: asset.fileSize ?? null };
+  return { picked, tooLong };
+}
+
+/**
+ * Photo réencodée en JPEG, 1600 px au plus sur le grand côté. Le nouveau fichier ne garde
+ * aucune métadonnée de l’original (position GPS, date, appareil).
+ */
+export async function compressFeedbackPhoto(photo: PickedMedia): Promise<CompressedMedia> {
+  try {
+    const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
+    const context = ImageManipulator.manipulate(photo.uri);
+    const long = Math.max(photo.width, photo.height);
+    if (long > PHOTO_MAX_SIDE) {
+      context.resize(photo.width >= photo.height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE });
+    }
+    const rendered = await context.renderAsync();
+    const saved = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+    const uri = fileUri(saved.uri);
+    return { uri, bytes: new File(uri).size ?? 0 };
+  } catch {
+    throw new Error('Impossible de préparer cette photo. Essaie avec une autre.');
+  }
 }
 
 export async function feedbackVideoThumbnail(uri: string): Promise<string | null> {
@@ -113,10 +162,10 @@ export async function feedbackVideoThumbnail(uri: string): Promise<string | null
  * (position GPS, date, modèle d’appareil).
  */
 export async function compressFeedbackVideo(
-  video: PickedVideo,
+  video: PickedMedia,
   onProgress: (progress: number) => void,
   onCancelId: (id: string) => void,
-): Promise<CompressedVideo> {
+): Promise<CompressedMedia> {
   const { Video } = await compressor();
   const run = async (plan: { bitrate: number; maxSize: number }) => {
     try {
@@ -180,52 +229,93 @@ export function discardLocalFile(uri: string | null | undefined) {
 }
 
 /**
- * Supprime la vidéo rendue par la galerie et les copies que le sélecteur laisse dans son
- * dossier de cache : sur iOS, l’export 720p garde à côté la copie intégrale de l’original.
+ * Vide le dossier de cache du sélecteur, une fois tous les médias choisis traités : sur iOS,
+ * l’export 720p garde à côté la copie intégrale de l’original.
  */
-export function discardPickedVideo(uri: string | null | undefined) {
-  discardLocalFile(uri);
+export function discardPickerCache() {
   try {
     const dir = new Directory(Paths.cache, 'ImagePicker');
     if (!dir.exists) return;
     for (const item of dir.list()) {
-      if (item instanceof File && /\.(mov|mp4|m4v|3gp|webm)$/i.test(item.name)) item.delete();
+      if (item instanceof File && /\.(mov|mp4|m4v|3gp|webm|jpe?g|png|heic|heif|webp|gif)$/i.test(item.name)) item.delete();
     }
   } catch {
     // Le cache système finira par le vider.
   }
 }
 
-/** Même chemin que le web : <box_id>/<user_id>/<feedback_id>.mp4, remplacé s’il existe. */
-export async function uploadFeedbackVideo(boxId: string, userId: string, feedbackId: string, uri: string) {
-  const path = `${boxId}/${userId}/${feedbackId}.mp4`;
-  const body = await (await fetch(uri)).arrayBuffer();
-  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'video/mp4', upsert: true });
-  if (error) {
-    if (/maximum allowed size|too large|413/i.test(error.message)) throw new Error('Vidéo trop lourde (20 Mo maximum)');
-    throw new Error(errMsg(error));
-  }
-  return path;
-}
-
-/** Pose ou retire la vidéo du retour ; un trigger supprime l’ancien fichier quand le chemin change. */
-export async function setFeedbackVideo(feedbackId: string, path: string | null): Promise<Feedback> {
-  const { data, error } = await supabase
-    .from('feedbacks')
-    .update({ video_path: path, video_uploaded_at: path ? new Date().toISOString() : null })
-    .eq('id', feedbackId)
-    .select(FEEDBACK_COLUMNS)
-    .single();
-  if (error) throw new Error(errMsg(error));
-  return data as Feedback;
+function randomName() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /**
- * Télécharge la vidéo d’un retour dans le cache pour la lire dans l’app. Une version
- * (chemin + date d’envoi) n’est téléchargée qu’une fois ; remplacer la vidéo garde le même
- * chemin, d’où la date dans le nom du fichier.
+ * Envoie le fichier puis l’attache au retour : <box_id>/<user_id>/<feedback_id>/<nom>.{jpg|mp4},
+ * comme le web. Le fichier est retiré si l’attache échoue.
  */
-export async function downloadFeedbackVideo(path: string, uploadedAt: string | null): Promise<string> {
+export async function uploadFeedbackMedia(
+  boxId: string,
+  userId: string,
+  feedbackId: string,
+  media: { kind: 'image' | 'video'; uri: string; durationMs: number | null },
+): Promise<FeedbackMedia> {
+  const video = media.kind === 'video';
+  const path = `${boxId}/${userId}/${feedbackId}/${randomName()}.${video ? 'mp4' : 'jpg'}`;
+  const body = await (await fetch(media.uri)).arrayBuffer();
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, body, { contentType: video ? 'video/mp4' : 'image/jpeg' });
+  if (error) {
+    if (/maximum allowed size|too large|413/i.test(error.message)) throw new Error('Fichier trop lourd (20 Mo maximum)');
+    throw new Error(errMsg(error));
+  }
+  const { data, error: insertError } = await supabase
+    .from('feedback_media')
+    .insert({
+      feedback_id: feedbackId,
+      kind: media.kind,
+      path,
+      duration_ms: video && media.durationMs != null ? Math.round(media.durationMs) : null,
+    })
+    .select(FEEDBACK_MEDIA_COLUMNS)
+    .single();
+  if (insertError) {
+    await supabase.storage.from(BUCKET).remove([path]);
+    throw new Error(errMsg(insertError));
+  }
+  return data as FeedbackMedia;
+}
+
+/**
+ * Supprime tout de suite des fichiers de l’adhérent. Sans gravité en cas d’échec : la base les a
+ * mis à la corbeille, vidée chaque nuit (storage-purge).
+ */
+export async function discardFeedbackFiles(paths: string[]) {
+  if (!paths.length) return;
+  try {
+    await supabase.storage.from(BUCKET).remove(paths);
+  } catch {
+    // Rattrapé par la corbeille.
+  }
+}
+
+/** Retire un média et son fichier. */
+export async function removeFeedbackMedia(media: Pick<FeedbackMedia, 'id' | 'path'>) {
+  const { error } = await supabase.from('feedback_media').delete().eq('id', media.id);
+  if (error) throw new Error(errMsg(error));
+  await discardFeedbackFiles([media.path]);
+}
+
+/** Ordre d’envoi. */
+export function sortMedia(media?: FeedbackMedia[] | null): FeedbackMedia[] {
+  return [...(media ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+}
+
+/**
+ * Télécharge un média d’un retour dans le cache pour l’afficher dans l’app. Une version
+ * (chemin + date d’envoi) n’est téléchargée qu’une fois ; les vidéos des anciennes versions de
+ * l’app gardaient le même chemin en cas de remplacement, d’où la date dans le nom du fichier.
+ */
+export async function downloadFeedbackMedia(path: string, uploadedAt: string | null): Promise<string> {
   if (unplayable(path)) {
     throw new Error('Cette vidéo (WebM) ne peut pas être lue sur iPhone. Ouvre-la depuis le site.');
   }
@@ -239,7 +329,7 @@ export async function downloadFeedbackVideo(path: string, uploadedAt: string | n
     return (await File.downloadFileAsync(data.signedUrl, cached.file, { idempotent: true })).uri;
   } catch {
     discardLocalFile(cached.file.uri);
-    throw new Error('Impossible de télécharger la vidéo. Vérifie ta connexion.');
+    throw new Error('Impossible de télécharger le média. Vérifie ta connexion.');
   }
 }
 
@@ -294,10 +384,6 @@ function cacheEntry(dirName: string, path: string, uploadedAt: string | null, ex
       }
     },
   };
-}
-
-export function fmtVideoSize(bytes: number) {
-  return `${(bytes / MB).toFixed(1).replace('.', ',')} Mo`;
 }
 
 export function fmtVideoDuration(ms: number) {

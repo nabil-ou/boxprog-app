@@ -2,6 +2,7 @@ import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
+  Image,
   Keyboard,
   LayoutAnimation,
   Modal,
@@ -52,6 +53,8 @@ export function BlockSheet({
   const scrollY = useRef(0);
   const viewportH = useRef(0);
   const [keyboardH, setKeyboardH] = useState(0);
+  /** Photo d’un retour ouverte en grand, par-dessus la feuille. */
+  const [viewing, setViewing] = useState<string | null>(null);
 
   // La feuille est collée au bas de l'écran : on réserve en bas la hauteur du clavier pour
   // que la zone qui défile s'arrête au-dessus. Android ne redimensionne pas la fenêtre en
@@ -129,7 +132,12 @@ export function BlockSheet({
   }));
 
   return (
-    <Modal visible animationType="none" transparent statusBarTranslucent onRequestClose={close}>
+    <Modal
+      visible
+      animationType="none"
+      transparent
+      statusBarTranslucent
+      onRequestClose={() => (viewing ? setViewing(null) : close())}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <HapticPressable style={styles.fill} onPress={close} accessibilityLabel="Fermer" />
@@ -186,10 +194,28 @@ export function BlockSheet({
                   load();
                   close();
                 }}
+                onViewImage={(uri) => {
+                  Keyboard.dismiss();
+                  setViewing(uri);
+                }}
               />
             </View>
           </ScrollView>
         </Animated.View>
+        {viewing ? (
+          <View style={styles.viewer}>
+            <HapticPressable style={styles.fill} onPress={() => setViewing(null)} accessibilityLabel="Fermer la photo">
+              <Image source={{ uri: viewing }} style={styles.fill} resizeMode="contain" />
+            </HapticPressable>
+            <HapticPressable
+              onPress={() => setViewing(null)}
+              hitSlop={12}
+              accessibilityLabel="Fermer"
+              style={[styles.viewerClose, { top: insets.top + Spacing.S }]}>
+              <AppIcon icon={X} size={20} color="#FFFFFF" />
+            </HapticPressable>
+          </View>
+        ) : null}
       </View>
     </Modal>
   );
@@ -202,6 +228,20 @@ const styles = StyleSheet.create({
   },
   fill: {
     flex: 1,
+  },
+  viewer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#000000',
+  },
+  viewerClose: {
+    position: 'absolute',
+    right: Spacing.M,
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.FULL,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,

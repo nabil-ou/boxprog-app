@@ -4,11 +4,18 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { FormError } from '@/components/FormError';
-import { FeedbackVideoField } from '@/components/today/FeedbackVideoField';
+import { FeedbackMediaField } from '@/components/today/FeedbackMediaField';
 import { LevelChips } from '@/components/today/LevelChips';
-import { useFeedbackVideoDraft } from '@/hooks/useFeedbackVideoDraft';
+import { useFeedbackMediaDraft } from '@/hooks/useFeedbackMediaDraft';
 import { fmtDateTime } from '@/lib/dates';
-import { setFeedbackVideo, uploadFeedbackVideo, videoSupported } from '@/lib/feedbackVideo';
+import {
+  FEEDBACK_MEDIA_MAX,
+  discardFeedbackFiles,
+  mediaSupported,
+  removeFeedbackMedia,
+  sortMedia,
+  uploadFeedbackMedia,
+} from '@/lib/feedbackMedia';
 import { decodeScore, encodeScore } from '@/lib/scoring';
 import { errMsg, supabase } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
@@ -24,6 +31,11 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
+async function reloadFeedback(id: string): Promise<Feedback | null> {
+  const { data } = await supabase.from('feedbacks').select(FEEDBACK_COLUMNS).eq('id', id).maybeSingle();
+  return (data as Feedback | null) ?? null;
+}
+
 export function NoteForm({
   block,
   mineScore,
@@ -31,6 +43,7 @@ export function NoteForm({
   initialLevel,
   withFeedback,
   onSaved,
+  onViewImage,
 }: {
   block: Block;
   mineScore?: ScoreRow;
@@ -38,6 +51,8 @@ export function NoteForm({
   initialLevel: Level;
   withFeedback: boolean;
   onSaved: (next: { score?: ScoreRow; feedback?: Feedback | null }) => void;
+  /** Ouvre une photo en grand (visionneuse de la feuille). */
+  onViewImage: (uri: string) => void;
 }) {
   const c = useBrand();
   const box = useActiveBox();
@@ -52,11 +67,13 @@ export function NoteForm({
   const [fb, setFb] = useState(mineFeedback);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const video = useFeedbackVideoDraft();
-  const [removeVideo, setRemoveVideo] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const compressing = video.draft?.status === 'compressing';
-  const readyVideo = video.draft?.status === 'ready' ? video.draft : null;
+  const media = useFeedbackMediaDraft();
+  const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [sending, setSending] = useState<{ key: string; index: number; total: number } | null>(null);
+  const preparing = media.picking || media.drafts.some((d) => d.status !== 'ready');
+  const existingMedia = sortMedia(fb?.media).filter((m) => !removed.has(m.id));
+  /** Annuler les retraits ne doit pas dépasser la limite (la place a pu être reprise). */
+  const canUndoRemove = existingMedia.length + removed.size + media.drafts.length <= FEEDBACK_MEDIA_MAX;
 
   useEffect(() => {
     if (!mineScore || !t) return;
@@ -69,7 +86,7 @@ export function NoteForm({
   useEffect(() => {
     setFb(mineFeedback);
     setBody(mineFeedback?.body || '');
-    setRemoveVideo(false);
+    setRemoved(new Set());
   }, [mineFeedback]);
 
   const labels =
@@ -79,13 +96,13 @@ export function NoteForm({
   const buttonLabel = hasExisting ? 'Mettre à jour' : 'Enregistrer';
 
   const submit = async () => {
-    if (compressing) return;
+    if (preparing) return;
     const uid = session!.user.id;
     const text = body.trim();
     let scoreValue = 0;
 
-    if (withFeedback && readyVideo && !text) {
-      setError('Écris quelques mots pour accompagner ta vidéo');
+    if (withFeedback && media.drafts.length && !text) {
+      setError('Écris quelques mots pour accompagner tes photos et vidéos');
       return;
     }
 
@@ -104,6 +121,7 @@ export function NoteForm({
 
     setBusy(true);
     setError(null);
+    media.clearError();
 
     let nextScore: ScoreRow | undefined;
     let nextFeedback: Feedback | null | undefined;
@@ -143,25 +161,40 @@ export function NoteForm({
       let row = data as Feedback;
       setFb(row);
 
-      // Le texte est enregistré : en cas d’échec de la vidéo, la feuille reste ouverte
-      // avec la vidéo compressée, prête à être renvoyée.
+      // Le texte est enregistré : en cas d’échec, la feuille reste ouverte avec les médias pas
+      // encore envoyés, prêts à être renvoyés.
+      const queue = media.drafts.filter((d) => d.status === 'ready');
+      const changed = removed.size > 0 || queue.length > 0;
       try {
-        if (readyVideo) {
-          setUploading(true);
-          const path = await uploadFeedbackVideo(block.box_id, uid, row.id, readyVideo.uri);
-          row = await setFeedbackVideo(row.id, path);
-          video.clear();
-        } else if (removeVideo && row.video_path) {
-          row = await setFeedbackVideo(row.id, null);
+        // Chaque étape réussie passe aussitôt dans le retour affiché : la grille ne bouge pas.
+        for (const m of sortMedia(row.media)) {
+          if (!removed.has(m.id)) continue;
+          await removeFeedbackMedia(m);
+          setFb((f) => f && { ...f, media: (f.media ?? []).filter((x) => x.id !== m.id) });
+        }
+        setRemoved(new Set());
+        for (let i = 0; i < queue.length; i++) {
+          const d = queue[i];
+          if (d.status !== 'ready') continue;
+          setSending({ key: d.key, index: i, total: queue.length });
+          const sent = await uploadFeedbackMedia(block.box_id, uid, row.id, {
+            kind: d.kind,
+            uri: d.uri,
+            durationMs: d.durationMs,
+          });
+          setFb((f) => f && { ...f, media: [...(f.media ?? []), sent] });
+          media.remove(d.key);
         }
       } catch (e) {
-        setUploading(false);
+        setSending(null);
         setBusy(false);
         setError(errMsg(e));
+        const fresh = await reloadFeedback(row.id);
+        if (fresh) setFb(fresh);
         return;
       }
-      setUploading(false);
-      setRemoveVideo(false);
+      setSending(null);
+      if (changed) row = (await reloadFeedback(row.id)) ?? row;
       nextFeedback = row;
       setFb(row);
     }
@@ -180,10 +213,11 @@ export function NoteForm({
       setError(errMsg(delErr));
       return;
     }
+    await discardFeedbackFiles(sortMedia(fb.media).map((m) => m.path));
     setBody('');
     setFb(undefined);
-    video.clear();
-    setRemoveVideo(false);
+    media.clear();
+    setRemoved(new Set());
     onSaved({ feedback: null });
   };
 
@@ -228,18 +262,20 @@ export function NoteForm({
             ]}
             textAlignVertical="top"
           />
-          {videoSupported ? (
-            <FeedbackVideoField
-              draft={video.draft}
-              existing={fb?.video_path ? { path: fb.video_path, uploadedAt: fb.video_uploaded_at ?? null } : null}
-              removing={removeVideo}
-              uploading={uploading}
+          {mediaSupported ? (
+            <FeedbackMediaField
+              existing={existingMedia}
+              drafts={media.drafts}
+              picking={media.picking}
+              removedCount={removed.size}
+              sendingKey={sending?.key ?? null}
               disabled={busy}
-              error={video.error}
-              onPick={video.pick}
-              onClearDraft={video.clear}
-              onRemoveExisting={() => setRemoveVideo(true)}
-              onUndoRemove={() => setRemoveVideo(false)}
+              error={media.error}
+              onPick={media.pick}
+              onRemoveDraft={media.remove}
+              onRemoveExisting={(id) => setRemoved((s) => new Set(s).add(id))}
+              onUndoRemove={canUndoRemove ? () => setRemoved(new Set()) : null}
+              onViewImage={onViewImage}
             />
           ) : null}
           {fb || scored ? (
@@ -252,10 +288,16 @@ export function NoteForm({
 
       <FormError message={error} />
       <Button
-        label={compressing ? 'Compression de la vidéo…' : buttonLabel}
+        label={
+          sending
+            ? `Envoi ${sending.index + 1}/${sending.total}…`
+            : preparing
+              ? 'Préparation des médias…'
+              : buttonLabel
+        }
         onPress={submit}
-        busy={busy}
-        disabled={compressing}
+        busy={busy && !sending}
+        disabled={preparing || Boolean(sending)}
       />
       {fb ? <Button label="Supprimer mon retour" variant="ghost" onPress={removeFeedback} disabled={busy} /> : null}
     </View>
