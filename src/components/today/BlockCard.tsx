@@ -1,10 +1,12 @@
 import { router } from "expo-router";
 import {
   ChevronDown,
+  ChevronRight,
   CirclePlus,
   Eye,
   Lightbulb,
   Crown,
+  PlayCircle,
   Timer,
   Users,
   type LucideIcon,
@@ -24,8 +26,10 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 
 import { AppIcon } from "@/components/AppIcon";
+import { BlockMediaSheet } from "@/components/today/BlockMediaSheet";
 import { StyledText } from "@/components/StyledText";
 import { mapBlockToSetup, setupParamsToQuery } from "@/lib/chrono/mapBlock";
+import { mediaCount } from "@/lib/media";
 import { resolvePrShortcodes } from "@/lib/records";
 import { blockSubtitle, blockTitle, levelOwnText, levelText } from "@/lib/scoring";
 import {
@@ -227,7 +231,10 @@ export function BlockCard({
   const canNote = !preview && (scored || withFeedback);
   const noteDone = scored ? myScore !== undefined : Boolean(myFeedback);
   const noteLabel = noteDone ? "Consulter" : "Noter";
-  const hasDetails = Boolean(plain || sections.length || tip || canNote);
+  // Pas de média dans un aperçu : il vit déjà dans une Modal, on n'en ouvre pas une autre.
+  const mediaN = preview ? 0 : (block.media_ids?.length ?? 0);
+  const [showMedia, setShowMedia] = useState(false);
+  const hasDetails = Boolean(plain || sections.length || tip || canNote || mediaN);
   const [open, setOpen] = useState(true);
   const [phase, setPhase] = useState<"idle" | "animating">("idle");
   const measured = useSharedValue(0);
@@ -385,6 +392,32 @@ export function BlockCard({
           />
         ) : null}
 
+        {mediaN ? (
+          <HapticPressable
+            accessibilityRole="button"
+            accessibilityLabel={`Médias, ${mediaCount(mediaN)}`}
+            accessibilityHint="Ouvre les vidéos de l’exercice"
+            onPress={() => setShowMedia(true)}
+            style={({ pressed }) => [
+              styles.tip,
+              {
+                backgroundColor: tint(c.primary, 0.92, c.background),
+                borderColor: tint(c.primary, 0.78, c.background),
+                transform: [{ scale: pressed ? 0.985 : 1 }],
+              },
+            ]}
+          >
+            <View style={styles.disclosureRow}>
+              <View style={[styles.tipIcon, { backgroundColor: primaryWash(c.primary, c.background) }]}>
+                <AppIcon icon={PlayCircle} size={13} color={primaryInk(c.primary, c.background)} />
+              </View>
+              <Text style={[styles.disclosureLabel, { color: c.text }]}>Médias</Text>
+              <Text style={[styles.mediaCount, { color: c.muted }]}>{mediaCount(mediaN)}</Text>
+              <AppIcon icon={ChevronRight} size={14} color={primaryInk(c.primary, c.background)} />
+            </View>
+          </HapticPressable>
+        ) : null}
+
         {canNote ? (
           <View style={styles.actions}>
             <HapticPressable
@@ -446,6 +479,7 @@ export function BlockCard({
           </Animated.View>
         ) : null}
       </View>
+      {showMedia ? <BlockMediaSheet block={block} onClose={() => setShowMedia(false)} /> : null}
     </View>
   );
 }
@@ -552,6 +586,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.FULL,
     alignItems: "center",
     justifyContent: "center",
+  },
+  mediaCount: {
+    fontFamily: font.medium,
+    fontSize: FontSize.XS,
+    lineHeight: 16,
   },
   disclosureLabel: {
     flex: 1,

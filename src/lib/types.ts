@@ -93,6 +93,8 @@ export interface Block {
   score_type: ScoreType;
   premium: boolean;
   feedback?: boolean | null;
+  /** Médias de la médiathèque (vidéos d'exercices), dans l'ordre du coach. Absent avant la migration. */
+  media_ids?: string[];
 }
 
 export interface Feedback {
