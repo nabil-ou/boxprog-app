@@ -63,6 +63,8 @@ export interface Track {
   position: number;
   member_id?: string | null;
   cycle_mode?: CycleMode;
+  /** false : simple type de cours du planning, sans programmation (absent avant la migration course_types). */
+  programmed?: boolean;
 }
 
 export interface WorkoutDay {

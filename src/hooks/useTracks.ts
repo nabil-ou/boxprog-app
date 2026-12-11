@@ -3,7 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Track } from '@/lib/types';
 
-/** Pistes collectives de la box, plus la programmation perso de l'adhérent connecté. */
+/**
+ * Programmations collectives de la box, plus la programmation perso de l'adhérent connecté. Les simples types de
+ * cours du planning (programmed = false) n'ont pas de séances : ils restent hors du sélecteur de WOD.
+ */
 export function useTracks(boxId: string, userId?: string | null) {
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -11,7 +14,7 @@ export function useTracks(boxId: string, userId?: string | null) {
   const load = useCallback(async () => {
     let query = supabase
       .from('tracks')
-      .select('id, name, color, is_default, position, member_id, cycle_mode')
+      .select('*')
       .eq('box_id', boxId);
     query = userId
       ? query.or(`member_id.is.null,member_id.eq.${userId}`)
@@ -23,7 +26,7 @@ export function useTracks(boxId: string, userId?: string | null) {
       return;
     }
     setError(null);
-    setTracks(data as Track[]);
+    setTracks((data as Track[]).filter((t) => t.programmed !== false));
   }, [boxId, userId]);
 
   useEffect(() => {
