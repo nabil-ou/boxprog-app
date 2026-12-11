@@ -21,7 +21,8 @@ import {
   textStyles,
   tint,
 } from '@/lib/theme';
-import { useBrand } from '@/providers/BoxProvider';
+import { cancelDeadline, cancelInfo, opensOn, waitlistClosed } from '@/lib/boxRules';
+import { useBox, useBrand } from '@/providers/BoxProvider';
 
 const SUCCESS = '#16A34A';
 const WAITING = '#EA580C';
@@ -43,6 +44,8 @@ export function SessionDetailSheet({
   readOnly?: boolean;
 }) {
   const c = useBrand();
+  const { box } = useBox();
+  const rules = box?.rules;
   const t = textStyles(c);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -136,27 +139,45 @@ export function SessionDetailSheet({
     else close();
   };
 
+  // Règles de la box : désinscription fermée, liste d'attente pleine, réservations pas encore ouvertes.
+  const deadline = rules && session.status === 'booked' ? cancelDeadline(session, rules) : undefined;
+  const cancelClosed = session.status === 'booked' && rules != null && (deadline === null || deadline!.getTime() <= Date.now());
+  const opens = session.status === 'available' || session.status === 'full' ? opensOn(session.day, rules) : null;
   const cta =
     session.status === 'booked' || session.status === 'waitlist'
       ? {
-          label: 'Me désinscrire',
+          label: cancelClosed ? (deadline === null ? 'Désinscription par la box' : 'Désinscription fermée') : 'Me désinscrire',
           onPress: confirmCancel,
-          disabled: false,
-          danger: true,
+          disabled: cancelClosed,
+          danger: !cancelClosed,
         }
-      : session.status === 'full'
+      : opens
         ? {
-            label: 'Rejoindre la liste d’attente',
-            onPress: confirmWaitlist,
-            disabled: false,
+            label: `Réservable dès ${opens}`,
+            onPress: confirmBook,
+            disabled: true,
             danger: false,
           }
-        : {
-            label: 'Réserver ma place',
-            onPress: confirmBook,
-            disabled: false,
-            danger: false,
-          };
+        : session.status === 'full'
+          ? waitlistClosed(session.waitlist, rules)
+            ? {
+                label: 'Complet',
+                onPress: confirmWaitlist,
+                disabled: true,
+                danger: false,
+              }
+            : {
+                label: 'Rejoindre la liste d’attente',
+                onPress: confirmWaitlist,
+                disabled: false,
+                danger: false,
+              }
+          : {
+              label: 'Réserver ma place',
+              onPress: confirmBook,
+              disabled: false,
+              danger: false,
+            };
 
   const ctaButton = readOnly ? null : (
     <HapticPressable
@@ -318,7 +339,7 @@ export function SessionDetailSheet({
               <View style={styles.infoRow}>
                 <AppIcon icon={Info} size={16} color={c.muted} />
                 <Text style={[styles.infoText, { color: c.muted }]}>
-                  Les conditions d’annulation sont précisées par la box.
+                  {cancelInfo(session, rules, session.status === 'waitlist')}
                 </Text>
               </View>
             )}

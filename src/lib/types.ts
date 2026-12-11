@@ -1,4 +1,5 @@
 import type { MixBlock } from '@/lib/chrono/types';
+import type { BookingRules } from '@/lib/boxRules';
 
 export type Role = 'owner' | 'admin' | 'coach' | 'member';
 export type MemberStatus = 'active' | 'pending' | 'blocked';
@@ -51,6 +52,8 @@ export interface BoxPublic {
   my_share_photo?: boolean | null;
   my_share_records?: boolean | null;
   my_share_collection?: boolean | null;
+  /** Règles de réservation de la box. Absentes tant que la migration des règles n'est pas appliquée. */
+  rules?: BookingRules | null;
 }
 
 export type CycleMode = 'general' | 'own' | 'none';

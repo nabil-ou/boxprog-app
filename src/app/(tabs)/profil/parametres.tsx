@@ -17,6 +17,7 @@ export default function SettingsScreen() {
   return (
     <SettingsPage title="Paramètres">
       <SettingsSection title="Compte">
+        <SettingsItem label="Mon abonnement" onPress={() => router.push('/(tabs)/profil/abonnement')} />
         <SettingsItem label="Informations personnelles" onPress={() => router.push('/(tabs)/profil/informations')} />
         <SettingsItem label="Mot de passe" onPress={() => router.push('/(tabs)/profil/mot-de-passe')} />
         <SettingsItem label="Visibilité du profil" onPress={() => router.push('/(tabs)/profil/visibilite')} />

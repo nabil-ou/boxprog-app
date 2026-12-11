@@ -16,6 +16,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="statistiques" />
       <Stack.Screen name="parametres" />
       <Stack.Screen name="informations" />
+      <Stack.Screen name="abonnement" />
       <Stack.Screen name="visibilite" />
       <Stack.Screen name="apparence" />
       <Stack.Screen name="notifications" />
