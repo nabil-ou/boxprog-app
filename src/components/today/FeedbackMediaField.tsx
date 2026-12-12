@@ -47,6 +47,7 @@ export function FeedbackMediaField({
   onRemoveExisting,
   onUndoRemove,
   onViewImage,
+  readOnly = false,
 }: {
   /** Médias envoyés, hors ceux marqués pour retrait. */
   existing: FeedbackMedia[];
@@ -64,6 +65,8 @@ export function FeedbackMediaField({
   /** null : annuler dépasserait la limite de médias. */
   onUndoRemove: (() => void) | null;
   onViewImage: (uri: string) => void;
+  /** Lecture seule (retours d’un adhérent vus par son coach) : ni ajout, ni retrait, ni compteur. */
+  readOnly?: boolean;
 }) {
   const c = useBrand();
   const [width, setWidth] = useState(0);
@@ -112,9 +115,11 @@ export function FeedbackMediaField({
     <View style={styles.wrap}>
       <View style={styles.head}>
         <Text style={[styles.label, { color: c.secondary, fontFamily: font.medium }]}>Photos et vidéos</Text>
-        <Text style={[styles.sub, { color: c.muted }]}>
-          {count}/{FEEDBACK_MEDIA_MAX}
-        </Text>
+        {readOnly ? null : (
+          <Text style={[styles.sub, { color: c.muted }]}>
+            {count}/{FEEDBACK_MEDIA_MAX}
+          </Text>
+        )}
       </View>
       <View style={styles.grid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {size
@@ -124,7 +129,7 @@ export function FeedbackMediaField({
                   key={m.id}
                   media={m}
                   size={size}
-                  disabled={disabled}
+                  disabled={disabled || readOnly}
                   onPlay={(uri) => play(m.id, uri)}
                   onViewImage={onViewImage}
                   onError={setViewError}
@@ -157,7 +162,7 @@ export function FeedbackMediaField({
                   <ActivityIndicator color={c.muted} />
                 </View>
               ) : null,
-              room > 0 && !picking ? (
+              room > 0 && !picking && !readOnly ? (
                 <HapticPressable
                   key="add"
                   onPress={() => onPick(room)}
@@ -196,9 +201,11 @@ export function FeedbackMediaField({
           ) : null}
         </View>
       ) : null}
+      {readOnly ? null : (
       <Text style={[styles.sub, { color: c.muted }]}>
         Jusqu’à {FEEDBACK_MEDIA_MAX} photos ou vidéos de {FEEDBACK_VIDEO_MAX_SECONDS} s max. Conservées 6 mois.
       </Text>
+      )}
       {error || viewError ? (
         <Text accessibilityRole="alert" style={[styles.sub, { color: c.danger }]}>
           {error || viewError}

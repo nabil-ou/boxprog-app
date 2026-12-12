@@ -8,9 +8,11 @@ import { useBrand } from '@/providers/BoxProvider';
 export function PrSearch({
   value,
   onChangeText,
+  placeholder = 'Rechercher un mouvement',
 }: {
   value: string;
   onChangeText: (v: string) => void;
+  placeholder?: string;
 }) {
   const c = useBrand();
 
@@ -20,7 +22,7 @@ export function PrSearch({
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder="Rechercher un mouvement"
+        placeholder={placeholder}
         placeholderTextColor={c.muted}
         style={[styles.input, { color: c.text }]}
         autoCorrect={false}

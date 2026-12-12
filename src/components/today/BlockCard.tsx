@@ -11,7 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { HapticPressable } from '@/components/HapticPressable';
 import Animated, {
@@ -184,6 +184,8 @@ export function BlockCard({
   onScores,
   preview = false,
   focus,
+  records,
+  actions,
 }: {
   block: Block;
   memberLevel: Level;
@@ -198,11 +200,16 @@ export function BlockCard({
   preview?: boolean;
   /** Chaque nouvelle demande ouvre le bloc `id` et replie les autres. */
   focus?: { id: string } | null;
+  /** PR qui calculent les charges `@mouvement:70%`. Par défaut ceux de l’utilisateur ; `{}` laisse le pourcentage. */
+  records?: Record<string, number>;
+  /** Remplace les boutons Noter / scores en bas du bloc (ex. note de coaching côté staff). */
+  actions?: ReactNode;
 }) {
   const c = useBrand();
   const copy = mix(c.text, c.muted, 0.5);
   const subtitle = blockSubtitle(block);
-  const { bestByMovement } = usePersonalRecords();
+  const { bestByMovement: myRecords } = usePersonalRecords();
+  const bestByMovement = records ?? myRecords;
   const { setWodBrief } = useChronoConfig();
   const versions = singleLevelKind(block.kind)
     ? [
@@ -234,7 +241,7 @@ export function BlockCard({
   // Pas de média dans un aperçu : il vit déjà dans une Modal, on n'en ouvre pas une autre.
   const mediaN = preview ? 0 : (block.media_ids?.length ?? 0);
   const [showMedia, setShowMedia] = useState(false);
-  const hasDetails = Boolean(plain || sections.length || tip || canNote || mediaN);
+  const hasDetails = Boolean(plain || sections.length || tip || canNote || mediaN || actions);
   const [open, setOpen] = useState(true);
   const [phase, setPhase] = useState<"idle" | "animating">("idle");
   const measured = useSharedValue(0);
@@ -418,7 +425,7 @@ export function BlockCard({
           </HapticPressable>
         ) : null}
 
-        {canNote ? (
+        {actions ? <View style={styles.actions}>{actions}</View> : canNote ? (
           <View style={styles.actions}>
             <HapticPressable
               onPress={onNote}

@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
+import { router, type Href } from 'expo-router';
+import { CalendarDays, ClipboardList, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 
@@ -13,7 +13,12 @@ import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 const STAFF_ROLES = new Set<Role>(['owner', 'admin', 'coach']);
 const MENU_WIDTH = 200;
 
-/** Logo de la box dans les bandeaux. Pour le staff, il ouvre un petit menu (Planning). */
+const ENTRIES: { label: string; icon: LucideIcon; href: Href }[] = [
+  { label: 'Planning', icon: CalendarDays, href: '/(tabs)/planning' },
+  { label: 'Coaching', icon: ClipboardList, href: '/coaching' },
+];
+
+/** Logo de la box dans les bandeaux. Pour le staff, il ouvre un petit menu (Planning, Coaching). */
 export function BoxLogoButton() {
   const box = useActiveBox();
   const c = useBrand();
@@ -36,9 +41,9 @@ export function BoxLogoButton() {
     triggerRef.current?.measureInWindow((x, y, _w, h) => setAnchor({ x, y: y + h + Spacing.XS }));
   };
   const close = () => setAnchor(null);
-  const go = () => {
+  const go = (href: Href) => {
     close();
-    router.push('/(tabs)/planning');
+    router.push(href);
   };
 
   return (
@@ -63,16 +68,19 @@ export function BoxLogoButton() {
                 styles.menu,
                 { top: anchor.y, left: anchor.x, backgroundColor: c.surface, borderColor: c.border },
               ]}>
-              <HapticPressable
-                accessibilityRole="button"
-                onPress={go}
-                style={({ pressed }) => [
-                  styles.row,
-                  { backgroundColor: pressed ? c.raised : 'transparent', opacity: pressed ? 0.9 : 1 },
-                ]}>
-                <AppIcon icon={CalendarDays} size={18} color={c.link} />
-                <Text style={[styles.name, { color: c.text }]}>Planning</Text>
-              </HapticPressable>
+              {ENTRIES.map((entry) => (
+                <HapticPressable
+                  key={entry.label}
+                  accessibilityRole="button"
+                  onPress={() => go(entry.href)}
+                  style={({ pressed }) => [
+                    styles.row,
+                    { backgroundColor: pressed ? c.raised : 'transparent', opacity: pressed ? 0.9 : 1 },
+                  ]}>
+                  <AppIcon icon={entry.icon} size={18} color={c.link} />
+                  <Text style={[styles.name, { color: c.text }]}>{entry.label}</Text>
+                </HapticPressable>
+              ))}
             </View>
           ) : null}
         </View>
