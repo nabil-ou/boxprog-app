@@ -1,4 +1,4 @@
-import { CirclePlus, Lock, Pencil, type LucideIcon } from 'lucide-react-native';
+import { Lock, Pencil, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -96,7 +96,7 @@ export function BlockNote({
         </View>
       ) : null}
       <ActionButton
-        icon={value ? Pencil : CirclePlus}
+        icon={Pencil}
         label={value ? 'Modifier la note' : 'Note de coaching'}
         onPress={() => setDraft(value)}
       />
