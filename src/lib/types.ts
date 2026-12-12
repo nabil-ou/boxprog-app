@@ -68,6 +68,22 @@ export interface Track {
   cycle_mode?: CycleMode;
   /** false : simple type de cours du planning, sans programmation (absent avant la migration course_types). */
   programmed?: boolean;
+  /** Coaching perso : fin prévue et fin à la main (absents avant la migration coaching_lifecycle). */
+  coaching_ends_on?: string | null;
+  coaching_paused_on?: string | null;
+  coaching_resume_on?: string | null;
+  coaching_ended_at?: string | null;
+}
+
+/**
+ * Coaching perso terminé (à la main, ou après sa date de fin) : l'adhérent garde ses anciennes séances
+ * mais retombe sur la programmation générale. Une pause sans date de reprise repousse la fin.
+ */
+export function coachingEnded(t: Track, today: string): boolean {
+  if (!t.member_id) return false;
+  if (t.coaching_ended_at) return true;
+  const openPause = !!t.coaching_paused_on && !t.coaching_resume_on && t.coaching_paused_on <= today;
+  return !!t.coaching_ends_on && !openPause && t.coaching_ends_on < today;
 }
 
 export interface WorkoutDay {

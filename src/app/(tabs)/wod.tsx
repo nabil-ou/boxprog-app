@@ -14,7 +14,7 @@ import { readStoredTrackId, storeTrackId, useTracks } from '@/hooks/useTracks';
 import { useWeek } from '@/hooks/useWeek';
 import { mondayOf, todayIso } from '@/lib/dates';
 import { Spacing, textStyles } from '@/lib/theme';
-import { boxLevel, feedbackOn, type Block, type Track } from '@/lib/types';
+import { boxLevel, coachingEnded, feedbackOn, type Block, type Track } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 import { useChronoConfig } from '@/providers/ChronoProvider';
@@ -24,7 +24,8 @@ function resolveTrack(tracks: Track[] | null, selectedId: string | null, boxId: 
   if (!tracks?.length) return null;
   const chosen = selectedId ? tracks.find((t) => t.id === selectedId) : undefined;
   if (chosen) return chosen;
-  const personal = tracks.find((t) => t.member_id);
+  // Coaching terminé : sa piste reste dans le sélecteur (historique) mais n'est plus choisie d'office.
+  const personal = tracks.find((t) => t.member_id && !coachingEnded(t, todayIso()));
   if (personal) return personal;
   const stored = readStoredTrackId(boxId);
   return tracks.find((t) => t.id === stored) ?? tracks.find((t) => t.is_default) ?? tracks[0];

@@ -34,6 +34,10 @@ export interface CoachingClient {
   feedbacks_7d: number;
   last_feedback_at: string | null;
   last_score_at: string | null;
+  /** Client hors box, sans compte : il se suit depuis le site. */
+  external?: boolean;
+  /** Cycle de vie (migration coaching_lifecycle) : 'upcoming' | 'active' | 'paused' | 'ended'. */
+  coaching_status?: 'upcoming' | 'active' | 'paused' | 'ended';
 }
 
 /** Membre tel que le renvoie la RPC box_members (champs utiles ici). */
@@ -48,11 +52,14 @@ export interface BoxMember {
   sex: 'F' | 'H' | null;
 }
 
-/** Adhérents coachés que l'utilisateur peut programmer. null si la migration n'est pas appliquée. */
+/**
+ * Adhérents coachés que l'utilisateur peut programmer. null si la migration n'est pas appliquée.
+ * Les clients hors box (sans compte) et les coachings terminés restent sur le site.
+ */
 export async function loadCoachingClients(boxId: string): Promise<CoachingClient[] | null> {
   const { data, error } = await supabase.rpc('coaching_clients', { p_box: boxId });
   if (error) return null;
-  return (data as CoachingClient[]) || [];
+  return ((data as CoachingClient[]) || []).filter((c) => !c.external && c.coaching_status !== 'ended');
 }
 
 /** Retours récents d'abord, puis par nom. */

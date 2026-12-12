@@ -116,6 +116,7 @@ export default function CoachingScreen() {
                         {name}
                       </Text>
                       <Text style={[styles.sub, { color: c.muted }]} numberOfLines={1}>
+                        {x.coaching_status === 'paused' ? 'En pause · ' : ''}
                         {x.last_day ? `Programmé jusqu’au ${shortDate(x.last_day)}` : 'Rien de programmé'}
                       </Text>
                     </View>
