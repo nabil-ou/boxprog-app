@@ -101,7 +101,23 @@ export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
 
             const onPress = () => {
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+              if (focused || event.defaultPrevented) return;
+              // La barre n’est visible que sur la page d’accueil d’un onglet : un onglet resté sur une
+              // sous-page (chrono préréglé ouvert depuis un bloc WOD, puis retour au WOD…) rouvre son accueil.
+              const nested = route.state;
+              const top = nested?.routes[nested.index ?? nested.routes.length - 1];
+              if (nested?.key && top && top.name !== 'index') {
+                navigation.dispatch({
+                  type: 'RESET',
+                  payload: { index: 0, routes: [{ name: 'index' }] },
+                  target: nested.key,
+                });
+                // Sans les paramètres de la navigation imbriquée (ex. { screen: 'setup' }),
+                // qui renverraient sur la sous-page.
+                navigation.navigate(route.name);
+                return;
+              }
+              navigation.navigate(route.name, route.params);
             };
             const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
 
