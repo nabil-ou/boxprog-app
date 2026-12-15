@@ -24,7 +24,7 @@ import { dayNum, parse } from '@/lib/dates';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
-/** Espace Coaching : les adhérents suivis en programmation perso que l'on peut programmer. */
+/** Espace Coaching : les clients suivis en programmation perso que l'on peut programmer, adhérents et hors box. */
 export default function CoachingScreen() {
   const c = useBrand();
   const box = useActiveBox();
@@ -116,6 +116,7 @@ export default function CoachingScreen() {
                         {name}
                       </Text>
                       <Text style={[styles.sub, { color: c.muted }]} numberOfLines={1}>
+                        {x.external ? 'Hors box · ' : ''}
                         {x.coaching_status === 'paused' ? 'En pause · ' : ''}
                         {x.last_day ? `Programmé jusqu’au ${shortDate(x.last_day)}` : 'Rien de programmé'}
                       </Text>

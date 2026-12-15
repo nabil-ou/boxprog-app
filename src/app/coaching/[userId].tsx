@@ -19,13 +19,12 @@ import {
   isStaff,
   loadBlockNotes,
   loadBlockResults,
-  loadBoxMember,
+  loadCoachee,
   loadLastFeedback,
   loadPersonalTrack,
   loadTrackDays,
-  memberName,
   type BlockResult as Result,
-  type BoxMember,
+  type Coachee,
   type LastFeedback,
 } from '@/lib/coaching';
 import { addDays, fmtDateTime, longDate, mondayOf, todayIso } from '@/lib/dates';
@@ -41,7 +40,10 @@ function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** Espace d'un adhérent coaché : sa programmation perso, ses retours dans chaque bloc et les notes de coaching. */
+/**
+ * Espace d'un client coaché : sa programmation perso, ses retours dans chaque bloc et les notes de coaching.
+ * Un client hors box n'a pas de compte : ni retours ni profil, mais le coach suit sa séance et prend ses notes ici.
+ */
 export default function CoachingClientScreen() {
   const { userId: rawId } = useLocalSearchParams<{ userId: string }>();
   const userId = param(rawId) ?? '';
@@ -52,7 +54,7 @@ export default function CoachingClientScreen() {
   const admin = isAdmin(box.my_role);
   const today = todayIso();
 
-  const [member, setMember] = useState<BoxMember | null | undefined>(undefined);
+  const [member, setMember] = useState<Coachee | null | undefined>(undefined);
   const [track, setTrack] = useState<Track | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [last, setLast] = useState<LastFeedback | null>(null);
@@ -66,11 +68,11 @@ export default function CoachingClientScreen() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [m, t] = await Promise.all([loadBoxMember(box.id, userId), loadPersonalTrack(box.id, userId)]);
+      const [m, t] = await Promise.all([loadCoachee(box.id, userId), loadPersonalTrack(box.id, userId)]);
       setMember(m);
       setTrack(t);
-      // Secondaire : sans lui, la fiche reste utilisable.
-      loadLastFeedback(box.id, userId).then(setLast, () => setLast(null));
+      // Secondaire : sans lui, la fiche reste utilisable. Un client hors box ne laisse pas de retour.
+      if (m && !m.external) loadLastFeedback(box.id, userId).then(setLast, () => setLast(null));
     } catch (e) {
       setError(errMsg(e));
       setMember(null);
@@ -82,7 +84,7 @@ export default function CoachingClientScreen() {
     if (staff && userId) void load();
   }, [staff, userId, load]);
 
-  const name = member ? memberName(member) : '';
+  const name = member?.name ?? '';
   const loading = member === undefined || track === undefined;
 
   const ready = !loading && member && track;
@@ -156,11 +158,29 @@ export default function CoachingClientScreen() {
   );
 }
 
-function MemberRow({ member }: { member: BoxMember }) {
+function MemberRow({ member }: { member: Coachee }) {
   const c = useBrand();
   const box = useActiveBox();
-  const name = memberName(member);
+  const name = member.name;
   const category = member.sex === 'F' ? 'Femmes' : member.sex === 'H' ? 'Hommes' : 'Catégorie non précisée';
+  if (member.external) {
+    // Pas de compte, donc pas de profil à ouvrir.
+    return (
+      <View style={[styles.member, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Avatar name={name} uri={null} size={48} />
+        <View style={styles.memberText}>
+          <Text style={[styles.eyebrow, { color: c.muted }]}>COACHING PERSO · HORS BOX</Text>
+          <Text style={[styles.memberName, { color: c.text }]} numberOfLines={1}>
+            {name}
+          </Text>
+          <Text style={[styles.meta, { color: c.muted }]}>
+            {boxLevel(box, member.default_level)} · {category}
+          </Text>
+          <Text style={[styles.meta, { color: c.muted }]}>Pas d’accès à l’app</Text>
+        </View>
+      </View>
+    );
+  }
   return (
     <HapticPressable
       accessibilityRole="button"
@@ -196,7 +216,7 @@ function TrackDay({
   onViewImage,
 }: {
   track: Track;
-  member: BoxMember;
+  member: Coachee;
   day: string;
   today: string;
   onViewImage: (uri: string) => void;
@@ -217,7 +237,10 @@ function TrackDay({
     loadTrackDays(box.id, track.id, monday, addDays(monday, 6))
       .then(async (days) => {
         const ids = days.flatMap((d) => d.blocks.map((b) => b.id));
-        const [n, r] = await Promise.all([loadBlockNotes(track.id, ids), loadBlockResults(member.user_id, ids)]);
+        const [n, r] = await Promise.all([
+          loadBlockNotes(track.id, ids),
+          member.external ? new Map<string, Result>() : loadBlockResults(member.user_id, ids),
+        ]);
         if (!live) return;
         setNotes(n);
         setResults(r);
@@ -231,12 +254,12 @@ function TrackDay({
     return () => {
       live = false;
     };
-  }, [box.id, track.id, member.user_id, monday]);
+  }, [box.id, track.id, member.user_id, member.external, monday]);
 
   const current = useMemo(() => week?.find((d) => d.day === day) ?? null, [week, day]);
   const blocks = current?.blocks ?? [];
   const level = boxLevel(box, member.default_level);
-  const firstName = memberName(member).split(/\s+/)[0];
+  const firstName = member.name.split(/\s+/)[0];
 
   const status = !current?.blocks.length
     ? null
@@ -291,6 +314,7 @@ function TrackDay({
                   {notes ? (
                     <BlockNote
                       blockId={b.id}
+                      name={firstName}
                       value={notes.get(b.id) ?? ''}
                       onSaved={(body) =>
                         setNotes((m) => {

@@ -12,15 +12,18 @@ import { useBrand } from '@/providers/BoxProvider';
 
 /**
  * Note de coaching d'un bloc de la programmation perso, en bas de la carte du bloc (à la place du bouton
- * « Noter » des adhérents). Privée : l'adhérent ne la voit pas.
+ * « Noter » des adhérents). Privée : le client coaché ne la voit pas.
  */
 export function BlockNote({
   blockId,
   value,
+  name,
   onSaved,
 }: {
   blockId: string;
   value: string;
+  /** Prénom du client coaché, adhérent ou hors box. */
+  name: string;
   onSaved: (body: string) => void;
 }) {
   const c = useBrand();
@@ -48,7 +51,7 @@ export function BlockNote({
       <View style={styles.wrap}>
         <View style={styles.labelRow}>
           <AppIcon icon={Lock} size={12} color={c.muted} />
-          <Text style={[styles.label, { color: c.muted }]}>Note de coaching · l’adhérent ne la voit pas</Text>
+          <Text style={[styles.label, { color: c.muted }]}>Note de coaching · {name} ne la voit pas</Text>
         </View>
         <TextInput
           value={draft}

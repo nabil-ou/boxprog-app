@@ -53,13 +53,13 @@ export interface BoxMember {
 }
 
 /**
- * Adhérents coachés que l'utilisateur peut programmer. null si la migration n'est pas appliquée.
- * Les clients hors box (sans compte) et les coachings terminés restent sur le site.
+ * Clients coachés que l'utilisateur peut programmer, adhérents et clients hors box (sans compte : le coach
+ * les suit ici pendant la séance). null si la migration n'est pas appliquée. Les coachings terminés restent sur le site.
  */
 export async function loadCoachingClients(boxId: string): Promise<CoachingClient[] | null> {
   const { data, error } = await supabase.rpc('coaching_clients', { p_box: boxId });
   if (error) return null;
-  return ((data as CoachingClient[]) || []).filter((c) => !c.external && c.coaching_status !== 'ended');
+  return ((data as CoachingClient[]) || []).filter((c) => c.coaching_status !== 'ended');
 }
 
 /** Retours récents d'abord, puis par nom. */
@@ -70,6 +70,57 @@ export async function loadBoxMember(boxId: string, userId: string): Promise<BoxM
   const { data, error } = await supabase.rpc('box_members', { p_box: boxId, p_user: userId });
   if (error) throw error;
   return (data as BoxMember[] | null)?.[0] ?? null;
+}
+
+/**
+ * Personne suivie en coaching perso : un adhérent, ou un client hors box (fiche coaching_externals, sans compte
+ * ni accès à l'app). Pour un client hors box, user_id est l'id de sa fiche, qui est aussi le member_id de sa piste.
+ */
+export interface Coachee {
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  default_level: Level;
+  sex: 'F' | 'H' | null;
+  external: boolean;
+}
+
+const LEVELS: Level[] = ['Elite', 'RX', 'Inter', 'Scaled'];
+/** La fiche hors box accepte encore l'ancien « Débutant » : il correspond à Scaled. */
+const asLevel = (l: string | null): Level => (LEVELS.includes(l as Level) ? (l as Level) : l ? 'Scaled' : 'RX');
+
+/** L'adhérent ou le client hors box suivi sous cet id. null : ni l'un ni l'autre (parti de la box, fiche supprimée). */
+export async function loadCoachee(boxId: string, userId: string): Promise<Coachee | null> {
+  const [member, ext] = await Promise.all([
+    loadBoxMember(boxId, userId),
+    // Sans la migration des clients hors box, la table n'existe pas : seuls les adhérents se suivent.
+    supabase
+      .from('coaching_externals')
+      .select('id, first_name, last_name, sex, default_level')
+      .eq('box_id', boxId)
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data, error }) => (error ? null : data)),
+  ]);
+  if (member) {
+    return {
+      user_id: member.user_id,
+      name: memberName(member),
+      avatar_url: member.avatar_url,
+      default_level: member.default_level,
+      sex: member.sex,
+      external: false,
+    };
+  }
+  if (!ext) return null;
+  return {
+    user_id: ext.id as string,
+    name: `${ext.first_name} ${ext.last_name ?? ''}`.trim(),
+    avatar_url: null,
+    default_level: asLevel(ext.default_level as string | null),
+    sex: (ext.sex as 'F' | 'H' | null) ?? null,
+    external: true,
+  };
 }
 
 /** Programmation perso de l'adhérent, si l'utilisateur y a accès. */
