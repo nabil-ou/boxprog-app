@@ -21,7 +21,7 @@ import {
   type CoachingClient,
 } from '@/lib/coaching';
 import { dayNum, parse } from '@/lib/dates';
-import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
+import { BorderRadius, FontSize, FontWeight, Spacing, font, tint } from '@/lib/theme';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 /** Espace Coaching : les clients suivis en programmation perso que l'on peut programmer, adhérents et hors box. */
@@ -112,11 +112,17 @@ export default function CoachingScreen() {
                     ]}>
                     <Avatar name={name} uri={x.avatar_url} size={40} />
                     <View style={styles.cardText}>
-                      <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                        {name}
-                      </Text>
+                      <View style={styles.nameRow}>
+                        <Text style={[styles.name, styles.nameText, { color: c.text }]} numberOfLines={1}>
+                          {name}
+                        </Text>
+                        {x.external ? (
+                          <View style={[styles.tag, { backgroundColor: tint(c.muted, 0.88, c.background) }]}>
+                            <Text style={[styles.tagText, { color: c.muted }]}>Hors box</Text>
+                          </View>
+                        ) : null}
+                      </View>
                       <Text style={[styles.sub, { color: c.muted }]} numberOfLines={1}>
-                        {x.external ? 'Hors box · ' : ''}
                         {x.coaching_status === 'paused' ? 'En pause · ' : ''}
                         {x.last_day ? `Programmé jusqu’au ${shortDate(x.last_day)}` : 'Rien de programmé'}
                       </Text>
@@ -189,6 +195,24 @@ const styles = StyleSheet.create({
     fontFamily: font.semibold,
     fontSize: 12,
     fontWeight: FontWeight.SEMI_BOLD,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.XS,
+  },
+  nameText: {
+    flexShrink: 1,
+  },
+  tag: {
+    paddingHorizontal: Spacing.XS,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.FULL,
+  },
+  tagText: {
+    fontFamily: font.medium,
+    fontSize: 11,
+    fontWeight: FontWeight.MEDIUM,
   },
   name: {
     fontFamily: font.semibold,
