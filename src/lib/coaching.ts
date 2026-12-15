@@ -167,7 +167,7 @@ export async function saveBlockNote(blockId: string, draft: string) {
 /** Ce que l'adhérent a laissé sur un bloc : son retour et son score. */
 export interface BlockResult {
   feedback: Feedback | null;
-  score: { level: Level; value: number } | null;
+  score: { level: Level; value: number; is_private: boolean } | null;
 }
 
 /** Retours et scores de l'adhérent sur les blocs donnés (l'équipe les lit sur les blocs qu'elle voit). */
@@ -176,7 +176,7 @@ export async function loadBlockResults(userId: string, blockIds: string[]): Prom
   if (!blockIds.length) return out;
   const [f, s] = await Promise.all([
     supabase.from('feedbacks').select(FEEDBACK_COLUMNS).eq('user_id', userId).in('block_id', blockIds),
-    supabase.from('scores').select('block_id, level, value').eq('user_id', userId).in('block_id', blockIds),
+    supabase.from('scores').select('block_id, level, value, is_private').eq('user_id', userId).in('block_id', blockIds),
   ]);
   if (f.error) throw f.error;
   if (s.error) throw s.error;
@@ -184,7 +184,7 @@ export async function loadBlockResults(userId: string, blockIds: string[]): Prom
   for (const r of (f.data || []) as Feedback[]) out.set(r.block_id, { ...at(r.block_id), feedback: r });
   for (const r of s.data || []) {
     const id = r.block_id as string;
-    out.set(id, { ...at(id), score: { level: r.level as Level, value: r.value as number } });
+    out.set(id, { ...at(id), score: { level: r.level as Level, value: r.value as number, is_private: Boolean(r.is_private) } });
   }
   return out;
 }

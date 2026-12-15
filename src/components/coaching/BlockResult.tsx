@@ -29,7 +29,10 @@ export function BlockResult({
   const c = useBrand();
   const { feedback, score } = result;
   const media = sortMedia(feedback?.media);
-  const shownScore = score && scoreType ? `${showScore(scoreType, score.value)} · ${score.level}` : null;
+  const shownScore =
+    score && scoreType
+      ? `${showScore(scoreType, score.value)} · ${score.level}${score.is_private ? ' · privé' : ''}`
+      : null;
   if (!feedback && !shownScore) return null;
 
   return (

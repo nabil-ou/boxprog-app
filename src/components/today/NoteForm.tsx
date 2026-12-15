@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
@@ -63,6 +63,7 @@ export function NoteForm({
   const [level, setLevel] = useState<Level>(boxLevel(box, mineScore?.level ?? initialLevel));
   const [a, setA] = useState('');
   const [b, setB] = useState('');
+  const [isPrivate, setIsPrivate] = useState(Boolean(mineScore?.is_private));
   const [body, setBody] = useState(mineFeedback?.body || '');
   const [fb, setFb] = useState(mineFeedback);
   const [busy, setBusy] = useState(false);
@@ -81,6 +82,7 @@ export function NoteForm({
     setA(String(x));
     setB(t === 'load' ? '' : String(y));
     setLevel(boxLevel({ elite_level: eliteLevel }, mineScore.level));
+    setIsPrivate(Boolean(mineScore.is_private));
   }, [mineScore, t, eliteLevel]);
 
   useEffect(() => {
@@ -106,18 +108,23 @@ export function NoteForm({
       return;
     }
 
-    if (scored) {
-      scoreValue = encodeScore(t, +a || 0, +b || 0);
-      if (!scoreValue) {
-        setError('Entre un score avant de valider');
-        return;
-      }
-    } else if (withFeedback && !text) {
-      setError('Écris ton retour avant de valider');
+    // Le score est facultatif : on peut n'envoyer qu'un retour. Vider le score déjà enregistré
+    // le retire (et retire le résultat du leaderboard).
+    if (scored) scoreValue = encodeScore(t, +a || 0, +b || 0);
+    const saveScore = scored && scoreValue > 0;
+    const dropScore = scored && !scoreValue && Boolean(mineScore);
+    const saveFeedback = withFeedback && Boolean(text);
+
+    if (!saveScore && !dropScore && !saveFeedback) {
+      setError(
+        scored && withFeedback
+          ? 'Entre un score ou écris ton retour avant de valider'
+          : scored
+            ? 'Entre un score avant de valider'
+            : 'Écris ton retour avant de valider',
+      );
       return;
     }
-
-    if (!scored && !withFeedback) return;
 
     setBusy(true);
     setError(null);
@@ -126,10 +133,22 @@ export function NoteForm({
     let nextScore: ScoreRow | undefined;
     let nextFeedback: Feedback | null | undefined;
 
-    if (scored) {
+    if (dropScore) {
+      const { error: delErr } = await supabase.from('scores').delete().eq('id', mineScore!.id);
+      if (delErr) {
+        setBusy(false);
+        setError(errMsg(delErr));
+        return;
+      }
+    }
+
+    if (saveScore) {
       const { error: scoreErr } = await supabase
         .from('scores')
-        .upsert({ block_id: block.id, user_id: uid, level, value: scoreValue }, { onConflict: 'block_id,user_id' });
+        .upsert(
+          { block_id: block.id, user_id: uid, level, value: scoreValue, is_private: isPrivate },
+          { onConflict: 'block_id,user_id' },
+        );
       if (scoreErr) {
         setBusy(false);
         setError(errMsg(scoreErr));
@@ -141,12 +160,13 @@ export function NoteForm({
         user_id: uid,
         level,
         value: scoreValue,
+        is_private: isPrivate,
         membership: mineScore?.membership ?? null,
         bumps: mineScore?.bumps ?? [],
       };
     }
 
-    if (withFeedback && text) {
+    if (saveFeedback) {
       const { data, error: fbErr } = await supabase
         .from('feedbacks')
         .upsert({ block_id: block.id, user_id: uid, body: text }, { onConflict: 'block_id,user_id' })
@@ -235,8 +255,25 @@ export function NoteForm({
               </View>
             ) : null}
           </View>
+          {withFeedback ? (
+            <Text style={[styles.hint, { color: c.muted }]}>
+              {mineScore ? 'Vide les cases pour retirer ton score.' : 'Facultatif : tu peux juste laisser un retour.'}
+            </Text>
+          ) : null}
           <Text style={[styles.eyebrow, { color: c.muted, fontFamily: font.medium }]}>Niveau</Text>
           <LevelChips value={level} onChange={setLevel} />
+          <View style={styles.privateRow}>
+            <Text style={[styles.label, styles.flex, { color: c.secondary, fontFamily: font.medium }]}>
+              Garder mon score privé
+            </Text>
+            <Switch
+              accessibilityLabel="Garder mon score privé"
+              value={isPrivate}
+              onValueChange={setIsPrivate}
+              trackColor={{ false: c.border, true: c.accent }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
         </>
       ) : null}
 
@@ -314,6 +351,11 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  privateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.S,
   },
   eyebrow: {
     fontSize: FontSize.XS,

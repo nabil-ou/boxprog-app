@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Flame } from 'lucide-react-native';
+import { Flame, Lock } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
@@ -29,9 +29,10 @@ export function Leaderboard({
   const t = textStyles(c);
   const [sex, setSex] = useState<'all' | 'F' | 'H'>('all');
   const scoreType = block.score_type;
+  // La base ne renvoie un score privé qu'à son auteur et à l'équipe : il reste hors classement.
   const list = useMemo(() => {
     const filtered = (rows || [])
-      .filter((r) => sex === 'all' || r.membership?.sex === sex)
+      .filter((r) => !r.is_private && (sex === 'all' || r.membership?.sex === sex))
       .map((r) => ({ ...r, level: boxLevel({ elite_level: eliteLevel }, r.level) }));
     const byScore = compareScores(scoreType);
     return filtered.sort((a, b) => {
@@ -50,6 +51,85 @@ export function Leaderboard({
     return map;
   }, [list]);
 
+  const privateRows = useMemo(() => {
+    const byScore = compareScores(scoreType);
+    return (rows || [])
+      .filter((r) => r.is_private && (sex === 'all' || r.membership?.sex === sex))
+      .map((r) => ({ ...r, level: boxLevel({ elite_level: eliteLevel }, r.level) }))
+      .sort((a, b) => (a.user_id === me ? -1 : b.user_id === me ? 1 : 0) || byScore(a, b));
+  }, [rows, sex, scoreType, eliteLevel, me]);
+  const onlyMine = privateRows.every((r) => r.user_id === me);
+
+  const renderRow = (r: ScoreRow, i: number, rank: number | null) => {
+    const isMe = r.user_id === me;
+    const bumped = r.bumps.some((x) => x.user_id === me);
+    const name = r.membership?.display_name || 'Adhérent';
+    return (
+      <View
+        key={r.id}
+        style={[
+          styles.row,
+          i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+          isMe && { backgroundColor: tint(c.primary, 0.94, c.background) },
+        ]}>
+        <HapticPressable
+          accessibilityRole="button"
+          accessibilityLabel={`Voir le profil de ${name}`}
+          onPress={() => router.push(`/adherent/${r.user_id}`)}
+          style={styles.main}>
+          {rank === null ? (
+            <View style={styles.rankIcon} accessibilityLabel="Score privé">
+              <AppIcon icon={Lock} size={14} color={c.muted} />
+            </View>
+          ) : (
+            <Text
+              style={[
+                styles.rank,
+                {
+                  color: rank === 1 ? c.accent : c.muted,
+                  fontFamily: font.semibold,
+                  fontVariant: ['tabular-nums'],
+                },
+              ]}>
+              {rank}
+            </Text>
+          )}
+          <View style={styles.meta}>
+            <View style={styles.nameRow}>
+              <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+                {name}
+                {isMe ? ' (toi)' : ''}
+              </Text>
+              <View style={[styles.tag, { backgroundColor: c.raised }]}>
+                <Text style={[styles.tagText, { color: c.muted }]}>{r.level}</Text>
+              </View>
+            </View>
+          </View>
+          <Text
+            style={[
+              styles.value,
+              { color: c.text, fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
+            ]}>
+            {showScore(scoreType, r.value)}
+          </Text>
+        </HapticPressable>
+        {rank === null ? (
+          <View style={styles.bumpBtn} />
+        ) : isMe ? (
+          <View style={styles.bumpBtn}>
+            <AppIcon icon={Flame} size={14} color={c.muted} />
+            <Text style={[styles.bumpCount, { color: c.muted }]}>{r.bumps.length}</Text>
+          </View>
+        ) : (
+          <HapticPressable onPress={() => onBump(r)} hitSlop={8} style={styles.bumpBtn}>
+            <AppIcon icon={Flame} size={14} color={bumped ? c.accent : c.muted} />
+            <Text style={[styles.bumpCount, { color: bumped ? c.accent : c.muted }]}>{r.bumps.length}</Text>
+          </HapticPressable>
+        )}
+      </View>
+    );
+  };
+
   return (
     <View style={styles.wrap}>
       <ChipGroup
@@ -63,73 +143,30 @@ export function Leaderboard({
       />
       {!rows ? (
         <ActivityIndicator color={c.link} style={{ marginTop: Spacing.L }} />
-      ) : !list.length ? (
-        <Text style={[t.body, styles.empty]}>Aucun score pour l’instant. Sois le premier</Text>
       ) : (
-        <View style={[styles.list, { backgroundColor: c.surface, borderColor: c.border }]}>
-          {list.map((r, i) => {
-            const isMe = r.user_id === me;
-            const bumped = r.bumps.some((x) => x.user_id === me);
-            const name = r.membership?.display_name || 'Adhérent';
-            const rank = ranks.get(r.id) ?? 0;
-            return (
-              <View
-                key={r.id}
-                style={[
-                  styles.row,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-                  isMe && { backgroundColor: tint(c.primary, 0.94, c.background) },
-                ]}>
-                <HapticPressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Voir le profil de ${name}`}
-                  onPress={() => router.push(`/adherent/${r.user_id}`)}
-                  style={styles.main}>
-                  <Text
-                    style={[
-                      styles.rank,
-                      {
-                        color: rank === 1 ? c.accent : c.muted,
-                        fontFamily: font.semibold,
-                        fontVariant: ['tabular-nums'],
-                      },
-                    ]}>
-                    {rank}
-                  </Text>
-                  <View style={styles.meta}>
-                    <View style={styles.nameRow}>
-                      <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                        {name}
-                        {isMe ? ' (toi)' : ''}
-                      </Text>
-                      <View style={[styles.tag, { backgroundColor: c.raised }]}>
-                        <Text style={[styles.tagText, { color: c.muted }]}>{r.level}</Text>
-                      </View>
-                    </View>
-                  </View>
-                  <Text
-                    style={[
-                      styles.value,
-                      { color: c.text, fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
-                    ]}>
-                    {showScore(scoreType, r.value)}
-                  </Text>
-                </HapticPressable>
-                {isMe ? (
-                  <View style={styles.bumpBtn}>
-                    <AppIcon icon={Flame} size={14} color={c.muted} />
-                    <Text style={[styles.bumpCount, { color: c.muted }]}>{r.bumps.length}</Text>
-                  </View>
-                ) : (
-                  <HapticPressable onPress={() => onBump(r)} hitSlop={8} style={styles.bumpBtn}>
-                    <AppIcon icon={Flame} size={14} color={bumped ? c.accent : c.muted} />
-                    <Text style={[styles.bumpCount, { color: bumped ? c.accent : c.muted }]}>{r.bumps.length}</Text>
-                  </HapticPressable>
-                )}
+        <>
+          {list.length ? (
+            <View style={[styles.list, { backgroundColor: c.surface, borderColor: c.border }]}>
+              {list.map((r, i) => renderRow(r, i, ranks.get(r.id) ?? 0))}
+            </View>
+          ) : (
+            <Text style={[t.body, styles.empty]}>
+              {privateRows.length ? 'Aucun score au classement pour l’instant' : 'Aucun score pour l’instant. Sois le premier'}
+            </Text>
+          )}
+          {privateRows.length ? (
+            <View style={styles.privateSection}>
+              <Text style={[styles.privateTitle, { color: c.muted }]}>
+                {onlyMine
+                  ? 'Ton score privé · hors classement, seuls toi et les coachs le voient'
+                  : 'Scores privés · hors classement, seule l’équipe de la box les voit'}
+              </Text>
+              <View style={[styles.list, { backgroundColor: c.surface, borderColor: c.border }]}>
+                {privateRows.map((r, i) => renderRow(r, i, null))}
               </View>
-            );
-          })}
-        </View>
+            </View>
+          ) : null}
+        </>
       )}
     </View>
   );
@@ -161,6 +198,19 @@ const styles = StyleSheet.create({
     gap: Spacing.XS,
     paddingVertical: Spacing.S,
     paddingLeft: Spacing.S,
+  },
+  rankIcon: {
+    width: 28,
+    alignItems: 'center',
+  },
+  privateSection: {
+    gap: Spacing.XS,
+    marginTop: Spacing.S,
+  },
+  privateTitle: {
+    fontFamily: font.medium,
+    fontSize: FontSize.XS,
+    fontWeight: FontWeight.MEDIUM,
   },
   rank: {
     width: 28,

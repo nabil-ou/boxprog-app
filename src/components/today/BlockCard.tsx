@@ -236,7 +236,8 @@ export function BlockCard({
   const withFeedback = feedbackOn(block, box);
   const scored = Boolean(block.score_type);
   const canNote = !preview && (scored || withFeedback);
-  const noteDone = scored ? myScore !== undefined : Boolean(myFeedback);
+  // Un retour sans score compte aussi : le score est facultatif quand le bloc accepte un retour.
+  const noteDone = (scored && myScore !== undefined) || (withFeedback && Boolean(myFeedback));
   const noteLabel = noteDone ? "Consulter" : "Noter";
   // Pas de média dans un aperçu : il vit déjà dans une Modal, on n'en ouvre pas une autre.
   const mediaN = preview ? 0 : (block.media_ids?.length ?? 0);

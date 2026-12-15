@@ -13,7 +13,7 @@ export function useBlockScores(block: Block, boxId: string) {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('scores')
-      .select('id, block_id, user_id, level, value, membership:memberships(display_name, sex), bumps(user_id)')
+      .select('id, block_id, user_id, level, value, is_private, membership:memberships(display_name, sex), bumps(user_id)')
       .eq('block_id', block.id);
     setRows((data as unknown as ScoreRow[]) || []);
   }, [block.id]);

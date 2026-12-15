@@ -165,6 +165,8 @@ export interface ScoreRow {
   user_id: string;
   level: Level;
   value: number;
+  /** Hors classement : seuls l'adhérent et l'équipe de la box le voient. */
+  is_private: boolean;
   membership: { display_name: string; sex: 'F' | 'H' | null } | null;
   bumps: { user_id: string }[];
 }
