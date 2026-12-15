@@ -1,3 +1,4 @@
+import type { Href } from 'expo-router';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { DEFAULT_CONFIG, presetBlock } from '@/lib/chrono/defaults';
@@ -18,6 +19,9 @@ interface ChronoState {
   cfg: ChronoConfig;
   wodBrief: WodBrief | null;
   setWodBrief: (brief: WodBrief | null) => void;
+  /** Page hors des onglets d'où le chrono est lancé (fiche d'un coaché) : il y revient une fois réduit, au lieu du WOD. */
+  home: Href | null;
+  setHome: (home: Href | null) => void;
   sessionName: string;
   setSessionName: (name: string) => void;
   setMode: (mode: ChronoMode) => void;
@@ -87,6 +91,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
   const [sessionName, setSessionName] = useState('');
   const [activeFavId, setActiveFavId] = useState<string | null>(null);
   const [wodBrief, setWodBrief] = useState<WodBrief | null>(null);
+  const [home, setHome] = useState<Href | null>(null);
 
   const commit = useCallback((next: ChronoConfig) => {
     setCfg(next);
@@ -238,6 +243,8 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
       cfg,
       wodBrief,
       setWodBrief,
+      home,
+      setHome,
       sessionName,
       setSessionName,
       setMode,
@@ -256,6 +263,7 @@ export function ChronoProvider({ children }: { children: ReactNode }) {
     [
       cfg,
       wodBrief,
+      home,
       sessionName,
       setMode,
       patch,

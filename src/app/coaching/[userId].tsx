@@ -1,12 +1,13 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, X } from 'lucide-react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { ChevronRight, Timer, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppIcon } from '@/components/AppIcon';
+import { APP_ICON_STROKE, AppIcon } from '@/components/AppIcon';
 import { pageBottomInset } from '@/components/AppTabBar';
 import { Avatar } from '@/components/Avatar';
+import { CHRONO_MINI_BAR_HEIGHT } from '@/components/chrono/ChronoMiniBar';
 import { BlockNote } from '@/components/coaching/BlockNote';
 import { BlockResult } from '@/components/coaching/BlockResult';
 import { CoachingNoteCard } from '@/components/coaching/CoachingNoteCard';
@@ -32,6 +33,8 @@ import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow, tint } from '@/lib/theme';
 import { boxLevel, type Track, type WorkoutDay } from '@/lib/types';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useChronoConfig } from '@/providers/ChronoProvider';
+import { useChronoRun } from '@/providers/ChronoRunProvider';
 
 /** Les charges `@mouvement:70%` restent en pourcentage : les PR du coach ne valent pas pour son client. */
 const NO_RECORDS: Record<string, number> = {};
@@ -53,6 +56,10 @@ export default function CoachingClientScreen() {
   const staff = isStaff(box.my_role);
   const admin = isAdmin(box.my_role);
   const today = todayIso();
+  const { minimized } = useChronoRun();
+  const { setHome } = useChronoConfig();
+  // Le chrono d'un bloc s'ouvre au-dessus de cette fiche, et y revient une fois réduit.
+  const chronoHome = useMemo<Href>(() => ({ pathname: '/coaching/[userId]', params: { userId } }), [userId]);
 
   const [member, setMember] = useState<Coachee | null | undefined>(undefined);
   const [track, setTrack] = useState<Track | null | undefined>(undefined);
@@ -91,7 +98,27 @@ export default function CoachingClientScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title={name || 'Coaching'} back />
+      <PrimaryHeader
+        title={name || 'Coaching'}
+        back
+        right={
+          // Accès direct au chrono, même quand la séance n'en a pas de programmé.
+          <HapticPressable
+            accessibilityRole="button"
+            accessibilityLabel="Ouvrir le chrono"
+            hitSlop={6}
+            onPress={() => {
+              setHome(chronoHome);
+              router.push('/chrono-home');
+            }}
+            style={({ pressed }) => [
+              styles.chronoBtn,
+              { backgroundColor: c.accent, transform: [{ scale: pressed ? 0.94 : 1 }] },
+            ]}>
+            <Timer size={20} color={c.onAccent} strokeWidth={APP_ICON_STROKE} />
+          </HapticPressable>
+        }
+      />
       {ready ? (
         <View style={[styles.scrollerBand, { backgroundColor: c.primary }]}>
           <DateScroller value={day} today={today} onChange={setDay} />
@@ -99,7 +126,13 @@ export default function CoachingClientScreen() {
       ) : null}
 
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: pageBottomInset(insets.bottom) }]}
+        contentContainerStyle={[
+          styles.body,
+          {
+            // Le chrono réduit flotte en bas de la fiche : le dernier bloc doit rester visible au-dessus.
+            paddingBottom: pageBottomInset(insets.bottom) + (minimized ? CHRONO_MINI_BAR_HEIGHT + Spacing.S : 0),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets>
@@ -135,7 +168,14 @@ export default function CoachingClientScreen() {
                 <AppIcon icon={ChevronRight} size={16} color={c.link} />
               </HapticPressable>
             ) : null}
-            <TrackDay track={track} member={member} day={day} today={today} onViewImage={setViewing} />
+            <TrackDay
+              track={track}
+              member={member}
+              day={day}
+              today={today}
+              chronoHome={chronoHome}
+              onViewImage={setViewing}
+            />
           </>
         )}
       </ScrollView>
@@ -213,12 +253,14 @@ function TrackDay({
   member,
   day,
   today,
+  chronoHome,
   onViewImage,
 }: {
   track: Track;
   member: Coachee;
   day: string;
   today: string;
+  chronoHome: Href;
   onViewImage: (uri: string) => void;
 }) {
   const c = useBrand();
@@ -300,6 +342,7 @@ function TrackDay({
             box={box}
             records={NO_RECORDS}
             preview
+            chronoHome={chronoHome}
             actions={
               results.has(b.id) || notes ? (
                 <>
@@ -338,6 +381,19 @@ function TrackDay({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  chronoBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Ombre légère : le bouton se détache du bandeau sans peser.
+    shadowColor: '#000000',
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
+  },
   scrollerBand: {
     paddingTop: Spacing.XS,
   },

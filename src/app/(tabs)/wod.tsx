@@ -43,12 +43,13 @@ export default function WodScreen() {
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [sheetBlock, setSheetBlock] = useState<Block | null>(null);
   const memberLevel = boxLevel(box, box.my_level);
-  const { wodBrief } = useChronoConfig();
+  const { wodBrief, home: chronoHome } = useChronoConfig();
   const { minimized } = useChronoRun();
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const blockY = useRef(new Map<string, number>());
-  const focusId = minimized ? wodBrief?.blockId : undefined;
+  // Un chrono lancé hors des onglets (fiche d'un coaché) ne vise aucun bloc du WOD : ne rien replier.
+  const focusId = minimized && !chronoHome ? wodBrief?.blockId : undefined;
 
   useEffect(() => {
     if (!focusId) return;

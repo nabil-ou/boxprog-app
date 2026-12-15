@@ -14,7 +14,7 @@ import { useChronoRun, useChronoSnap } from '@/providers/ChronoRunProvider';
  * so no system rotation ever happens.
  */
 export default function ChronoRunScreen() {
-  const { wodBrief } = useChronoConfig();
+  const { wodBrief, home } = useChronoConfig();
   const { begin, reset, togglePause, isRunning, setMinimized } = useChronoRun();
   const snap = useChronoSnap();
   const { width, height } = useWindowDimensions();
@@ -39,7 +39,8 @@ export default function ChronoRunScreen() {
   const onMinimize = () => {
     setMinimized(true);
     // navigate would push a WOD screen inside this modal, hiding the mini bar behind it.
-    router.dismissTo('/(tabs)/wod');
+    // A chrono started outside the tabs (a coachee's page) goes back to that page instead of the WOD.
+    router.dismissTo(home ?? '/(tabs)/wod');
   };
 
   const portrait = height > width;

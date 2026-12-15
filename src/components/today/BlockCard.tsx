@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import {
   ChevronDown,
   ChevronRight,
@@ -186,6 +186,7 @@ export function BlockCard({
   focus,
   records,
   actions,
+  chronoHome,
 }: {
   block: Block;
   memberLevel: Level;
@@ -196,7 +197,7 @@ export function BlockCard({
   myFeedback?: Feedback;
   onNote?: () => void;
   onScores?: () => void;
-  /** Lecture seule (dans une Modal) : pas de chrono ni d’actions qui naviguent ou ouvrent une autre Modal. */
+  /** Lecture seule (dans une Modal) : pas de chrono (sauf avec `chronoHome`) ni d’actions qui naviguent ou ouvrent une autre Modal. */
   preview?: boolean;
   /** Chaque nouvelle demande ouvre le bloc `id` et replie les autres. */
   focus?: { id: string } | null;
@@ -204,13 +205,18 @@ export function BlockCard({
   records?: Record<string, number>;
   /** Remplace les boutons Noter / scores en bas du bloc (ex. note de coaching côté staff). */
   actions?: ReactNode;
+  /**
+   * Page hors des onglets qui affiche le bloc (fiche d'un coaché) : le chrono s'y ouvre, même en aperçu,
+   * et son retour comme sa réduction y ramènent au lieu de l'onglet WOD.
+   */
+  chronoHome?: Href;
 }) {
   const c = useBrand();
   const copy = mix(c.text, c.muted, 0.5);
   const subtitle = blockSubtitle(block);
   const { bestByMovement: myRecords } = usePersonalRecords();
   const bestByMovement = records ?? myRecords;
-  const { setWodBrief } = useChronoConfig();
+  const { setWodBrief, setHome } = useChronoConfig();
   const versions = singleLevelKind(block.kind)
     ? [
         {
@@ -328,7 +334,7 @@ export function BlockCard({
                 style={styles.metaTap}>
                 <Text style={[styles.meta, { color: c.text }]}>{subtitle}</Text>
               </HapticPressable>
-              {block.timer_format && !preview ? (
+              {block.timer_format && (!preview || chronoHome) ? (
                 <HapticPressable
                   accessibilityRole="button"
                   accessibilityLabel="Lancer le chrono"
@@ -344,14 +350,17 @@ export function BlockCard({
                       body: plain || shown?.text || "",
                       tip,
                     });
-                    router.push({
-                      pathname: "/(tabs)/chrono/setup",
-                      params: {
-                        ...setupParamsToQuery(mapped),
-                        ...(mapped.mix ? { name: blockTitle(block) } : {}),
-                        returnTo: "wod",
-                      },
-                    });
+                    setHome(chronoHome ?? null);
+                    const setup = {
+                      ...setupParamsToQuery(mapped),
+                      ...(mapped.mix ? { name: blockTitle(block) } : {}),
+                    };
+                    if (chronoHome) router.push({ pathname: "/chrono-setup", params: setup });
+                    else
+                      router.push({
+                        pathname: "/(tabs)/chrono/setup",
+                        params: { ...setup, returnTo: "wod" },
+                      });
                   }}
                   style={({ pressed }) => [
                     styles.timerBtn,

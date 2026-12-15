@@ -195,6 +195,8 @@ function RootStack() {
           <Stack.Screen name="communications" />
           <Stack.Screen name="reservations" />
 
+          <Stack.Screen name="chrono-home" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="chrono-setup" options={{ animation: "slide_from_right" }} />
           <Stack.Screen
             name="chrono-run"
             options={{

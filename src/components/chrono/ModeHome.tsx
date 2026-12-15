@@ -4,7 +4,7 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { APP_ICON_STROKE, AppIcon } from "@/components/AppIcon";
-import { tabBarInset } from "@/components/AppTabBar";
+import { pageBottomInset, tabBarInset } from "@/components/AppTabBar";
 import { PrimaryHeader } from "@/components/PrimaryHeader";
 import { HOME_FORMATS, mixTotalSeconds } from "@/lib/chrono/defaults";
 import { fmt } from "@/lib/chrono/format";
@@ -32,12 +32,15 @@ export function ModeHome({
   favorites,
   onOpenFavorite,
   onDeleteFavorite,
+  onBack,
 }: {
   onSelect: (format: HomeFormat) => void;
   onCreate: () => void;
   favorites: MixFavorite[];
   onOpenFavorite: (id: string) => void;
   onDeleteFavorite: (id: string) => void;
+  /** Ouvert hors des onglets (fiche d'un coaché) : bouton retour au lieu du logo, et pas de barre d'onglets en bas. */
+  onBack?: () => void;
 }) {
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -57,7 +60,8 @@ export function ModeHome({
     <View style={[styles.root, { backgroundColor: c.background }]}>
       <PrimaryHeader
         title="Chrono"
-        logo
+        logo={!onBack}
+        back={onBack}
         right={
           <Timer size={22} color={c.accent} strokeWidth={APP_ICON_STROKE} />
         }
@@ -66,7 +70,7 @@ export function ModeHome({
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: tabBarInset(insets.bottom) },
+          { paddingBottom: onBack ? pageBottomInset(insets.bottom) : tabBarInset(insets.bottom) },
         ]}
         showsVerticalScrollIndicator={false}
       >
