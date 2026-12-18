@@ -1,4 +1,4 @@
-import { Check, Clock, UserPlus, X } from 'lucide-react-native';
+import { Check, Clock, Tv, UserPlus, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -37,9 +37,12 @@ const SUCCESS = '#16A34A';
 export function SessionRosterSheet({
   session,
   onClose,
+  onTv,
 }: {
   session: Session;
   onClose: () => void;
+  /** Bouton TV de l'en-tête : ouvre la télécommande de l'écran de la salle pour ce cours. */
+  onTv?: () => void;
 }) {
   const c = useBrand();
   const t = textStyles(c);
@@ -146,6 +149,17 @@ export function SessionRosterSheet({
                 <Text style={[styles.title, { color: c.text }]}>{session.type}</Text>
                 <Text style={[t.body, { color: c.muted }]}>{longDate(session.day)}</Text>
               </View>
+              {onTv ? (
+                <HapticPressable
+                  onPress={onTv}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Afficher ce cours sur l’écran TV"
+                  style={[styles.tvBtn, softShadow, { backgroundColor: c.primary }]}>
+                  <AppIcon icon={Tv} size={16} color={c.onPrimary} />
+                  <Text style={[styles.tvLabel, { color: c.onPrimary }]}>TV</Text>
+                </HapticPressable>
+              ) : null}
               <HapticPressable
                 onPress={close}
                 hitSlop={12}
@@ -443,6 +457,20 @@ const styles = StyleSheet.create({
     fontSize: FontSize.XXL,
     fontWeight: FontWeight.SEMI_BOLD,
     letterSpacing: -0.5,
+  },
+  tvBtn: {
+    height: 36,
+    paddingHorizontal: Spacing.S,
+    borderRadius: BorderRadius.FULL,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tvLabel: {
+    fontFamily: font.semibold,
+    fontSize: FontSize.XS,
+    fontWeight: FontWeight.SEMI_BOLD,
+    letterSpacing: 0.6,
   },
   closeBtn: {
     width: 36,

@@ -208,6 +208,7 @@ function RootStack() {
           />
           <Stack.Screen name="adherent" />
           <Stack.Screen name="coaching" />
+          <Stack.Screen name="tv" />
           <Stack.Screen
             name="scores/[blockId]"
             options={{

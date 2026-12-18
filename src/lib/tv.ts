@@ -1,0 +1,335 @@
+/**
+ * Télécommande de l'écran TV de la salle (site : <box>/tv). Les écrans sont appairés par un code à 4 chiffres,
+ * puis pilotés par les RPC tv_* : cours et slide affichés, timer (à l'heure du serveur).
+ *
+ * Le calcul du timer (seedTimerPlan, expandMix, tvClock) est le portage à l'identique de src/lib/chrono.ts et
+ * src/lib/tv.ts du site : la télécommande affiche le même temps que la TV. Garder les deux en phase.
+ */
+import { errMsg, supabase } from '@/lib/supabase';
+import type { MixBlock } from '@/lib/chrono/types';
+import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
+
+const MIGRATION = 'Écran TV pas encore activé sur la box (migration 20270117090000_tv_screens.sql).';
+
+/** Fonction tv_* introuvable : la migration n'est pas appliquée. Sinon le message du serveur. */
+function tvError(e: { message: string }): Error {
+  return new Error(/tv_/.test(e.message) && /schema cache|Could not find the function/i.test(e.message) ? MIGRATION : errMsg(e));
+}
+
+// ── Données ─────────────────────────────────────────────────────────────────
+
+export interface TvScreen {
+  id: string;
+  name: string;
+  paired_at: string;
+  last_seen_at: string | null;
+  online: boolean;
+  slot_id: string | null;
+  day: string | null;
+  session_title: string | null;
+  start_time: string | null;
+}
+
+export interface TvTimer {
+  block?: string;
+  seg?: number;
+  /** ms déjà courues dans la phase seg. */
+  base?: number;
+  /** ms epoch du départ (après le décompte), null à l'arrêt. */
+  started?: number | null;
+}
+
+export interface TvBlock {
+  id: string;
+  position: number;
+  title: string;
+  kind: string;
+  timer_format: TimerFormat;
+  minutes: number;
+  timer_plan: unknown;
+  elite: string;
+  rx: string;
+  scaled: string;
+  beginner: string;
+  tip: string;
+  score_type: ScoreType;
+}
+
+export interface TvPerson {
+  key: string;
+  name: string;
+  attendance: 'present' | 'absent' | null;
+  attendance_at: number | null;
+  trial: boolean;
+}
+
+export interface TvPaired {
+  status: 'paired';
+  id: string;
+  name: string;
+  now: number;
+  box: { name: string; kind_colors: KindColors | null; elite_level: boolean; timezone: string };
+  session: {
+    slot_id: string;
+    day: string;
+    title: string;
+    start_time: string;
+    end_time: string;
+    capacity: number | null;
+    cancelled: boolean;
+    coach_name: string;
+  } | null;
+  roster: TvPerson[];
+  waitlist: number;
+  blocks: TvBlock[];
+  view: string | null;
+  timer: TvTimer;
+  leaderboard: { block_id: string; score_type: ScoreType; rows: { level: Level; name: string; value: number }[] } | null;
+}
+
+export async function listScreens(boxId: string): Promise<TvScreen[]> {
+  const { data, error } = await supabase.rpc('tv_screen_list', { p_box: boxId });
+  if (error) throw tvError(error);
+  return (data as TvScreen[]) ?? [];
+}
+
+export async function pairScreen(boxId: string, code: string, name: string): Promise<string> {
+  const { data, error } = await supabase.rpc('tv_pair', { p_box: boxId, p_code: code.trim(), p_name: name.trim() || null });
+  if (error) throw tvError(error);
+  return data as string;
+}
+
+export async function unpairScreen(screenId: string) {
+  const { error } = await supabase.rpc('tv_unpair', { p_screen: screenId });
+  if (error) throw tvError(error);
+}
+
+export async function loadRemote(screenId: string): Promise<TvPaired> {
+  const { data, error } = await supabase.rpc('tv_remote', { p_screen: screenId });
+  if (error) throw tvError(error);
+  return data as TvPaired;
+}
+
+/** Affiche un cours (et une slide : un bloc, ou null pour l'accueil). Un timer pas encore lancé suit la slide. */
+export async function showOnScreen(screenId: string, slotId: string, day: string, blockId: string | null): Promise<TvPaired> {
+  const { data, error } = await supabase.rpc('tv_show', { p_screen: screenId, p_slot: slotId, p_day: day, p_block: blockId });
+  if (error) throw tvError(error);
+  return data as TvPaired;
+}
+
+export type TvTimerAction = 'load' | 'start' | 'pause' | 'reset' | 'seg' | 'clear';
+
+export async function timerAction(
+  screenId: string,
+  action: TvTimerAction,
+  opts: { block?: string; seg?: number } = {},
+): Promise<{ timer: TvTimer; now: number }> {
+  const { data, error } = await supabase.rpc('tv_timer', {
+    p_screen: screenId, p_action: action, p_block: opts.block ?? null, p_seg: opts.seg ?? null,
+  });
+  if (error) throw tvError(error);
+  return data as { timer: TvTimer; now: number };
+}
+
+// ── Timer : portage de src/lib/chrono.ts (site) ─────────────────────────────
+
+const MAX_DURATION_S = 99 * 60 + 59;
+const MAX_ROUNDS = 99;
+const MIX_SET = new Set<string>(['amrap', 'fort', 'emom', 'tabata', 'int', 'up', 'rest']);
+
+const pad = (n: number) => (n < 10 ? '0' : '') + n;
+export const fmtDur = (s: number) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+const fmtClock = (s: number) => {
+  s = Math.max(0, Math.round(s));
+  return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+};
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(n) || 0));
+
+const MIX_LABELS: Record<MixBlock['m'], string> = {
+  amrap: 'AMRAP', fort: 'For Time', emom: 'EMOM', tabata: 'Tabata', int: 'Intervalles', up: 'Libre', rest: 'Repos',
+};
+
+type LegacyPhase = { kind?: string; seconds?: number };
+
+function legacyToMix(p: LegacyPhase): MixBlock {
+  const s = clamp(p.seconds || 0, 1, 7200);
+  if (p.kind === 'amrap') return { m: 'amrap', v: clamp(s, 10, MAX_DURATION_S) };
+  if (p.kind === 'fortime') return { m: 'fort', v: clamp(s, 0, MAX_DURATION_S) };
+  if (p.kind === 'emom') return { m: 'emom', v: clamp(Math.round(s / 60), 1, MAX_ROUNDS), iv: 60 };
+  if (p.kind === 'rest') return { m: 'rest', v: clamp(s, 5, MAX_DURATION_S) };
+  return { m: 'int', v: 1, iv: clamp(s, 5, MAX_DURATION_S), rs: 0 };
+}
+
+function isMix(p: unknown): p is MixBlock {
+  return !!p && typeof p === 'object' && MIX_SET.has((p as MixBlock).m) && typeof (p as MixBlock).v === 'number';
+}
+
+function toMixPlan(plan: unknown): MixBlock[] {
+  if (!Array.isArray(plan)) return [];
+  return plan.slice(0, 40).map((p) => (isMix(p) ? p : legacyToMix((p || {}) as LegacyPhase)));
+}
+
+/** Plan joué pour un bloc (vide s'il n'a pas de timer). */
+export function tvPlan(b: Pick<TvBlock, 'timer_format' | 'minutes' | 'timer_plan'> | undefined): MixBlock[] {
+  if (!b || !b.timer_format) return [];
+  const existing = toMixPlan(b.timer_plan);
+  if (existing.length) return existing;
+  const minutes = clamp(b.minutes || 12, 1, 120);
+  if (b.timer_format === 'tabata') return [{ m: 'tabata', v: 8, iv: 20, rs: 10 }];
+  if (b.timer_format === 'amrap') return [{ m: 'amrap', v: clamp(minutes * 60, 10, MAX_DURATION_S) }];
+  if (b.timer_format === 'emom') return [{ m: 'emom', v: clamp(minutes, 1, MAX_ROUNDS), iv: 60 }];
+  if (b.timer_format === 'fortime') return [{ m: 'fort', v: clamp(minutes * 60, 0, MAX_DURATION_S) }];
+  return [{ m: 'amrap', v: 12 * 60 }];
+}
+
+interface Segment {
+  block: number;
+  label: string;
+  sub: string;
+  next: string;
+  rest: boolean;
+  dir: 'down' | 'up';
+  seconds: number;
+}
+
+function expandMix(plan: MixBlock[]): Segment[] {
+  const out: Segment[] = [];
+  plan.forEach((b, block) => {
+    if (b.m === 'emom') {
+      const n = Math.max(1, b.v || 1);
+      const iv = Math.max(1, b.iv || 60);
+      for (let i = 0; i < n; i++) out.push({ block, label: 'EMOM', sub: `minute ${i + 1} / ${n}`, next: '', rest: false, dir: 'down', seconds: iv });
+      return;
+    }
+    if (b.m === 'tabata' || b.m === 'int') {
+      const n = Math.max(1, b.v || 1);
+      const w = Math.max(1, b.iv || (b.m === 'tabata' ? 20 : 40));
+      const rs = b.rs ?? (b.m === 'tabata' ? 10 : 20);
+      const label = b.m === 'tabata' ? 'TABATA' : 'INTERVALLES';
+      for (let i = 0; i < n; i++) {
+        out.push({ block, label, sub: `EFFORT · round ${i + 1} / ${n}`, next: '', rest: false, dir: 'down', seconds: w });
+        if (i < n - 1 && rs > 0) out.push({ block, label, sub: `REPOS · round ${i + 1} / ${n}`, next: '', rest: true, dir: 'down', seconds: rs });
+      }
+      return;
+    }
+    if (b.m === 'fort') {
+      out.push({ block, label: b.v ? `FOR TIME · CAP ${fmtDur(b.v)}` : 'FOR TIME', sub: b.v ? 'chrono' : 'sans cap', next: '', rest: false, dir: 'up', seconds: b.v });
+      return;
+    }
+    if (b.m === 'up') {
+      out.push({ block, label: 'LIBRE', sub: 'sans limite', next: '', rest: false, dir: 'up', seconds: 0 });
+      return;
+    }
+    if (b.m === 'rest') {
+      out.push({ block, label: 'REPOS', sub: 'temps restant', next: '', rest: true, dir: 'down', seconds: b.v });
+      return;
+    }
+    out.push({ block, label: 'AMRAP', sub: 'temps restant', next: '', rest: false, dir: 'down', seconds: b.v });
+  });
+  for (let i = 0; i < out.length; i++) {
+    const nxt = out[i + 1];
+    if (!nxt) continue;
+    const same = nxt.block === out[i].block;
+    out[i].next = same && nxt.rest ? 'Repos' : same ? 'Effort' : MIX_LABELS[plan[nxt.block].m];
+  }
+  return out;
+}
+
+export interface TvClock {
+  countdown: number | null;
+  running: boolean;
+  started: boolean;
+  done: boolean;
+  segIndex: number;
+  segCount: number;
+  /** La phase en cours n'a pas de durée (Libre, For Time sans cap) : seul « Phase suivante » la termine. */
+  open: boolean;
+  shown: string;
+  label: string;
+  sub: string;
+  next: string;
+  rest: boolean;
+  progress: number;
+}
+
+function segLabel(s: Segment): string {
+  if (s.label === 'AMRAP' && s.seconds) return `AMRAP ${fmtDur(s.seconds)}`;
+  if (s.label === 'REPOS' && s.seconds) return `REPOS ${fmtDur(s.seconds)}`;
+  return s.label;
+}
+
+/** État du timer à l'instant `now` (heure du serveur, ms). Même calcul que tvClock du site. */
+export function tvClock(plan: MixBlock[], timer: TvTimer, now: number): TvClock {
+  const segs = expandMix(plan);
+  const started = timer.started ?? null;
+  const base = timer.base ?? 0;
+  let seg = Math.max(0, timer.seg ?? 0);
+  let countdown: number | null = null;
+  let t = base / 1000;
+  if (started != null) {
+    if (now < started) countdown = Math.ceil((started - now) / 1000);
+    else t += (now - started) / 1000;
+  }
+  const hasRun = started != null || base > 0 || seg > 0;
+  const finite = segs.length > 0 && segs.every((s) => s.seconds > 0);
+  const total = segs.reduce((n, s) => n + s.seconds, 0);
+  const before = (i: number) => segs.slice(0, i).reduce((n, s) => n + s.seconds, 0);
+
+  while (seg < segs.length && segs[seg].seconds > 0 && t >= segs[seg].seconds && seg < segs.length - 1) {
+    t -= segs[seg].seconds;
+    seg += 1;
+  }
+  const last = segs[segs.length - 1];
+  const done = !segs.length || seg >= segs.length || (seg === segs.length - 1 && last.seconds > 0 && t >= last.seconds);
+
+  if (done) {
+    const end = last && last.seconds ? (last.dir === 'up' ? fmtClock(last.seconds) : '00:00') : fmtClock(t);
+    return {
+      countdown: null, running: false, started: hasRun, done: true, segIndex: Math.min(seg, segs.length), segCount: segs.length,
+      open: false, shown: segs.length ? end : '00:00', label: last ? segLabel(last) : 'TIMER', sub: 'Terminé', next: '',
+      rest: false, progress: finite ? 1 : -1,
+    };
+  }
+
+  const cur = segs[seg];
+  const shownSeconds = cur.dir === 'down' ? Math.max(0, cur.seconds - t) : t;
+  return {
+    countdown,
+    running: started != null,
+    started: hasRun,
+    done: false,
+    segIndex: seg,
+    segCount: segs.length,
+    open: cur.seconds === 0,
+    shown: fmtClock(cur.dir === 'down' ? Math.ceil(shownSeconds - 1e-6) : Math.floor(shownSeconds)),
+    label: segLabel(cur),
+    sub: cur.sub,
+    next: cur.next,
+    rest: cur.rest,
+    progress: finite && total > 0 ? Math.min(1, (before(seg) + t) / total) : -1,
+  };
+}
+
+/** « Échauffement », puis « A · Back squat », « B · … » : mêmes noms que sur la TV. */
+export function tvBlockNames(blocks: TvBlock[]): Map<string, { letter: string; title: string; label: string }> {
+  const out = new Map<string, { letter: string; title: string; label: string }>();
+  let n = 0;
+  for (const b of blocks) {
+    const warmup = b.kind === 'Warm-up';
+    const title = warmup && !b.title.trim() ? 'Échauffement' : b.title.trim() || b.kind;
+    const letter = warmup ? '' : String.fromCharCode(65 + (n++ % 26));
+    out.set(b.id, { letter, title, label: letter ? `${letter} · ${title}` : title });
+  }
+  return out;
+}
+
+/** « For Time 16' », « AMRAP 12' », « Chrono · 3 blocs »… vide sans timer. */
+export function timerSummary(b: Pick<TvBlock, 'timer_format' | 'minutes' | 'timer_plan'>): string {
+  if (!b.timer_format) return '';
+  if (b.timer_format === 'custom') {
+    const n = toMixPlan(b.timer_plan).length;
+    return `Chrono · ${n} bloc${n > 1 ? 's' : ''}`;
+  }
+  const names: Record<string, string> = { amrap: 'AMRAP', emom: 'EMOM', fortime: 'For Time', tabata: 'Tabata' };
+  return names[b.timer_format] + (b.timer_format !== 'tabata' ? ` ${b.minutes}'` : '');
+}

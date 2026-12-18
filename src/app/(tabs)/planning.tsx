@@ -140,6 +140,11 @@ export default function PlanningScreen() {
           key={`${open.id}-${open.day}`}
           session={open}
           onClose={() => setSelected(null)}
+          onTv={() => {
+            // La fiche est une Modal : on la ferme avant d'ouvrir la télécommande, sinon elle resterait par-dessus.
+            setSelected(null);
+            router.push({ pathname: '/tv', params: { session: JSON.stringify(open) } });
+          }}
         />
       ) : null}
     </View>
