@@ -10,10 +10,11 @@ import type { MixBlock } from '@/lib/chrono/types';
 import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
 
 const MIGRATION = 'Écran TV pas encore activé sur la box (migration 20270117090000_tv_screens.sql).';
+const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
 
 /** Fonction tv_* introuvable : la migration n'est pas appliquée. Sinon le message du serveur. */
-function tvError(e: { message: string }): Error {
-  return new Error(/tv_/.test(e.message) && /schema cache|Could not find the function/i.test(e.message) ? MIGRATION : errMsg(e));
+function tvError(e: { message: string }, migration = MIGRATION): Error {
+  return new Error(/tv_/.test(e.message) && /schema cache|Could not find the function/i.test(e.message) ? migration : errMsg(e));
 }
 
 // ── Données ─────────────────────────────────────────────────────────────────
@@ -30,8 +31,15 @@ export interface TvScreen {
   start_time: string | null;
 }
 
+/** Bloc d'un chrono créé depuis la télécommande : un bloc mix, ou 'down', le minuteur (décompte simple, time box). */
+export type TvMixBlock = MixBlock | { m: 'down'; v: number };
+
 export interface TvTimer {
+  /** Timer d'un bloc de la séance. */
   block?: string;
+  /** Chrono créé depuis la télécommande (tv_timer_custom), sans bloc : son plan et son nom (vide : « Chrono »). */
+  plan?: TvMixBlock[];
+  name?: string;
   seg?: number;
   /** ms déjà courues dans la phase seg. */
   base?: number;
@@ -128,6 +136,13 @@ export async function timerAction(
     p_screen: screenId, p_action: action, p_block: opts.block ?? null, p_seg: opts.seg ?? null,
   });
   if (error) throw tvError(error);
+  return data as { timer: TvTimer; now: number };
+}
+
+/** Charge sur l'écran un chrono créé depuis la télécommande, prêt (GO le lance). Remplace le timer en cours. */
+export async function customTimer(screenId: string, name: string, plan: TvMixBlock[]): Promise<{ timer: TvTimer; now: number }> {
+  const { data, error } = await supabase.rpc('tv_timer_custom', { p_screen: screenId, p_name: name.trim(), p_plan: plan });
+  if (error) throw tvError(error, MIGRATION_CUSTOM);
   return data as { timer: TvTimer; now: number };
 }
 
@@ -252,15 +267,31 @@ export interface TvClock {
   progress: number;
 }
 
+/** Plan joué par le timer de l'écran : celui du chrono perso s'il y en a un, sinon celui du bloc chargé. */
+export function tvTimerPlan(b: Pick<TvBlock, 'timer_format' | 'minutes' | 'timer_plan'> | undefined, timer: TvTimer): TvMixBlock[] {
+  if (timer.plan) return Array.isArray(timer.plan) ? timer.plan.filter((x) => x && typeof x.v === 'number') : [];
+  return tvPlan(b);
+}
+
 function segLabel(s: Segment): string {
-  if (s.label === 'AMRAP' && s.seconds) return `AMRAP ${fmtDur(s.seconds)}`;
-  if (s.label === 'REPOS' && s.seconds) return `REPOS ${fmtDur(s.seconds)}`;
+  if ((s.label === 'AMRAP' || s.label === 'REPOS' || s.label === 'MINUTEUR') && s.seconds) return `${s.label} ${fmtDur(s.seconds)}`;
   return s.label;
 }
 
+/** Phases du plan : le minuteur se joue comme un AMRAP (un décompte) mais s'affiche MINUTEUR. */
+function tvSegments(plan: TvMixBlock[]): Segment[] {
+  const segs = expandMix(plan.map((b) => (b.m === 'down' ? { m: 'amrap' as const, v: b.v } : b)));
+  segs.forEach((s, i) => {
+    if (plan[s.block].m === 'down') s.label = 'MINUTEUR';
+    const nxt = segs[i + 1];
+    if (nxt && nxt.block !== s.block && plan[nxt.block].m === 'down') s.next = 'Minuteur';
+  });
+  return segs;
+}
+
 /** État du timer à l'instant `now` (heure du serveur, ms). Même calcul que tvClock du site. */
-export function tvClock(plan: MixBlock[], timer: TvTimer, now: number): TvClock {
-  const segs = expandMix(plan);
+export function tvClock(plan: TvMixBlock[], timer: TvTimer, now: number): TvClock {
+  const segs = tvSegments(plan);
   const started = timer.started ?? null;
   const base = timer.base ?? 0;
   let seg = Math.max(0, timer.seg ?? 0);
@@ -310,17 +341,9 @@ export function tvClock(plan: MixBlock[], timer: TvTimer, now: number): TvClock 
   };
 }
 
-/** « Échauffement », puis « A · Back squat », « B · … » : mêmes noms que sur la TV. */
-export function tvBlockNames(blocks: TvBlock[]): Map<string, { letter: string; title: string; label: string }> {
-  const out = new Map<string, { letter: string; title: string; label: string }>();
-  let n = 0;
-  for (const b of blocks) {
-    const warmup = b.kind === 'Warm-up';
-    const title = warmup && !b.title.trim() ? 'Échauffement' : b.title.trim() || b.kind;
-    const letter = warmup ? '' : String.fromCharCode(65 + (n++ % 26));
-    out.set(b.id, { letter, title, label: letter ? `${letter} · ${title}` : title });
-  }
-  return out;
+/** Nom d'un bloc : son titre, sinon son type (« Échauffement » pour un Warm-up sans titre) ; mêmes noms que sur la TV. */
+export function tvBlockNames(blocks: TvBlock[]): Map<string, string> {
+  return new Map(blocks.map((b) => [b.id, b.kind === 'Warm-up' && !b.title.trim() ? 'Échauffement' : b.title.trim() || b.kind]));
 }
 
 /** « For Time 16' », « AMRAP 12' », « Chrono · 3 blocs »… vide sans timer. */
@@ -332,4 +355,21 @@ export function timerSummary(b: Pick<TvBlock, 'timer_format' | 'minutes' | 'time
   }
   const names: Record<string, string> = { amrap: 'AMRAP', emom: 'EMOM', fortime: 'For Time', tabata: 'Tabata' };
   return names[b.timer_format] + (b.timer_format !== 'tabata' ? ` ${b.minutes}'` : '');
+}
+
+/** Nom de chaque type de bloc d'un chrono perso. */
+export const TV_CHRONO_NAMES: Record<TvMixBlock['m'], string> = {
+  down: 'Minuteur', amrap: 'AMRAP', fort: 'For Time', emom: 'EMOM', tabata: 'Tabata', int: 'Intervalles', up: 'Libre', rest: 'Repos',
+};
+
+/** « Minuteur 08:00 », « EMOM 10 × 01:00 », « Tabata 8 × 20 s / 10 s »… pour un chrono perso. */
+export function customSummary(plan: TvMixBlock[]): string {
+  if (plan.length !== 1) return `Chrono · ${plan.length} blocs`;
+  const b = plan[0];
+  const name = TV_CHRONO_NAMES[b.m];
+  if (b.m === 'down' || b.m === 'amrap' || b.m === 'rest') return `${name} ${fmtDur(b.v)}`;
+  if (b.m === 'fort') return b.v ? `${name} · cap ${fmtDur(b.v)}` : name;
+  if (b.m === 'emom') return `${name} ${b.v} × ${fmtDur(b.iv || 60)}`;
+  if (b.m === 'tabata' || b.m === 'int') return `${name} ${b.v} × ${b.iv ?? 0} s / ${b.rs ?? 0} s`;
+  return name;
 }

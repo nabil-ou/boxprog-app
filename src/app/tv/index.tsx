@@ -21,12 +21,15 @@ import { Field } from '@/components/Field';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SessionRosterSheet } from '@/components/booking/SessionRosterSheet';
+import { TvChronoSheet } from '@/components/tv/TvChronoSheet';
 import type { Session } from '@/lib/booking';
 import { isStaff } from '@/lib/coaching';
 import { longDate } from '@/lib/dates';
 import { errMsg, supabase } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, kindColor, softShadow, tint, withAlpha } from '@/lib/theme';
 import {
+  customSummary,
+  customTimer,
   listScreens,
   loadRemote,
   pairScreen,
@@ -35,8 +38,9 @@ import {
   timerSummary,
   tvBlockNames,
   tvClock,
-  tvPlan,
+  tvTimerPlan,
   unpairScreen,
+  type TvMixBlock,
   type TvPaired,
   type TvScreen,
   type TvTimerAction,
@@ -83,6 +87,8 @@ export default function TvRemoteScreen() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [roster, setRoster] = useState(false);
+  // Feuille du chrono perso : en créer un, ou modifier celui qui est chargé.
+  const [chrono, setChrono] = useState<'new' | 'edit' | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [, setTick] = useState(0);
 
@@ -253,9 +259,20 @@ export default function TvRemoteScreen() {
   // ── Timer ──
   const names = useMemo(() => tvBlockNames(remote?.blocks ?? []), [remote?.blocks]);
   const loaded = remote?.blocks.find((b) => b.id === remote.timer.block);
-  const plan = useMemo(() => tvPlan(loaded), [loaded]);
-  const clock = loaded && remote ? tvClock(plan, remote.timer, Date.now() + offset) : null;
+  // Chrono créé depuis la télécommande, sans bloc.
+  const custom = remote?.timer.plan ? { name: remote.timer.name ?? '', plan: remote.timer.plan } : null;
+  const plan = useMemo(() => (remote ? tvTimerPlan(loaded, remote.timer) : []), [loaded, remote]);
+  const clock = plan.length && remote ? tvClock(plan, remote.timer, Date.now() + offset) : null;
   const timed = (remote?.blocks ?? []).filter((b) => b.timer_format);
+
+  const createChrono = async (name: string, chronoPlan: TvMixBlock[]) => {
+    if (!screenId) return;
+    const t0 = Date.now();
+    const r = await customTimer(screenId, name, chronoPlan);
+    const t1 = Date.now();
+    setRemote((cur) => (cur ? { ...cur, timer: r.timer } : cur));
+    setOffset(r.now - (t0 + t1) / 2);
+  };
 
   const loadTimer = (blockId: string) => {
     if (blockId === loaded?.id) return;
@@ -271,10 +288,10 @@ export default function TvRemoteScreen() {
 
   // ── Slides ──
   const slides: { id: string | null; label: string; sub: string; color: string | null }[] = [
-    { id: null, label: 'Accueil', sub: 'Inscrits, timer, programme, leaderboard', color: null },
+    { id: null, label: 'Accueil', sub: 'Inscrits, programme, leaderboard', color: null },
     ...(remote?.blocks ?? []).map((b) => ({
       id: b.id,
-      label: names.get(b.id)?.label ?? b.title,
+      label: names.get(b.id) ?? b.title,
       sub: [b.kind, timerSummary(b)].filter(Boolean).join(' · '),
       color: kindColor(b.kind, box.kind_colors),
     })),
@@ -399,125 +416,146 @@ export default function TvRemoteScreen() {
 
                 {/* Timer */}
                 <View style={[styles.timer, softShadow, { backgroundColor: c.primary }]}>
-                  {!timed.length ? (
-                    <Text style={[styles.timerEmpty, { color: c.onPrimaryMuted }]}>
-                      Aucun bloc chronométré dans cette séance.
-                    </Text>
-                  ) : (
-                    <>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                        {timed.map((b) => {
-                          const on = b.id === loaded?.id;
-                          return (
-                            <HapticPressable
-                              key={b.id}
-                              onPress={() => loadTimer(b.id)}
-                              disabled={!!busy}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected: on }}
-                              style={[
-                                styles.chip,
-                                on
-                                  ? { backgroundColor: c.accent, borderColor: c.accent }
-                                  : { backgroundColor: 'transparent', borderColor: withAlpha(c.onPrimary, 0.3) },
-                              ]}>
-                              <Text
-                                style={[styles.chipText, { color: on ? c.onAccent : c.onPrimary }]}
-                                numberOfLines={1}>
-                                {names.get(b.id)?.letter || names.get(b.id)?.title}
-                                {timerSummary(b) ? ` · ${timerSummary(b)}` : ''}
-                              </Text>
-                            </HapticPressable>
-                          );
-                        })}
-                      </ScrollView>
-
-                      {clock ? (
-                        <>
-                          <Text style={[styles.timerLabel, { color: clock.rest ? c.accent : c.onPrimaryMuted }]}>
-                            {clock.countdown != null ? 'PRÊTS ?' : clock.label}
-                          </Text>
+                  {/* Timers des blocs, chrono perso chargé, puis « + Chrono » pour en créer un. */}
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                    {timed.map((b) => {
+                      const on = b.id === loaded?.id;
+                      return (
+                        <HapticPressable
+                          key={b.id}
+                          onPress={() => loadTimer(b.id)}
+                          disabled={!!busy}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
+                          style={[
+                            styles.chip,
+                            on
+                              ? { backgroundColor: c.accent, borderColor: c.accent }
+                              : { backgroundColor: 'transparent', borderColor: withAlpha(c.onPrimary, 0.3) },
+                          ]}>
                           <Text
-                            style={[
-                              styles.timerTime,
-                              { color: clock.countdown != null || clock.rest ? c.accent : c.onPrimary },
-                            ]}>
-                            {clock.countdown != null ? String(clock.countdown) : clock.shown}
+                            style={[styles.chipText, { color: on ? c.onAccent : c.onPrimary }]}
+                            numberOfLines={1}>
+                            {names.get(b.id)}
+                            {timerSummary(b) ? ` · ${timerSummary(b)}` : ''}
                           </Text>
-                          <Text style={[styles.timerSub, { color: c.onPrimaryMuted }]}>
-                            {clock.done
-                              ? 'Terminé'
-                              : clock.countdown != null
-                                ? 'Décompte sur la TV'
-                                : [
-                                    clock.running ? 'En cours' : clock.started ? 'En pause' : 'Prêt',
-                                    clock.segCount > 1 ? clock.sub : '',
-                                    clock.next ? `Ensuite · ${clock.next}` : '',
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                          </Text>
-                          {clock.progress >= 0 ? (
-                            <View style={[styles.track, { backgroundColor: withAlpha(c.onPrimary, 0.18) }]}>
-                              <View
-                                style={[
-                                  styles.fill,
-                                  { backgroundColor: c.accent, width: `${Math.round(clock.progress * 100)}%` },
-                                ]}
-                              />
-                            </View>
-                          ) : null}
-
-                          <View style={styles.controls}>
-                            {!clock.done ? (
-                              <HapticPressable
-                                onPress={() => void timer(clock.running ? 'pause' : 'start')}
-                                disabled={!!busy}
-                                accessibilityRole="button"
-                                style={[styles.goBtn, { backgroundColor: c.accent, opacity: busy ? 0.7 : 1 }]}>
-                                {busy === 'timer:start' || busy === 'timer:pause' ? (
-                                  <ActivityIndicator color={c.onAccent} />
-                                ) : (
-                                  <>
-                                    <AppIcon icon={clock.running ? Pause : Play} size={22} color={c.onAccent} />
-                                    <Text style={[styles.goText, { color: c.onAccent }]}>
-                                      {clock.running ? 'PAUSE' : clock.started ? 'REPRENDRE' : 'GO'}
-                                    </Text>
-                                  </>
-                                )}
-                              </HapticPressable>
-                            ) : null}
-                            {clock.started ? (
-                              <RoundBtn
-                                icon={RotateCcw}
-                                label="Remettre à zéro"
-                                busy={busy === 'timer:reset'}
-                                disabled={!!busy}
-                                onPress={() => void timer('reset')}
-                              />
-                            ) : null}
-                            {clock.started && !clock.done && (clock.segIndex < clock.segCount - 1 || clock.open) ? (
-                              <RoundBtn
-                                icon={SkipForward}
-                                label={clock.segIndex < clock.segCount - 1 ? 'Phase suivante' : 'Terminer'}
-                                busy={busy === 'timer:seg'}
-                                disabled={!!busy}
-                                onPress={() => void timer('seg', { seg: clock.segIndex + 1 })}
-                              />
-                            ) : null}
-                          </View>
-                          {!clock.started ? (
-                            <Text style={[styles.timerHint, { color: c.onPrimaryMuted }]}>
-                              GO lance un décompte de 10 s sur la TV.
-                            </Text>
-                          ) : null}
-                        </>
-                      ) : (
-                        <Text style={[styles.timerEmpty, { color: c.onPrimaryMuted }]}>
-                          Choisis le timer à afficher.
+                        </HapticPressable>
+                      );
+                    })}
+                    {custom ? (
+                      <HapticPressable
+                        onPress={() => setChrono('edit')}
+                        disabled={!!busy}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: true }}
+                        accessibilityHint="Modifier le chrono"
+                        style={[styles.chip, { backgroundColor: c.accent, borderColor: c.accent }]}>
+                        <Text style={[styles.chipText, { color: c.onAccent }]} numberOfLines={1}>
+                          {custom.name || 'Chrono'} · {customSummary(custom.plan)}
                         </Text>
-                      )}
+                      </HapticPressable>
+                    ) : null}
+                    <HapticPressable
+                      onPress={() => setChrono('new')}
+                      disabled={!!busy}
+                      accessibilityRole="button"
+                      accessibilityLabel="Créer un chrono pour la TV"
+                      style={[
+                        styles.chip,
+                        styles.addChip,
+                        { borderColor: withAlpha(c.onPrimary, 0.45), opacity: busy ? 0.6 : 1 },
+                      ]}>
+                      <AppIcon icon={Plus} size={14} color={c.onPrimary} />
+                      <Text style={[styles.chipText, { color: c.onPrimary }]}>Chrono</Text>
+                    </HapticPressable>
+                  </ScrollView>
+
+                  {clock ? (
+                    <>
+                      <Text style={[styles.timerLabel, { color: clock.rest ? c.accent : c.onPrimaryMuted }]}>
+                        {clock.countdown != null ? 'PRÊTS ?' : clock.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.timerTime,
+                          { color: clock.countdown != null || clock.rest ? c.accent : c.onPrimary },
+                        ]}>
+                        {clock.countdown != null ? String(clock.countdown) : clock.shown}
+                      </Text>
+                      <Text style={[styles.timerSub, { color: c.onPrimaryMuted }]}>
+                        {clock.done
+                          ? 'Terminé'
+                          : clock.countdown != null
+                            ? 'Décompte sur la TV'
+                            : [
+                                clock.running ? 'En cours' : clock.started ? 'En pause' : 'Prêt',
+                                clock.segCount > 1 ? clock.sub : '',
+                                clock.next ? `Ensuite · ${clock.next}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                      </Text>
+                      {clock.progress >= 0 ? (
+                        <View style={[styles.track, { backgroundColor: withAlpha(c.onPrimary, 0.18) }]}>
+                          <View
+                            style={[
+                              styles.fill,
+                              { backgroundColor: c.accent, width: `${Math.round(clock.progress * 100)}%` },
+                            ]}
+                          />
+                        </View>
+                      ) : null}
+
+                      <View style={styles.controls}>
+                        {!clock.done ? (
+                          <HapticPressable
+                            onPress={() => void timer(clock.running ? 'pause' : 'start')}
+                            disabled={!!busy}
+                            accessibilityRole="button"
+                            style={[styles.goBtn, { backgroundColor: c.accent, opacity: busy ? 0.7 : 1 }]}>
+                            {busy === 'timer:start' || busy === 'timer:pause' ? (
+                              <ActivityIndicator color={c.onAccent} />
+                            ) : (
+                              <>
+                                <AppIcon icon={clock.running ? Pause : Play} size={22} color={c.onAccent} />
+                                <Text style={[styles.goText, { color: c.onAccent }]}>
+                                  {clock.running ? 'PAUSE' : clock.started ? 'REPRENDRE' : 'GO'}
+                                </Text>
+                              </>
+                            )}
+                          </HapticPressable>
+                        ) : null}
+                        {clock.started ? (
+                          <RoundBtn
+                            icon={RotateCcw}
+                            label="Remettre à zéro"
+                            busy={busy === 'timer:reset'}
+                            disabled={!!busy}
+                            onPress={() => void timer('reset')}
+                          />
+                        ) : null}
+                        {clock.started && !clock.done && (clock.segIndex < clock.segCount - 1 || clock.open) ? (
+                          <RoundBtn
+                            icon={SkipForward}
+                            label={clock.segIndex < clock.segCount - 1 ? 'Phase suivante' : 'Terminer'}
+                            busy={busy === 'timer:seg'}
+                            disabled={!!busy}
+                            onPress={() => void timer('seg', { seg: clock.segIndex + 1 })}
+                          />
+                        ) : null}
+                      </View>
+                      {!clock.started ? (
+                        <Text style={[styles.timerHint, { color: c.onPrimaryMuted }]}>
+                          GO lance un décompte de 10 s sur la TV.
+                        </Text>
+                      ) : null}
                     </>
+                  ) : (
+                    <Text style={[styles.timerEmpty, { color: c.onPrimaryMuted }]}>
+                      {timed.length
+                        ? 'Choisis le timer à afficher, ou crée un chrono.'
+                        : 'Aucun bloc chronométré dans cette séance : crée un chrono pour la TV.'}
+                    </Text>
                   )}
                 </View>
 
@@ -611,6 +649,15 @@ export default function TvRemoteScreen() {
       </ScrollView>
 
       {roster && session ? <SessionRosterSheet session={session} onClose={() => setRoster(false)} /> : null}
+      {chrono && remote ? (
+        <TvChronoSheet
+          initial={chrono === 'edit' ? custom : null}
+          suggestedName={remote.view ? (names.get(remote.view) ?? '') : ''}
+          confirmReplace={!!clock?.started && !clock.done}
+          onSubmit={createChrono}
+          onClose={() => setChrono(null)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -765,6 +812,7 @@ const styles = StyleSheet.create({
     maxWidth: 220,
   },
   chipText: { fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM },
+  addChip: { backgroundColor: 'transparent', borderStyle: 'dashed' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   screenRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.S },
   banner: { borderRadius: BorderRadius.M, paddingVertical: Spacing.XS, paddingHorizontal: Spacing.S },
