@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, ChevronRight, Pause, Play, Plus, RotateCcw, SkipForward, Tv, UserCheck } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Plus, RotateCcw, SkipForward, Tv, UserCheck } from 'lucide-react-native';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,6 +33,7 @@ import {
   listScreens,
   loadRemote,
   pairScreen,
+  setHomePanels,
   showOnScreen,
   timerAction,
   timerSummary,
@@ -42,6 +43,7 @@ import {
   unpairScreen,
   type TvMixBlock,
   type TvPaired,
+  type TvPanels,
   type TvScreen,
   type TvTimerAction,
 } from '@/lib/tv';
@@ -286,9 +288,25 @@ export default function TvRemoteScreen() {
     void timer('load', { block: blockId });
   };
 
+  // ── Panneaux de l'accueil (masqués : le centre de la TV prend la place) ──
+  const panels: TvPanels = remote?.panels ?? { roster: true, board: true };
+  const togglePanel = (k: keyof TvPanels) =>
+    run('panel:' + k, async () => {
+      if (!screenId) return;
+      const id = screenId;
+      const t0 = Date.now();
+      const data = await setHomePanels(id, { [k]: !panels[k] });
+      const t1 = Date.now();
+      if (idRef.current === id) {
+        setRemote(data);
+        setOffset(data.now - (t0 + t1) / 2);
+      }
+    });
+  const homeSub = [panels.roster && 'inscrits', 'programme', panels.board && 'leaderboard'].filter(Boolean).join(', ');
+
   // ── Slides ──
   const slides: { id: string | null; label: string; sub: string; color: string | null }[] = [
-    { id: null, label: 'Accueil', sub: 'Inscrits, programme, leaderboard', color: null },
+    { id: null, label: 'Accueil', sub: homeSub.charAt(0).toUpperCase() + homeSub.slice(1), color: null },
     ...(remote?.blocks ?? []).map((b) => ({
       id: b.id,
       label: names.get(b.id) ?? b.title,
@@ -582,43 +600,82 @@ export default function TvRemoteScreen() {
                     const on = i === at;
                     const key = 'show:' + (s.id ?? 'home');
                     return (
-                      <HapticPressable
-                        key={s.id ?? 'home'}
-                        onPress={() => go(i)}
-                        disabled={!!busy || on}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        style={[
-                          styles.slide,
-                          {
-                            borderColor: on ? c.accent : c.border,
-                            backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
-                          },
-                        ]}>
-                        <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
-                        <View style={styles.flex}>
-                          <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
-                            {s.label}
-                          </Text>
-                          {s.sub ? (
-                            <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
-                              {s.sub}
+                      <Fragment key={s.id ?? 'home'}>
+                        <HapticPressable
+                          onPress={() => go(i)}
+                          disabled={!!busy || on}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
+                          style={[
+                            styles.slide,
+                            {
+                              borderColor: on ? c.accent : c.border,
+                              backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
+                            },
+                          ]}>
+                          <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
+                          <View style={styles.flex}>
+                            <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
+                              {s.label}
                             </Text>
+                            {s.sub ? (
+                              <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
+                                {s.sub}
+                              </Text>
+                            ) : null}
+                          </View>
+                          {busy === key ? (
+                            <ActivityIndicator color={c.link} />
+                          ) : on ? (
+                            <View style={[styles.pill, { backgroundColor: c.primary }]}>
+                              <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
+                            </View>
                           ) : null}
-                        </View>
-                        {busy === key ? (
-                          <ActivityIndicator color={c.link} />
-                        ) : on ? (
-                          <View style={[styles.pill, { backgroundColor: c.primary }]}>
-                            <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
+                        </HapticPressable>
+                        {s.id === null ? (
+                          <View style={styles.panels}>
+                            {(['roster', 'board'] as const).map((k) => {
+                              const shownPanel = panels[k];
+                              const label = k === 'roster' ? 'Inscrits' : 'Leaderboard';
+                              return (
+                                <HapticPressable
+                                  key={k}
+                                  onPress={() => togglePanel(k)}
+                                  disabled={!!busy}
+                                  accessibilityRole="switch"
+                                  accessibilityState={{ checked: shownPanel }}
+                                  accessibilityLabel={`${label} sur l’accueil de la TV`}
+                                  style={[
+                                    styles.chip,
+                                    styles.panelChip,
+                                    shownPanel
+                                      ? { backgroundColor: c.primary, borderColor: c.primary }
+                                      : { backgroundColor: c.surface, borderColor: c.border },
+                                  ]}>
+                                  {busy === 'panel:' + k ? (
+                                    <ActivityIndicator size="small" color={shownPanel ? c.onPrimary : c.link} />
+                                  ) : (
+                                    <AppIcon icon={shownPanel ? Eye : EyeOff} size={15} color={shownPanel ? c.onPrimary : c.muted} />
+                                  )}
+                                  <Text style={[styles.chipText, { color: shownPanel ? c.onPrimary : c.muted }]}>{label}</Text>
+                                </HapticPressable>
+                              );
+                            })}
                           </View>
                         ) : null}
-                      </HapticPressable>
+                      </Fragment>
                     );
                   })}
                   {!remote.blocks.length ? (
                     <Text style={[styles.muted, { color: c.muted }]}>
-                      Pas de programmation publiée pour ce cours : la TV affiche l’accueil seulement.
+                      {remote.hidden?.length
+                        ? 'Les blocs de ce cours sont masqués sur la TV : elle affiche l’accueil seulement.'
+                        : 'Pas de programmation publiée pour ce cours : la TV affiche l’accueil seulement.'}
+                    </Text>
+                  ) : null}
+                  {remote.blocks.length && remote.hidden?.length ? (
+                    <Text style={[styles.muted, { color: c.muted }]}>
+                      Masqué sur la TV : {remote.hidden.join(', ')} (réglage de la box).
                     </Text>
                   ) : null}
                 </View>
@@ -890,5 +947,7 @@ const styles = StyleSheet.create({
   pill: { borderRadius: BorderRadius.FULL, paddingHorizontal: Spacing.XS, paddingVertical: 3 },
   pillText: { fontFamily: font.semibold, fontSize: FontSize.XXS, fontWeight: FontWeight.SEMI_BOLD, letterSpacing: 0.6 },
   rollRow: { flexDirection: 'row', alignItems: 'center' },
+  panels: { flexDirection: 'row', gap: Spacing.XS },
+  panelChip: { flex: 1, maxWidth: undefined, justifyContent: 'center' },
   rollIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

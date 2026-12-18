@@ -11,6 +11,7 @@ import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
 
 const MIGRATION = 'Écran TV pas encore activé sur la box (migration 20270117090000_tv_screens.sql).';
 const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
+const MIGRATION_PANELS = 'Panneaux de l’accueil pas encore activés sur le serveur (migration 20270125090000_tv_home_panels.sql).';
 
 /** Fonction tv_* introuvable : la migration n'est pas appliquée. Sinon le message du serveur. */
 function tvError(e: { message: string }, migration = MIGRATION): Error {
@@ -93,6 +94,15 @@ export interface TvPaired {
   view: string | null;
   timer: TvTimer;
   leaderboard: { block_id: string; score_type: ScoreType; rows: { level: Level; name: string; value: number }[] } | null;
+  /** Panneaux Inscrits et Leaderboard affichés sur l'accueil ; absent tant que la migration n'est pas appliquée. */
+  panels?: TvPanels;
+  /** Types de blocs du jour que la box masque sur la TV (réglage Écran TV › Apparence du site). */
+  hidden?: string[];
+}
+
+export interface TvPanels {
+  roster: boolean;
+  board: boolean;
 }
 
 export async function listScreens(boxId: string): Promise<TvScreen[]> {
@@ -122,6 +132,15 @@ export async function loadRemote(screenId: string): Promise<TvPaired> {
 export async function showOnScreen(screenId: string, slotId: string, day: string, blockId: string | null): Promise<TvPaired> {
   const { data, error } = await supabase.rpc('tv_show', { p_screen: screenId, p_slot: slotId, p_day: day, p_block: blockId });
   if (error) throw tvError(error);
+  return data as TvPaired;
+}
+
+/** Affiche ou masque les panneaux Inscrits et Leaderboard de l'accueil (clé absente : inchangé). */
+export async function setHomePanels(screenId: string, panels: Partial<TvPanels>): Promise<TvPaired> {
+  const { data, error } = await supabase.rpc('tv_panels', {
+    p_screen: screenId, p_roster: panels.roster ?? null, p_board: panels.board ?? null,
+  });
+  if (error) throw tvError(error, MIGRATION_PANELS);
   return data as TvPaired;
 }
 
