@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Eraser, MoveUpRight, Pencil, Slash, Trash2, Undo2, X } from 'lucide-react-native';
+import { Eraser, MoveUpRight, Pencil, Slash, Timer, Trash2, Undo2, X } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,8 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
-import { isStaff } from '@/lib/coaching';
+import { BOARD_TIMER_W, TvBoardTimer } from '@/components/tv/TvBoardTimer';
+import { isAdmin, isStaff } from '@/lib/coaching';
 import { errMsg } from '@/lib/supabase';
 import { FontSize, FontWeight, font, withAlpha } from '@/lib/theme';
 import {
@@ -23,7 +24,9 @@ import {
   WB_WIDTHS,
   type TvInk,
   type TvPaired,
+  type TvSlideTimer,
   type TvStroke,
+  type TvTimer,
 } from '@/lib/tv';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
@@ -59,6 +62,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 /**
  * Tableau blanc de l'écran TV : le coach dessine (stylo, ligne, flèche, gomme) et la TV l'affiche en direct.
  * Le trait en cours part sur le canal Realtime de l'écran ; terminé, il est enregistré (tv_whiteboard).
+ * Le bouton Chrono lance le timer de l'écran sans quitter le tableau : la TV l'affiche dans son en-tête.
  *
  * Au format de la TV, donc en paysage : sur une tablette tenue en paysage, tel quel ; sinon (téléphone, l'app
  * reste en portrait) tout l'écran est tourné d'un quart de tour et se tient à l'horizontale, encoche à gauche.
@@ -111,6 +115,10 @@ export default function TvWhiteboardScreen() {
   const mine = useRef<string[]>([]);
   // Confirmation et erreurs dessinées dans l'écran tourné : une alerte système resterait en portrait.
   const [confirmClear, setConfirmClear] = useState(false);
+  // Contenu de l'écran (timer, blocs) pour le panneau Chrono ; heure du serveur - heure du téléphone (ms).
+  const [tv, setTv] = useState<TvPaired | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [timerOpen, setTimerOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showNotice = useCallback((msg: string) => {
@@ -127,6 +135,8 @@ export default function TvWhiteboardScreen() {
   const applyServer = useCallback((data: TvPaired, startedAt: number) => {
     if (startedAt < lastApplied.current) return;
     lastApplied.current = startedAt;
+    setTv(data);
+    setOffset(data.now - (startedAt + Date.now()) / 2);
     const strokes = data.whiteboard?.strokes ?? [];
     setServer(strokes);
     const ids = new Set(strokes.map((s) => s.id));
@@ -301,6 +311,15 @@ export default function TvWhiteboardScreen() {
     );
   };
 
+  const onTimer = useCallback((r: { timer: TvTimer; now: number }, t0: number) => {
+    setTv((cur) => (cur ? { ...cur, timer: r.timer } : cur));
+    setOffset(r.now - (t0 + Date.now()) / 2);
+  }, []);
+  const onLook = useCallback((mode: TvSlideTimer) => {
+    setTv((cur) => (cur ? { ...cur, box: { ...cur.box, tv: { ...cur.box.tv, slide_timer: mode } } } : cur));
+  }, []);
+  const timerRunning = tv?.timer.started != null;
+
   const accent = c.accent;
   const inkOf = useCallback((k: TvInk) => (k === 'ink' ? INK : k === 'accent' ? accent : WB_FIXED[k]), [accent]);
   const canUndo = mine.current.some((id) => shown.some((s) => s.id === id));
@@ -359,6 +378,14 @@ export default function TvWhiteboardScreen() {
             );
           })}
           <View style={styles.flex} />
+          <ToolBtn
+            icon={Timer}
+            label={timerRunning ? 'Chrono (en cours sur la TV)' : 'Chrono'}
+            on={timerOpen}
+            tint={timerRunning ? accent : undefined}
+            onPress={() => setTimerOpen((o) => !o)}
+          />
+          <View style={styles.sep} />
           <ToolBtn icon={Undo2} label="Annuler mon dernier trait" disabled={!canUndo} onPress={undo} />
           <ToolBtn icon={Trash2} label="Tout effacer" disabled={!shown.length} onPress={() => setConfirmClear(true)} />
         </View>
@@ -388,6 +415,22 @@ export default function TvWhiteboardScreen() {
             </View>
           ) : null}
         </View>
+
+        {/* Chrono : par-dessus le coin du tableau, sous le bouton ; on peut dessiner à côté. */}
+        {timerOpen ? (
+          <TvBoardTimer
+            screenId={screenId}
+            boxId={box.id}
+            admin={isAdmin(box.my_role)}
+            remote={tv}
+            offset={offset}
+            onTimer={onTimer}
+            onLook={onLook}
+            onError={showNotice}
+            onClose={() => setTimerOpen(false)}
+            style={{ left: boardX + boardW - BOARD_TIMER_W - 8, top: boardY + 8 }}
+          />
+        ) : null}
 
         {confirmClear ? (
           <Pressable
@@ -454,12 +497,15 @@ function ToolBtn({
   onPress,
   on,
   disabled,
+  tint,
 }: {
   icon: typeof Pencil;
   label: string;
   onPress: () => void;
   on?: boolean;
   disabled?: boolean;
+  /** Couleur de l'icône (blanc par défaut). */
+  tint?: string;
 }) {
   return (
     <HapticPressable
@@ -473,7 +519,7 @@ function ToolBtn({
         on && { backgroundColor: withAlpha('#FFFFFF', 0.16), borderColor: withAlpha('#FFFFFF', 0.9) },
         { opacity: disabled ? 0.35 : 1 },
       ]}>
-      <AppIcon icon={icon} size={20} color="#FFFFFF" />
+      <AppIcon icon={icon} size={20} color={tint ?? '#FFFFFF'} />
     </HapticPressable>
   );
 }

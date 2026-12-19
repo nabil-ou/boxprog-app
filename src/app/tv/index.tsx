@@ -37,6 +37,7 @@ import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SessionRosterSheet } from '@/components/booking/SessionRosterSheet';
 import { TvChronoSheet } from '@/components/tv/TvChronoSheet';
+import { useTvTimer } from '@/components/tv/useTvTimer';
 import type { Session } from '@/lib/booking';
 import { isAdmin, isStaff } from '@/lib/coaching';
 import { longDate } from '@/lib/dates';
@@ -54,9 +55,6 @@ import {
   showOnScreen,
   timerAction,
   timerSummary,
-  tvBlockNames,
-  tvClock,
-  tvTimerPlan,
   unpairScreen,
   whiteboardAction,
   type TvMixBlock,
@@ -112,7 +110,6 @@ export default function TvRemoteScreen() {
   // Feuille du chrono perso : en créer un, ou modifier celui qui est chargé.
   const [chrono, setChrono] = useState<'new' | 'edit' | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [, setTick] = useState(0);
 
   useEffect(() => {
     if (!staff) router.back();
@@ -193,13 +190,6 @@ export default function TvRemoteScreen() {
     };
   }, [screenId, reload, loadList]);
 
-  const running = remote?.timer.started != null;
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setTick((n) => n + 1), 250);
-    return () => clearInterval(id);
-  }, [running]);
-
   const refresh = async () => {
     setRefreshing(true);
     await Promise.all([loadList(), reload()]);
@@ -276,13 +266,7 @@ export default function TvRemoteScreen() {
   };
 
   // ── Timer ──
-  const names = useMemo(() => tvBlockNames(remote?.blocks ?? []), [remote?.blocks]);
-  const loaded = remote?.blocks.find((b) => b.id === remote.timer.block);
-  // Chrono créé depuis la télécommande, sans bloc.
-  const custom = remote?.timer.plan ? { name: remote.timer.name ?? '', plan: remote.timer.plan } : null;
-  const plan = useMemo(() => (remote ? tvTimerPlan(loaded, remote.timer) : []), [loaded, remote]);
-  const clock = plan.length && remote ? tvClock(plan, remote.timer, Date.now() + offset) : null;
-  const timed = (remote?.blocks ?? []).filter((b) => b.timer_format);
+  const { names, loaded, custom, timed, clock } = useTvTimer(remote, offset);
 
   const createChrono = async (name: string, chronoPlan: TvMixBlock[]) => {
     if (!screenId) return;
