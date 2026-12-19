@@ -13,7 +13,7 @@ import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
 
 const MIGRATION = 'Écran TV pas encore activé sur la box (migration 20270117090000_tv_screens.sql).';
 const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
-const MIGRATION_PANELS = 'Panneaux de l’accueil pas encore activés sur le serveur (migration 20270125090000_tv_home_panels.sql).';
+const MIGRATION_PANELS = 'Panneaux Inscrits et Leaderboard pas encore activés sur le serveur (migration 20270125090000_tv_home_panels.sql).';
 const MIGRATION_WHITEBOARD = 'Tableau pas encore activé sur le serveur (migration 20270127090000_tv_whiteboard.sql).';
 const MIGRATION_THEME = 'Apparence de la TV pas encore activée sur le serveur (migration 20270118090000_tv_theme.sql).';
 const MIGRATION_SLIDE_TIMER = 'Timer classique pas encore activé sur le serveur (migration 20270124090000_tv_slide_timer.sql).';
@@ -106,7 +106,10 @@ export interface TvPaired {
   view: string | null;
   timer: TvTimer;
   leaderboard: { block_id: string; score_type: ScoreType; rows: { level: Level; name: string; value: number }[] } | null;
-  /** Panneaux Inscrits et Leaderboard affichés sur l'accueil ; absent tant que la migration n'est pas appliquée. */
+  /**
+   * Panneaux Inscrits et Leaderboard affichés, pour toutes les slides : les inscrits ne sont qu'à l'accueil, le leaderboard
+   * aussi sur la slide de son bloc. Absent tant que la migration n'est pas appliquée.
+   */
   panels?: TvPanels;
   /** Types de blocs du jour que la box masque sur la TV (réglage Écran TV › Apparence du site). */
   hidden?: string[];
@@ -152,8 +155,8 @@ export async function showOnScreen(screenId: string, slotId: string, day: string
   return data as TvPaired;
 }
 
-/** Affiche ou masque les panneaux Inscrits et Leaderboard de l'accueil (clé absente : inchangé). */
-export async function setHomePanels(screenId: string, panels: Partial<TvPanels>): Promise<TvPaired> {
+/** Affiche ou masque les panneaux Inscrits et Leaderboard de la TV, sur toutes les slides (clé absente : inchangé). */
+export async function setPanels(screenId: string, panels: Partial<TvPanels>): Promise<TvPaired> {
   const { data, error } = await supabase.rpc('tv_panels', {
     p_screen: screenId, p_roster: panels.roster ?? null, p_board: panels.board ?? null,
   });

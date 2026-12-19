@@ -15,7 +15,7 @@ import {
   Tv,
   UserCheck,
 } from 'lucide-react-native';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -49,7 +49,7 @@ import {
   listScreens,
   loadRemote,
   pairScreen,
-  setHomePanels,
+  setPanels,
   setSlideTimer,
   showOnScreen,
   timerAction,
@@ -315,14 +315,14 @@ export default function TvRemoteScreen() {
     });
   };
 
-  // ── Panneaux de l'accueil (masqués : le centre de la TV prend la place) ──
+  // ── Panneaux Inscrits et Leaderboard, pour toutes les slides (masqués : le reste de la TV prend la place) ──
   const panels: TvPanels = remote?.panels ?? { roster: true, board: true };
   const togglePanel = (k: keyof TvPanels) =>
     run('panel:' + k, async () => {
       if (!screenId) return;
       const id = screenId;
       const t0 = Date.now();
-      const data = await setHomePanels(id, { [k]: !panels[k] });
+      const data = await setPanels(id, { [k]: !panels[k] });
       const t1 = Date.now();
       if (idRef.current === id) {
         setRemote(data);
@@ -378,6 +378,10 @@ export default function TvRemoteScreen() {
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: pageBottomInset(insets.bottom) }]}
         keyboardShouldPersistTaps="handled"
+        // Appairage : le code et le nom de l'écran restent visibles au-dessus du clavier (pavé numérique sans touche OK :
+        // on le ferme en glissant).
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.muted} />}>
         {/* Dans l'ordre d'un cours : le cours et l'appel, ce qui passe sur la TV, le timer ; les écrans tout en bas. */}
         {session ? (
@@ -503,82 +507,76 @@ export default function TvRemoteScreen() {
                       </View>
                     ) : null}
                   </View>
+                  {/* Pour toutes les slides : les inscrits ne sont qu'à l'accueil, le leaderboard aussi sur la slide de son bloc. */}
+                  <View style={styles.panels}>
+                    <Text style={[styles.panelsLabel, { color: c.muted }]}>Afficher</Text>
+                    {(['roster', 'board'] as const).map((k) => {
+                      const shownPanel = panels[k];
+                      const label = k === 'roster' ? 'Inscrits' : 'Leaderboard';
+                      return (
+                        <HapticPressable
+                          key={k}
+                          onPress={() => togglePanel(k)}
+                          disabled={!!busy}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: shownPanel }}
+                          accessibilityLabel={`${label} sur la TV`}
+                          style={[
+                            styles.chip,
+                            styles.panelChip,
+                            shownPanel
+                              ? { backgroundColor: c.raised, borderColor: c.border }
+                              : { backgroundColor: 'transparent', borderColor: c.border, borderStyle: 'dashed' },
+                          ]}>
+                          {busy === 'panel:' + k ? (
+                            <ActivityIndicator size="small" color={c.link} />
+                          ) : (
+                            <AppIcon icon={shownPanel ? Eye : EyeOff} size={15} color={shownPanel ? c.link : c.muted} />
+                          )}
+                          <Text
+                            style={[styles.chipText, { color: shownPanel ? c.text : c.muted }, !shownPanel && styles.struck]}>
+                            {label}
+                          </Text>
+                        </HapticPressable>
+                      );
+                    })}
+                  </View>
                   {slides.map((s, i) => {
                     const on = !boardOn && i === at;
                     const key = 'show:' + (s.id ?? 'home');
                     return (
-                      <Fragment key={s.id ?? 'home'}>
-                        <HapticPressable
-                          onPress={() => go(i)}
-                          disabled={!!busy || on}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: on }}
-                          style={[
-                            styles.slide,
-                            {
-                              borderColor: on ? c.accent : c.border,
-                              backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
-                            },
-                          ]}>
-                          <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
-                          <View style={styles.flex}>
-                            <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
-                              {s.label}
+                      <HapticPressable
+                        key={s.id ?? 'home'}
+                        onPress={() => go(i)}
+                        disabled={!!busy || on}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        style={[
+                          styles.slide,
+                          {
+                            borderColor: on ? c.accent : c.border,
+                            backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
+                          },
+                        ]}>
+                        <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
+                        <View style={styles.flex}>
+                          <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
+                            {s.label}
+                          </Text>
+                          {s.sub ? (
+                            <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
+                              {s.sub}
                             </Text>
-                            {s.sub ? (
-                              <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
-                                {s.sub}
-                              </Text>
-                            ) : null}
-                          </View>
-                          {busy === key ? (
-                            <ActivityIndicator color={c.link} />
-                          ) : on ? (
-                            <View style={[styles.pill, { backgroundColor: c.primary }]}>
-                              <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
-                            </View>
                           ) : null}
-                        </HapticPressable>
-                        {s.id === null ? (
-                          <View style={styles.panels}>
-                            <Text style={[styles.panelsLabel, { color: c.muted }]}>Afficher</Text>
-                            {(['roster', 'board'] as const).map((k) => {
-                              const shownPanel = panels[k];
-                              const label = k === 'roster' ? 'Inscrits' : 'Leaderboard';
-                              return (
-                                <HapticPressable
-                                  key={k}
-                                  onPress={() => togglePanel(k)}
-                                  disabled={!!busy}
-                                  accessibilityRole="switch"
-                                  accessibilityState={{ checked: shownPanel }}
-                                  accessibilityLabel={`${label} sur l’accueil de la TV`}
-                                  style={[
-                                    styles.chip,
-                                    styles.panelChip,
-                                    shownPanel
-                                      ? { backgroundColor: c.raised, borderColor: c.border }
-                                      : { backgroundColor: 'transparent', borderColor: c.border, borderStyle: 'dashed' },
-                                  ]}>
-                                  {busy === 'panel:' + k ? (
-                                    <ActivityIndicator size="small" color={c.link} />
-                                  ) : (
-                                    <AppIcon icon={shownPanel ? Eye : EyeOff} size={15} color={shownPanel ? c.link : c.muted} />
-                                  )}
-                                  <Text
-                                    style={[
-                                      styles.chipText,
-                                      { color: shownPanel ? c.text : c.muted },
-                                      !shownPanel && styles.struck,
-                                    ]}>
-                                    {label}
-                                  </Text>
-                                </HapticPressable>
-                              );
-                            })}
+                        </View>
+                        {busy === key ? (
+                          <ActivityIndicator color={c.link} />
+                        ) : on ? (
+                          <View style={[styles.pill, { backgroundColor: c.primary }]}>
+                            <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
                           </View>
                         ) : null}
-                      </Fragment>
+                      </HapticPressable>
                     );
                   })}
                   <HapticPressable
