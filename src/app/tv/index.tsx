@@ -4,6 +4,8 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  PanelRight,
+  PanelTop,
   Pause,
   Pencil,
   Play,
@@ -36,7 +38,7 @@ import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SessionRosterSheet } from '@/components/booking/SessionRosterSheet';
 import { TvChronoSheet } from '@/components/tv/TvChronoSheet';
 import type { Session } from '@/lib/booking';
-import { isStaff } from '@/lib/coaching';
+import { isAdmin, isStaff } from '@/lib/coaching';
 import { longDate } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, kindColor, softShadow, tint, withAlpha } from '@/lib/theme';
@@ -48,6 +50,7 @@ import {
   loadRemote,
   pairScreen,
   setHomePanels,
+  setSlideTimer,
   showOnScreen,
   timerAction,
   timerSummary,
@@ -60,6 +63,7 @@ import {
   type TvPaired,
   type TvPanels,
   type TvScreen,
+  type TvSlideTimer,
   type TvTimerAction,
 } from '@/lib/tv';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
@@ -91,6 +95,7 @@ export default function TvRemoteScreen() {
   const box = useActiveBox();
   const insets = useSafeAreaInsets();
   const staff = isStaff(box.my_role);
+  const admin = isAdmin(box.my_role);
   const params = useLocalSearchParams<{ session?: string }>();
   const session = useMemo(() => parseSession(params.session), [params.session]);
 
@@ -298,6 +303,16 @@ export default function TvRemoteScreen() {
       return;
     }
     void timer('load', { block: blockId });
+  };
+
+  // Style du timer sur la TV (slides des blocs et accueil) : réglage de la box (Apparence du site), réservé aux admins.
+  const slideTimer: TvSlideTimer = remote?.box.tv?.slide_timer === 'top' ? 'top' : 'side';
+  const setLook = (mode: TvSlideTimer) => {
+    if (mode === slideTimer) return;
+    void run('look:' + mode, async () => {
+      const saved = await setSlideTimer(box.id, mode);
+      setRemote((cur) => (cur ? { ...cur, box: { ...cur.box, tv: { ...cur.box.tv, slide_timer: saved } } } : cur));
+    });
   };
 
   // ── Panneaux de l'accueil (masqués : le centre de la TV prend la place) ──
@@ -660,6 +675,44 @@ export default function TvRemoteScreen() {
                 {/* Timer */}
                 <View style={[styles.timer, softShadow, { backgroundColor: c.primary }]}>
                   <Text style={[styles.timerHead, { color: c.onPrimary }]}>Timer</Text>
+                  {/* Style du timer sur la TV (slides des blocs et accueil), comme Écran TV › Apparence du site. */}
+                  {admin ? (
+                    <View style={styles.panels} accessibilityRole="radiogroup">
+                        <Text style={[styles.panelsLabel, { color: c.onPrimaryMuted }]}>Affichage</Text>
+                        {(['side', 'top'] as const).map((mode) => {
+                          const on = mode === slideTimer;
+                          return (
+                            <HapticPressable
+                              key={mode}
+                              onPress={() => setLook(mode)}
+                              disabled={!!busy}
+                              accessibilityRole="radio"
+                              accessibilityState={{ checked: on }}
+                              accessibilityHint="Style du timer sur la TV, pour tous les écrans de la box"
+                              style={[
+                                styles.chip,
+                                styles.panelChip,
+                                on
+                                  ? { backgroundColor: c.accent, borderColor: c.accent }
+                                  : { backgroundColor: 'transparent', borderColor: withAlpha(c.onPrimary, 0.3) },
+                              ]}>
+                              {busy === 'look:' + mode ? (
+                                <ActivityIndicator size="small" color={c.onPrimary} />
+                              ) : (
+                                <AppIcon
+                                  icon={mode === 'side' ? PanelRight : PanelTop}
+                                  size={15}
+                                  color={on ? c.onAccent : c.onPrimary}
+                                />
+                              )}
+                              <Text style={[styles.chipText, { color: on ? c.onAccent : c.onPrimary }]}>
+                                {mode === 'side' ? 'En colonne' : 'Classique'}
+                              </Text>
+                            </HapticPressable>
+                          );
+                        })}
+                    </View>
+                  ) : null}
                   {/* Timers des blocs, chrono perso chargé, puis « + Chrono » pour en créer un. */}
                   <View style={styles.wrap}>
                     {timed.map((b) => {
@@ -1040,8 +1093,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   timerSub: { fontFamily: font.regular, fontSize: FontSize.XS, textAlign: 'center' },
-  timerHint: { fontFamily: font.regular, fontSize: FontSize.XS, textAlign: 'center' },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: Spacing.XS },
+  timerHint: { fontFamily: font.regular, fontSize: FontSize.XS, textAlign: 'center' },  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: Spacing.XS },
   fill: { height: 6, borderRadius: 3 },
   controls: {
     marginTop: Spacing.S,

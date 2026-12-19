@@ -15,6 +15,8 @@ const MIGRATION = 'Écran TV pas encore activé sur la box (migration 2027011709
 const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
 const MIGRATION_PANELS = 'Panneaux de l’accueil pas encore activés sur le serveur (migration 20270125090000_tv_home_panels.sql).';
 const MIGRATION_WHITEBOARD = 'Tableau pas encore activé sur le serveur (migration 20270127090000_tv_whiteboard.sql).';
+const MIGRATION_THEME = 'Apparence de la TV pas encore activée sur le serveur (migration 20270118090000_tv_theme.sql).';
+const MIGRATION_SLIDE_TIMER = 'Timer classique pas encore activé sur le serveur (migration 20270124090000_tv_slide_timer.sql).';
 
 /** Fonction tv_* introuvable : la migration n'est pas appliquée. Sinon le message du serveur. */
 function tvError(e: { message: string }, migration = MIGRATION): Error {
@@ -80,7 +82,14 @@ export interface TvPaired {
   id: string;
   name: string;
   now: number;
-  box: { name: string; kind_colors: KindColors | null; elite_level: boolean; timezone: string };
+  box: {
+    name: string;
+    kind_colors: KindColors | null;
+    elite_level: boolean;
+    timezone: string;
+    /** Apparence de la TV (boxes.tv_theme, Écran TV › Apparence du site) ; la télécommande n'en lit que le timer. */
+    tv?: { slide_timer?: TvSlideTimer } | null;
+  };
   session: {
     slot_id: string;
     day: string;
@@ -109,6 +118,9 @@ export interface TvPanels {
   roster: boolean;
   board: boolean;
 }
+
+/** Style du timer sur la TV (slides des blocs et accueil) : side, en carte, à droite du bloc (par défaut) ; top, classique (chiffres LED). */
+export type TvSlideTimer = 'side' | 'top';
 
 export async function listScreens(boxId: string): Promise<TvScreen[]> {
   const { data, error } = await supabase.rpc('tv_screen_list', { p_box: boxId });
@@ -147,6 +159,23 @@ export async function setHomePanels(screenId: string, panels: Partial<TvPanels>)
   });
   if (error) throw tvError(error, MIGRATION_PANELS);
   return data as TvPaired;
+}
+
+/**
+ * Style du timer sur la TV (slides des blocs et accueil), comme Écran TV › Apparence du site : réglage de la box (tous ses écrans),
+ * réservé aux admins. tv_theme_save remplace toute l'apparence : on repart de celle enregistrée, relue juste avant.
+ * Renvoie le réglage enregistré ; les écrans se redessinent aussitôt (tv_ping).
+ */
+export async function setSlideTimer(boxId: string, mode: TvSlideTimer): Promise<TvSlideTimer> {
+  const read = await supabase.from('boxes').select('tv_theme').eq('id', boxId).single();
+  if (read.error) throw tvError(read.error, MIGRATION_THEME);
+  const current = (read.data as { tv_theme: Record<string, unknown> | null }).tv_theme ?? {};
+  const { data, error } = await supabase.rpc('tv_theme_save', { p_box: boxId, p_theme: { ...current, slide_timer: mode } });
+  if (error) throw tvError(error, MIGRATION_THEME);
+  const saved = (data ?? {}) as { slide_timer?: string };
+  // Ancienne version de tv_theme_save : la clé est écartée sans erreur.
+  if (mode === 'top' && saved.slide_timer !== 'top') throw new Error(MIGRATION_SLIDE_TIMER);
+  return saved.slide_timer === 'top' ? 'top' : 'side';
 }
 
 // ── Canal Realtime de l'écran ───────────────────────────────────────────────
