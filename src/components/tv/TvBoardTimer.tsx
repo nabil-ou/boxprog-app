@@ -26,7 +26,8 @@ const MUTED = withAlpha(WHITE, 0.6);
 
 /**
  * Chrono de l'écran TV depuis le tableau : choisir le timer d'un bloc (ou garder le chrono perso chargé), GO, pause,
- * remise à zéro, phase suivante. Sur la TV, le timer lancé s'affiche dans l'en-tête, au-dessus du tableau.
+ * remise à zéro, phase suivante. Sur la TV, le timer lancé s'affiche dans l'en-tête (Classique) ou dans la colonne de
+ * droite, le tableau rétrécissant à côté (En colonne).
  * Les admins y choisissent aussi son style (En colonne ou Classique), comme dans la télécommande : réglage de la box.
  * Dans l'écran tourné du tableau : pas d'alerte système (elle resterait en portrait), la confirmation est dans le panneau.
  */
@@ -258,7 +259,11 @@ export function TvBoardTimer({
             </View>
           )}
           {!clock.started && !confirm ? (
-            <Text style={styles.hint}>GO : décompte de 10 s, puis le chrono s’affiche en haut de la TV.</Text>
+            <Text style={styles.hint}>
+              {look === 'top'
+                ? 'GO : décompte de 10 s, puis le chrono s’affiche en haut de la TV.'
+                : 'GO : décompte de 10 s, puis le chrono prend la droite de la TV.'}
+            </Text>
           ) : null}
         </>
       )}

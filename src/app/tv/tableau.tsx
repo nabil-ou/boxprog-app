@@ -15,12 +15,14 @@ import { FontSize, FontWeight, font, withAlpha } from '@/lib/theme';
 import {
   joinScreenChannel,
   loadRemote,
+  tvBoardTimer,
   strokeHit,
   strokePath,
   whiteboardAction,
   WB_FIXED,
   WB_H,
   WB_W,
+  WB_W_TIMER,
   WB_WIDTHS,
   type TvInk,
   type TvPaired,
@@ -62,7 +64,8 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 /**
  * Tableau blanc de l'écran TV : le coach dessine (stylo, ligne, flèche, gomme) et la TV l'affiche en direct.
  * Le trait en cours part sur le canal Realtime de l'écran ; terminé, il est enregistré (tv_whiteboard).
- * Le bouton Chrono lance le timer de l'écran sans quitter le tableau : la TV l'affiche dans son en-tête.
+ * Le bouton Chrono lance le timer de l'écran sans quitter le tableau : la TV l'affiche dans son en-tête (Classique) ou
+ * dans sa colonne de droite (En colonne) ; le tableau rétrécit alors ici comme sur la TV.
  *
  * Au format de la TV, donc en paysage : sur une tablette tenue en paysage, tel quel ; sinon (téléphone, l'app
  * reste en portrait) tout l'écran est tourné d'un quart de tour et se tient à l'horizontale, encoche à gauche.
@@ -80,6 +83,13 @@ export default function TvWhiteboardScreen() {
     if (!staff || !screenId) router.back();
   }, [staff, screenId]);
 
+  // Contenu de l'écran (timer, blocs) pour le panneau Chrono ; heure du serveur - heure du téléphone (ms).
+  const [tv, setTv] = useState<TvPaired | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [timerOpen, setTimerOpen] = useState(false);
+  // Chrono En colonne lancé : sur la TV il prend la droite et le tableau rétrécit, à la même échelle ; ici aussi.
+  const wbW = tv && tvBoardTimer(tv.timer, tv.blocks, tv.box.tv?.slide_timer) === 'side' ? WB_W_TIMER : WB_W;
+
   // ── Mise en page en paysage ──
   const rotated = H > W;
   const cw0 = rotated ? H : W;
@@ -89,8 +99,8 @@ export default function TvWhiteboardScreen() {
     : { l: insets.left, r: insets.right, t: insets.top, b: insets.bottom };
   const areaW = cw0 - pad.l - pad.r - 2 * GAP;
   const areaH = ch0 - pad.t - pad.b - BAR_H - 2 * GAP;
-  const boardW = Math.max(1, Math.min(areaW, (areaH * WB_W) / WB_H));
-  const boardH = (boardW * WB_H) / WB_W;
+  const boardW = Math.max(1, Math.min(areaW, (areaH * wbW) / WB_H));
+  const boardH = (boardW * WB_H) / wbW;
   const boardX = pad.l + GAP + (areaW - boardW) / 2;
   const boardY = pad.t + BAR_H + GAP + (areaH - boardH) / 2;
 
@@ -99,9 +109,9 @@ export default function TvWhiteboardScreen() {
     const { pageX, pageY } = e.nativeEvent;
     const u = rotated ? pageY : pageX;
     const v = rotated ? W - pageX : pageY;
-    const x = ((u - boardX) / boardW) * WB_W;
+    const x = ((u - boardX) / boardW) * wbW;
     const y = ((v - boardY) / boardH) * WB_H;
-    return [Math.round(Math.max(0, Math.min(WB_W, x))), Math.round(Math.max(0, Math.min(WB_H, y)))];
+    return [Math.round(Math.max(0, Math.min(wbW, x))), Math.round(Math.max(0, Math.min(WB_H, y)))];
   };
 
   // ── Traits : ceux du serveur, les miens pas encore confirmés, ceux que je viens d'effacer ──
@@ -115,10 +125,6 @@ export default function TvWhiteboardScreen() {
   const mine = useRef<string[]>([]);
   // Confirmation et erreurs dessinées dans l'écran tourné : une alerte système resterait en portrait.
   const [confirmClear, setConfirmClear] = useState(false);
-  // Contenu de l'écran (timer, blocs) pour le panneau Chrono ; heure du serveur - heure du téléphone (ms).
-  const [tv, setTv] = useState<TvPaired | null>(null);
-  const [offset, setOffset] = useState(0);
-  const [timerOpen, setTimerOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showNotice = useCallback((msg: string) => {
@@ -237,7 +243,7 @@ export default function TvWhiteboardScreen() {
 
   const eraseAt = (x: number, y: number) => {
     // Le doigt est large : une marge d'environ 12 points à l'écran.
-    const slop = (12 * WB_W) / boardW;
+    const slop = (12 * wbW) / boardW;
     erase(shown.filter((s) => strokeHit(s, x, y, slop)).map((s) => s.id));
   };
 
@@ -400,8 +406,8 @@ export default function TvWhiteboardScreen() {
           onResponderMove={onMove}
           onResponderRelease={onEnd}
           onResponderTerminate={onEnd}>
-          <Strokes strokes={shown} width={boardW} height={boardH} inkOf={inkOf} />
-          {current ? <Strokes strokes={[current]} width={boardW} height={boardH} inkOf={inkOf} /> : null}
+          <Strokes strokes={shown} width={boardW} height={boardH} vbW={wbW} inkOf={inkOf} />
+          {current ? <Strokes strokes={[current]} width={boardW} height={boardH} vbW={wbW} inkOf={inkOf} /> : null}
           {!shown.length && !current ? (
             <View style={styles.hintWrap} pointerEvents="none">
               <Text style={styles.hint}>Dessine ici : la TV l’affiche en direct.</Text>
@@ -467,15 +473,18 @@ const Strokes = memo(function Strokes({
   strokes,
   width,
   height,
+  vbW,
   inkOf,
 }: {
   strokes: TvStroke[];
   width: number;
   height: number;
+  /** Largeur visible, en coordonnées du tableau (WB_W, ou WB_W_TIMER à côté du chrono). */
+  vbW: number;
   inkOf: (k: TvInk) => string;
 }) {
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${WB_W} ${WB_H}`} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width={width} height={height} viewBox={`0 0 ${vbW} ${WB_H}`} style={StyleSheet.absoluteFill} pointerEvents="none">
       {strokes.map((s) => (
         <Path
           key={s.id}

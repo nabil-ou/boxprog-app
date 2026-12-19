@@ -229,6 +229,21 @@ export function joinScreenChannel(screenId: string, onRefresh: () => void) {
 /** Le tableau sur la scène 1920 × 1080 de la TV, sous l'en-tête : coordonnées des traits. */
 export const WB_W = 1824;
 export const WB_H = 848;
+/**
+ * Largeur visible du tableau quand le chrono lancé occupe la colonne de droite de la TV (En colonne), comme sur les
+ * slides (540 px, 28 px d'écart). Même échelle : les traits gardent leur taille, ceux de la bande de droite sont masqués.
+ */
+export const WB_W_TIMER = WB_W - 540 - 28;
+
+/**
+ * Chrono sur le tableau de la TV, une fois lancé (GO, même en pause ou fini) : dans l'en-tête en chiffres LED
+ * (Classique), dans la colonne de droite (En colonne) ; null sinon.
+ */
+export function tvBoardTimer(timer: TvTimer, blocks: { id: string }[], slideTimer?: string | null): 'head' | 'side' | null {
+  const loaded = blocks.some((b) => b.id === timer.block) || !!timer.plan?.length;
+  if (!loaded || (timer.started == null && !(timer.base ?? 0))) return null;
+  return slideTimer === 'top' ? 'head' : 'side';
+}
 
 export type TvInk = 'ink' | 'accent' | 'red' | 'blue' | 'green';
 
