@@ -5,6 +5,8 @@
  * Le calcul du timer (seedTimerPlan, expandMix, tvClock) est le portage à l'identique de src/lib/chrono.ts et
  * src/lib/tv.ts du site : la télécommande affiche le même temps que la TV. Garder les deux en phase.
  */
+import type { RealtimeChannel } from '@supabase/supabase-js';
+
 import { errMsg, supabase } from '@/lib/supabase';
 import type { MixBlock } from '@/lib/chrono/types';
 import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
@@ -12,6 +14,7 @@ import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
 const MIGRATION = 'Écran TV pas encore activé sur la box (migration 20270117090000_tv_screens.sql).';
 const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
 const MIGRATION_PANELS = 'Panneaux de l’accueil pas encore activés sur le serveur (migration 20270125090000_tv_home_panels.sql).';
+const MIGRATION_WHITEBOARD = 'Tableau pas encore activé sur le serveur (migration 20270127090000_tv_whiteboard.sql).';
 
 /** Fonction tv_* introuvable : la migration n'est pas appliquée. Sinon le message du serveur. */
 function tvError(e: { message: string }, migration = MIGRATION): Error {
@@ -98,6 +101,8 @@ export interface TvPaired {
   panels?: TvPanels;
   /** Types de blocs du jour que la box masque sur la TV (réglage Écran TV › Apparence du site). */
   hidden?: string[];
+  /** Tableau blanc ; absent tant que la migration n'est pas appliquée. */
+  whiteboard?: TvWhiteboard;
 }
 
 export interface TvPanels {
@@ -141,6 +146,132 @@ export async function setHomePanels(screenId: string, panels: Partial<TvPanels>)
     p_screen: screenId, p_roster: panels.roster ?? null, p_board: panels.board ?? null,
   });
   if (error) throw tvError(error, MIGRATION_PANELS);
+  return data as TvPaired;
+}
+
+// ── Canal Realtime de l'écran ───────────────────────────────────────────────
+
+const hubs = new Map<string, { ch: RealtimeChannel; refresh: Set<() => void>; refs: number }>();
+
+/**
+ * Canal tv:<écran>, partagé par la télécommande et le tableau : un seul abonnement par écran (le client Supabase
+ * rend le même canal pour le même nom, le retirer le couperait pour l'autre écran). refresh : la TV a changé ;
+ * send : diffuse un événement à la TV (le trait en cours du tableau).
+ */
+export function joinScreenChannel(screenId: string, onRefresh: () => void) {
+  let hub = hubs.get(screenId);
+  if (!hub) {
+    const refresh = new Set<() => void>();
+    const ch = supabase
+      .channel('tv:' + screenId)
+      .on('broadcast', { event: 'refresh' }, () => refresh.forEach((fn) => fn()))
+      .subscribe();
+    hub = { ch, refresh, refs: 0 };
+    hubs.set(screenId, hub);
+  }
+  const h = hub;
+  const listener = () => onRefresh();
+  h.refs += 1;
+  h.refresh.add(listener);
+  let left = false;
+  return {
+    send(event: string, payload: Record<string, unknown>) {
+      if (!left) void h.ch.send({ type: 'broadcast', event, payload });
+    },
+    leave() {
+      if (left) return;
+      left = true;
+      h.refresh.delete(listener);
+      h.refs -= 1;
+      if (h.refs === 0) {
+        hubs.delete(screenId);
+        void supabase.removeChannel(h.ch);
+      }
+    },
+  };
+}
+
+// ── Tableau blanc ───────────────────────────────────────────────────────────
+// Même format que le site (src/lib/tv.ts) : garder les deux en phase.
+
+/** Le tableau sur la scène 1920 × 1080 de la TV, sous l'en-tête : coordonnées des traits. */
+export const WB_W = 1824;
+export const WB_H = 848;
+
+export type TvInk = 'ink' | 'accent' | 'red' | 'blue' | 'green';
+
+export interface TvStroke {
+  id: string;
+  tool: 'pen' | 'line' | 'arrow';
+  /** ink : la couleur du texte de la TV ; accent : celle de la box. */
+  color: TvInk;
+  size: 1 | 2;
+  /** x, y, x, y… entiers dans le tableau (deux points pour une ligne ou une flèche). */
+  pts: number[];
+}
+
+export interface TvWhiteboard {
+  on: boolean;
+  strokes: TvStroke[];
+}
+
+export const WB_WIDTHS: Record<TvStroke['size'], number> = { 1: 7, 2: 16 };
+export const WB_FIXED: Record<'red' | 'blue' | 'green', string> = { red: '#EF4444', blue: '#3B82F6', green: '#22C55E' };
+
+/** Tracé SVG d'un trait : stylo lissé (courbes par les milieux), ligne, ou flèche avec sa pointe. */
+export function strokePath(s: Pick<TvStroke, 'tool' | 'size' | 'pts'>): string {
+  const p = s.pts;
+  if (p.length < 2) return '';
+  if (p.length === 2) return `M${p[0]} ${p[1]}h0.01`;
+  if (s.tool !== 'pen') {
+    const [x0, y0, x1, y1] = p;
+    let d = `M${x0} ${y0}L${x1} ${y1}`;
+    if (s.tool === 'arrow') {
+      const a = Math.atan2(y1 - y0, x1 - x0);
+      const len = Math.min(s.size === 2 ? 56 : 38, Math.hypot(x1 - x0, y1 - y0) * 0.6);
+      for (const k of [-1, 1]) {
+        const b = a + Math.PI + k * 0.5;
+        d += `M${x1} ${y1}L${(x1 + len * Math.cos(b)).toFixed(1)} ${(y1 + len * Math.sin(b)).toFixed(1)}`;
+      }
+    }
+    return d;
+  }
+  let d = `M${p[0]} ${p[1]}`;
+  if (p.length === 4) return `${d}L${p[2]} ${p[3]}`;
+  for (let i = 2; i < p.length - 2; i += 2) {
+    d += `Q${p[i]} ${p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`;
+  }
+  return `${d}L${p[p.length - 2]} ${p[p.length - 1]}`;
+}
+
+/** Le point (x, y) touche-t-il le trait, à `slop` près (coordonnées du tableau) ? Pour la gomme. */
+export function strokeHit(s: TvStroke, x: number, y: number, slop: number): boolean {
+  const p = s.pts;
+  const r = WB_WIDTHS[s.size] / 2 + slop;
+  if (p.length === 2) return Math.hypot(x - p[0], y - p[1]) <= r;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const [ax, ay, bx, by] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+    if (Math.hypot(x - (ax + t * dx), y - (ay + t * dy)) <= r) return true;
+  }
+  return false;
+}
+
+export type TvWhiteboardAction = 'show' | 'add' | 'remove' | 'clear';
+
+/** show : la TV affiche le tableau · add : un trait · remove : le trait `id` · clear : tout effacer. */
+export async function whiteboardAction(
+  screenId: string,
+  action: TvWhiteboardAction,
+  opts: { stroke?: TvStroke; id?: string } = {},
+): Promise<TvPaired> {
+  const { data, error } = await supabase.rpc('tv_whiteboard', {
+    p_screen: screenId, p_action: action, p_stroke: opts.stroke ?? null, p_id: opts.id ?? null,
+  });
+  if (error) throw tvError(error, MIGRATION_WHITEBOARD);
   return data as TvPaired;
 }
 

@@ -1,5 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Plus, RotateCcw, SkipForward, Tv, UserCheck } from 'lucide-react-native';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  RotateCcw,
+  SkipForward,
+  Tv,
+  UserCheck,
+} from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,11 +38,12 @@ import { TvChronoSheet } from '@/components/tv/TvChronoSheet';
 import type { Session } from '@/lib/booking';
 import { isStaff } from '@/lib/coaching';
 import { longDate } from '@/lib/dates';
-import { errMsg, supabase } from '@/lib/supabase';
+import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, kindColor, softShadow, tint, withAlpha } from '@/lib/theme';
 import {
   customSummary,
   customTimer,
+  joinScreenChannel,
   listScreens,
   loadRemote,
   pairScreen,
@@ -41,6 +55,7 @@ import {
   tvClock,
   tvTimerPlan,
   unpairScreen,
+  whiteboardAction,
   type TvMixBlock,
   type TvPaired,
   type TvPanels,
@@ -157,10 +172,8 @@ export default function TvRemoteScreen() {
     setRemote(null);
     if (!screenId) return;
     void reload();
-    const ch = supabase
-      .channel('tv:' + screenId)
-      .on('broadcast', { event: 'refresh' }, () => void reload())
-      .subscribe();
+    // Canal partagé avec le tableau blanc (même écran).
+    const ch = joinScreenChannel(screenId, () => void reload());
     const poll = setInterval(() => {
       void reload();
       void loadList();
@@ -171,7 +184,7 @@ export default function TvRemoteScreen() {
     return () => {
       clearInterval(poll);
       app.remove();
-      void supabase.removeChannel(ch);
+      ch.leave();
     };
   }, [screenId, reload, loadList]);
 
@@ -319,6 +332,25 @@ export default function TvRemoteScreen() {
     if (screenId && slides[i]) void show(screenId, slides[i].id);
   };
 
+  // ── Tableau blanc : à la place de la slide ; choisir une slide (ou « Revenir à ») le quitte ──
+  const boardOn = !!remote?.whiteboard?.on;
+  const openBoard = () =>
+    run('show:board', async () => {
+      if (!screenId) return;
+      const id = screenId;
+      if (!boardOn) {
+        const t0 = Date.now();
+        const data = await whiteboardAction(id, 'show');
+        const t1 = Date.now();
+        if (idRef.current === id) {
+          setRemote(data);
+          setOffset(data.now - (t0 + t1) / 2);
+        }
+      }
+      // « screen » est réservé par React Navigation (navigation imbriquée) : il serait retiré des params.
+      router.push({ pathname: '/tv/tableau', params: { tv: id } });
+    });
+
   const present = remote?.roster.filter((p) => p.attendance === 'present').length ?? 0;
   const enrolled = remote?.roster.filter((p) => p.attendance !== 'absent').length ?? 0;
 
@@ -457,7 +489,7 @@ export default function TvRemoteScreen() {
                     ) : null}
                   </View>
                   {slides.map((s, i) => {
-                    const on = i === at;
+                    const on = !boardOn && i === at;
                     const key = 'show:' + (s.id ?? 'home');
                     return (
                       <Fragment key={s.id ?? 'home'}>
@@ -534,6 +566,40 @@ export default function TvRemoteScreen() {
                       </Fragment>
                     );
                   })}
+                  <HapticPressable
+                    onPress={openBoard}
+                    disabled={!!busy}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: boardOn }}
+                    accessibilityHint="Ouvre le tableau pour dessiner sur la TV"
+                    style={[
+                      styles.slide,
+                      {
+                        borderColor: boardOn ? c.accent : c.border,
+                        backgroundColor: boardOn ? tint(c.accent, 0.85, c.surface) : c.surface,
+                      },
+                    ]}>
+                    <View style={[styles.slideIcon, { backgroundColor: c.primary }]}>
+                      <AppIcon icon={Pencil} size={15} color={c.accent} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
+                        Tableau
+                      </Text>
+                      <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
+                        Dessiner en direct sur la TV
+                      </Text>
+                    </View>
+                    {busy === 'show:board' ? (
+                      <ActivityIndicator color={c.link} />
+                    ) : boardOn ? (
+                      <View style={[styles.pill, { backgroundColor: c.primary }]}>
+                        <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
+                      </View>
+                    ) : (
+                      <AppIcon icon={ChevronRight} size={18} color={c.muted} />
+                    )}
+                  </HapticPressable>
                   {!remote.blocks.length ? (
                     <Text style={[styles.muted, { color: c.muted }]}>
                       {remote.hidden?.length
@@ -546,7 +612,28 @@ export default function TvRemoteScreen() {
                       Masqué sur la TV : {remote.hidden.join(', ')} (réglage de la box).
                     </Text>
                   ) : null}
-                  {slides.length > 1 ? (
+                  {boardOn ? (
+                    <View style={styles.nav}>
+                      <HapticPressable
+                        onPress={() => go(at)}
+                        disabled={!!busy}
+                        accessibilityRole="button"
+                        style={[styles.backBtn, { backgroundColor: c.raised, borderColor: c.border }]}>
+                        <AppIcon icon={ChevronLeft} size={18} color={c.text} />
+                        <Text style={[styles.nextText, { color: c.text }]} numberOfLines={1}>
+                          {slides[at]?.label ?? 'Accueil'}
+                        </Text>
+                      </HapticPressable>
+                      <HapticPressable
+                        onPress={openBoard}
+                        disabled={!!busy}
+                        accessibilityRole="button"
+                        style={[styles.nextBtn, { backgroundColor: c.primary }]}>
+                        <AppIcon icon={Pencil} size={18} color={c.accent} />
+                        <Text style={[styles.nextText, { color: c.onPrimary }]}>Dessiner</Text>
+                      </HapticPressable>
+                    </View>
+                  ) : slides.length > 1 ? (
                     <View style={styles.nav}>
                       <RoundBtn
                         icon={ChevronLeft}
@@ -1022,6 +1109,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.XS,
+  },
+  backBtn: {
+    flex: 1,
+    height: 56,
+    borderRadius: BorderRadius.L,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.S,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  slideIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    marginLeft: Spacing.XS,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   nextText: { flexShrink: 1, fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
   panels: { flexDirection: 'row', alignItems: 'center', gap: Spacing.XS },

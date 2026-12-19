@@ -11,7 +11,12 @@ export default function TvLayout() {
         headerShown: false,
         animation: 'slide_from_right',
         contentStyle: { backgroundColor: c.background },
-      }}
-    />
+      }}>
+      {/* Tableau blanc : plein écran, sans retour par glissement (on dessine jusqu'au bord). */}
+      <Stack.Screen
+        name="tableau"
+        options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+      />
+    </Stack>
   );
 }
