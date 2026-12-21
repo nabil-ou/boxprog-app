@@ -12,6 +12,7 @@ import { MyRankCard } from '@/components/community/MyRankCard';
 import { RankPodium } from '@/components/community/RankPodium';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SelectMenu } from '@/components/SelectMenu';
+import { useTvBarSpace } from '@/components/tv/TvMiniBar';
 import {
   loadRanks,
   loadSessionStats,
@@ -38,6 +39,8 @@ export default function CommunityScreen() {
   const c = useBrand();
   const t = textStyles(c);
   const insets = useSafeAreaInsets();
+  // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
+  const tvBar = useTvBarSpace();
 
   const now = new Date();
   const [kind, setKind] = useState<Kind>('month');
@@ -169,7 +172,7 @@ export default function CommunityScreen() {
         </View>
       </PrimaryHeader>
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) + tvBar }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.link} />}
         showsVerticalScrollIndicator={false}>
         {error ? (

@@ -30,6 +30,7 @@ import { font } from "@/lib/theme";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { BoxProvider, useBox, useBrand } from "@/providers/BoxProvider";
 import { ChronoMiniBar } from "@/components/chrono/ChronoMiniBar";
+import { TvMiniBar } from "@/components/tv/TvMiniBar";
 import { SystemNavBarBackdrop } from "@/components/SystemNavBarBackdrop";
 import { ChronoProvider } from "@/providers/ChronoProvider";
 import { ChronoRunProvider } from "@/providers/ChronoRunProvider";
@@ -223,6 +224,7 @@ function RootStack() {
         </Stack.Protected>
       </Stack>
       {!recovering && access === "active" ? <ChronoMiniBar /> : null}
+      {!recovering && access === "active" ? <TvMiniBar /> : null}
       <SystemNavBarBackdrop />
     </NavigationTheme>
   );

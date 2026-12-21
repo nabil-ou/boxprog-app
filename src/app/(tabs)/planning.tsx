@@ -12,6 +12,7 @@ import { SessionSlotRow } from '@/components/booking/SessionSlotRow';
 import { SessionTypeChips } from '@/components/booking/SessionTypeChips';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { DateScroller } from '@/components/today/DateScroller';
+import { useTvBarSpace } from '@/components/tv/TvMiniBar';
 import { loadSessions, type Session } from '@/lib/booking';
 import { longDate, todayIso } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
@@ -34,6 +35,8 @@ export default function PlanningScreen() {
   const c = useBrand();
   const t = textStyles(c);
   const insets = useSafeAreaInsets();
+  // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
+  const tvBar = useTvBarSpace();
   const box = useActiveBox();
   const today = todayIso();
   const [day, setDay] = useState(today);
@@ -153,7 +156,7 @@ export default function PlanningScreen() {
         onContentSizeChange={(_, h) => (contentH.current = h)}
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: pageBottomInset(insets.bottom) },
+          { paddingBottom: pageBottomInset(insets.bottom) + tvBar },
         ]}
         showsVerticalScrollIndicator={false}>
         {loading ? (

@@ -80,6 +80,7 @@ import {
   type TvSlideTimer,
   type TvTimerAction,
 } from '@/lib/tv';
+import { clearTvShortcut, setTvShortcut } from '@/lib/tvShortcut';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 const SUCCESS = '#16A34A';
@@ -259,6 +260,14 @@ export default function TvRemoteScreen() {
   const screen = screens?.find((s) => s.id === screenId) ?? null;
   const shown = remote?.session ?? null;
   const onThis = !!shown && (!session || (shown.slot_id === session.id && shown.day === session.day));
+  // Raccourci « Sur la TV » dans le reste de l'app : retenu tant qu'un écran de la box affiche ce cours.
+  useEffect(() => {
+    if (!session || screens === undefined) return;
+    const onTv = onThis || screens.some((s) => s.slot_id === session.id && s.day === session.day);
+    if (onTv) setTvShortcut({ boxId: box.id, session });
+    else clearTvShortcut(session);
+  }, [session, screens, onThis, box.id]);
+
   // Le cours piloté : celui de la fiche Appel, sinon celui que la TV affiche.
   const target = session ? { slot: session.id, day: session.day } : shown ? { slot: shown.slot_id, day: shown.day } : null;
 

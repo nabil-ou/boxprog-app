@@ -16,6 +16,7 @@ import { BadgesPreview } from '@/components/profile/BadgesPreview';
 import { ObjectivesSection } from '@/components/profile/ObjectivesSection';
 import { ProfileShortcut } from '@/components/profile/ProfileShortcut';
 import { SessionStatsCard } from '@/components/profile/SessionStatsCard';
+import { useTvBarSpace } from '@/components/tv/TvMiniBar';
 import {
   loadAthlete,
   saveAthlete,
@@ -40,6 +41,8 @@ export default function ProfileScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const insets = useSafeAreaInsets();
+  // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
+  const tvBar = useTvBarSpace();
   const userId = session?.user.id;
   const [athlete, setAthlete] = useState<Athlete | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +187,7 @@ export default function ProfileScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset(insets.bottom) + tvBar }]}
         showsVerticalScrollIndicator={false}>
         {error ? <FormError message={error} /> : null}
         {!athlete && !error ? (

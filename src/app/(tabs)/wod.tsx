@@ -8,6 +8,7 @@ import { CHRONO_MINI_BAR_HEIGHT } from '@/components/chrono/ChronoMiniBar';
 import { BlockCard } from '@/components/today/BlockCard';
 import { BlockSheet } from '@/components/today/BlockSheet';
 import { TodayHeader } from '@/components/today/TodayHeader';
+import { useTvBarSpace } from '@/components/tv/TvMiniBar';
 import { useFeedbacks } from '@/hooks/useFeedbacks';
 import { useScoreSummary } from '@/hooks/useScoreSummary';
 import { readStoredTrackId, storeTrackId, useTracks } from '@/hooks/useTracks';
@@ -36,6 +37,8 @@ export default function WodScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const insets = useSafeAreaInsets();
+  // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
+  const tvBar = useTvBarSpace();
   const t = textStyles(c);
   const today = todayIso();
   const params = useLocalSearchParams<{ day?: string; trackId?: string }>();
@@ -118,7 +121,7 @@ export default function WodScreen() {
           styles.body,
           {
             paddingBottom:
-              tabBarInset(insets.bottom) + (minimized ? CHRONO_MINI_BAR_HEIGHT + Spacing.S : 0),
+              tabBarInset(insets.bottom) + (minimized ? CHRONO_MINI_BAR_HEIGHT + Spacing.S : 0) + tvBar,
           },
         ]}
         keyboardShouldPersistTaps="handled">

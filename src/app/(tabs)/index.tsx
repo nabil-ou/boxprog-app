@@ -6,6 +6,7 @@ import { tabBarInset } from '@/components/AppTabBar';
 import { FeaturedSection } from '@/components/home/FeaturedSection';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { ReservationsSection } from '@/components/home/ReservationsSection';
+import { useTvBarSpace } from '@/components/tv/TvMiniBar';
 import { loadAthlete, splitName } from '@/lib/athlete';
 import { Spacing } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
@@ -15,6 +16,8 @@ export default function HomeScreen() {
   const { session } = useAuth();
   const c = useBrand();
   const insets = useSafeAreaInsets();
+  // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
+  const tvBar = useTvBarSpace();
   const [firstName, setFirstName] = useState('');
   const [fullName, setFullName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.body,
-          { paddingBottom: tabBarInset(insets.bottom) },
+          { paddingBottom: tabBarInset(insets.bottom) + tvBar },
         ]}
         showsVerticalScrollIndicator={false}>
         <ReservationsSection />
