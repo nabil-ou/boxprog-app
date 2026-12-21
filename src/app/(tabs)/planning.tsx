@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -21,6 +21,8 @@ import type { Role } from '@/lib/types';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 const STAFF_ROLES = new Set<Role>(['owner', 'admin', 'coach']);
+
+const rowKey = (s: Session) => `${s.id}-${s.day}`;
 
 /**
  * Heure où se place le planning du jour : l'heure en cours jusqu'à la demie, la suivante après
@@ -47,15 +49,25 @@ export default function PlanningScreen() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Session | null>(null);
 
-  // Arrivée sur aujourd'hui (ouverture du planning, ou retour par le bandeau des jours) : la liste se place une fois à
-  // l'heure actuelle ; ensuite le coach défile comme il veut.
+  // Chaque entrée dans le planning (il reste monté entre deux visites, comme un onglet) : aujourd'hui, placé une fois à
+  // l'heure actuelle ; un retour sur aujourd'hui par le bandeau des jours aussi. Ensuite le coach défile comme il veut.
   const listRef = useRef<ScrollView>(null);
   const autoScroll = useRef(true);
+  const [visit, setVisit] = useState(0);
+  // Position de chaque séance dans la liste, relevée à la mise en page.
+  const rowY = useRef(new Map<string, number>());
   const listH = useRef(0);
   const contentH = useRef(0);
   useEffect(() => {
     autoScroll.current = day === today;
   }, [day, today]);
+  useFocusEffect(
+    useCallback(() => {
+      setDay(todayIso());
+      setVisit((v) => v + 1);
+      autoScroll.current = true;
+    }, []),
+  );
 
   const isStaff = Boolean(box.my_role && STAFF_ROLES.has(box.my_role));
 
@@ -64,6 +76,7 @@ export default function PlanningScreen() {
   }, [isStaff]);
 
   const reload = useCallback(async () => {
+    rowY.current.clear();
     setLoading(true);
     try {
       setSessions(await loadSessions(box.id, day));
@@ -95,13 +108,13 @@ export default function PlanningScreen() {
   const open = selected ? shown.find((s) => s.id === selected.id && s.day === selected.day) ?? selected : null;
 
   // Première séance à l'heure visée ou après ; aucune : la dernière de la journée.
-  let nowIdx = -1;
+  let nowKey: string | null = null;
   if (day === today && shown.length) {
     const at = targetHour();
-    nowIdx = shown.findIndex((s) => s.start >= at);
-    if (nowIdx === -1) nowIdx = shown.length - 1;
+    const s = shown.find((x) => x.start >= at) ?? shown[shown.length - 1];
+    nowKey = rowKey(s);
   }
-  const scrollToRow = (y: number) => {
+  const scrollToRow = useCallback((y: number) => {
     if (!autoScroll.current) return;
     autoScroll.current = false;
     // Après la mise en page : hauteurs de la liste et de son contenu à jour, pour ne pas défiler au-delà du bas.
@@ -109,7 +122,13 @@ export default function PlanningScreen() {
       const max = Math.max(0, contentH.current - listH.current);
       listRef.current?.scrollTo({ y: Math.min(y, max), animated: false });
     });
-  };
+  }, []);
+  // Retour dans le planning déjà affiché : la liste ne bouge pas, on reprend la position relevée.
+  useEffect(() => {
+    if (loading || !nowKey) return;
+    const y = rowY.current.get(nowKey);
+    if (y != null) scrollToRow(y);
+  }, [visit, loading, nowKey, scrollToRow]);
 
   if (!isStaff) {
     return <View style={[styles.root, { backgroundColor: c.background }]} />;
@@ -166,10 +185,14 @@ export default function PlanningScreen() {
         ) : shown.length === 0 ? (
           <Text style={[t.body, styles.empty]}>Aucune séance pour ce jour.</Text>
         ) : (
-          shown.map((item, i) => (
+          shown.map((item) => (
             <View
-              key={`${item.id}-${item.day}`}
-              onLayout={i === nowIdx ? (e) => scrollToRow(e.nativeEvent.layout.y) : undefined}>
+              key={rowKey(item)}
+              onLayout={(e) => {
+                const k = rowKey(item);
+                rowY.current.set(k, e.nativeEvent.layout.y);
+                if (k === nowKey) scrollToRow(e.nativeEvent.layout.y);
+              }}>
               <SessionSlotRow item={item} variant="staff" onPress={() => setSelected(item)} />
             </View>
           ))

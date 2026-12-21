@@ -101,8 +101,12 @@ export function SessionSlotRow({
         },
       ]}>
       <View style={styles.timeCol}>
-        <Text style={[styles.start, { color: c.text }]}>{item.start}</Text>
-        <Text style={[styles.end, { color: c.muted }]}>{item.end}</Text>
+        <Text style={[styles.start, { color: c.text }]} numberOfLines={1}>
+          {item.start}
+        </Text>
+        <Text style={[styles.end, { color: c.muted }]} numberOfLines={1}>
+          {item.end}
+        </Text>
       </View>
 
       <View style={[styles.divider, { backgroundColor: c.border }]} />
@@ -136,8 +140,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: 72,
   },
+  // « 07:00 » est plus large que « 11:00 » : de la place pour toutes les heures, et plus si le texte est agrandi.
   timeCol: {
-    width: 52,
+    minWidth: 58,
     gap: 2,
   },
   start: {
