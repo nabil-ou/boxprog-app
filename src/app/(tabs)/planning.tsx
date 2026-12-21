@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,15 @@ import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 const STAFF_ROLES = new Set<Role>(['owner', 'admin', 'coach']);
 
+/**
+ * Heure où se place le planning du jour : l'heure en cours jusqu'à la demie, la suivante après
+ * (19:15 → 19:00, 19:40 → 20:00).
+ */
+function targetHour(now = new Date()): string {
+  const h = now.getHours() + (now.getMinutes() >= 30 ? 1 : 0);
+  return `${String(h).padStart(2, '0')}:00`;
+}
+
 export default function PlanningScreen() {
   const c = useBrand();
   const t = textStyles(c);
@@ -34,6 +43,16 @@ export default function PlanningScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Session | null>(null);
+
+  // Arrivée sur aujourd'hui (ouverture du planning, ou retour par le bandeau des jours) : la liste se place une fois à
+  // l'heure actuelle ; ensuite le coach défile comme il veut.
+  const listRef = useRef<ScrollView>(null);
+  const autoScroll = useRef(true);
+  const listH = useRef(0);
+  const contentH = useRef(0);
+  useEffect(() => {
+    autoScroll.current = day === today;
+  }, [day, today]);
 
   const isStaff = Boolean(box.my_role && STAFF_ROLES.has(box.my_role));
 
@@ -71,6 +90,23 @@ export default function PlanningScreen() {
   const shown = type === 'all' ? sessions : sessions.filter((s) => s.type === type);
   const dayLabel = day === today ? 'Aujourd’hui' : longDate(day);
   const open = selected ? shown.find((s) => s.id === selected.id && s.day === selected.day) ?? selected : null;
+
+  // Première séance à l'heure visée ou après ; aucune : la dernière de la journée.
+  let nowIdx = -1;
+  if (day === today && shown.length) {
+    const at = targetHour();
+    nowIdx = shown.findIndex((s) => s.start >= at);
+    if (nowIdx === -1) nowIdx = shown.length - 1;
+  }
+  const scrollToRow = (y: number) => {
+    if (!autoScroll.current) return;
+    autoScroll.current = false;
+    // Après la mise en page : hauteurs de la liste et de son contenu à jour, pour ne pas défiler au-delà du bas.
+    requestAnimationFrame(() => {
+      const max = Math.max(0, contentH.current - listH.current);
+      listRef.current?.scrollTo({ y: Math.min(y, max), animated: false });
+    });
+  };
 
   if (!isStaff) {
     return <View style={[styles.root, { backgroundColor: c.background }]} />;
@@ -112,6 +148,9 @@ export default function PlanningScreen() {
       ) : null}
 
       <ScrollView
+        ref={listRef}
+        onLayout={(e) => (listH.current = e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, h) => (contentH.current = h)}
         contentContainerStyle={[
           styles.list,
           { paddingBottom: pageBottomInset(insets.bottom) },
@@ -124,13 +163,12 @@ export default function PlanningScreen() {
         ) : shown.length === 0 ? (
           <Text style={[t.body, styles.empty]}>Aucune séance pour ce jour.</Text>
         ) : (
-          shown.map((item) => (
-            <SessionSlotRow
+          shown.map((item, i) => (
+            <View
               key={`${item.id}-${item.day}`}
-              item={item}
-              variant="staff"
-              onPress={() => setSelected(item)}
-            />
+              onLayout={i === nowIdx ? (e) => scrollToRow(e.nativeEvent.layout.y) : undefined}>
+              <SessionSlotRow item={item} variant="staff" onPress={() => setSelected(item)} />
+            </View>
           ))
         )}
       </ScrollView>
