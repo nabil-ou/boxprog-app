@@ -13,6 +13,7 @@ import { useBrand } from '@/providers/BoxProvider';
 /** Header bandeau primary — logo de la box / retour / icône + titre centré + slot droit optionnel, et contenu sous le titre. */
 export function PrimaryHeader({
   title,
+  subtitle,
   icon: Icon,
   right,
   back,
@@ -20,6 +21,8 @@ export function PrimaryHeader({
   children,
 }: {
   title: string;
+  /** Petite ligne sous le titre (date d'un cours…). */
+  subtitle?: string;
   icon?: LucideIcon;
   right?: ReactNode;
   /** `true` : retour par défaut ; une fonction remplace ce comportement. */
@@ -47,13 +50,20 @@ export function PrimaryHeader({
             <View style={styles.spacer} />
           )}
         </View>
-        <Text
-          style={[styles.title, { color: c.onPrimary }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}>
-          {title}
-        </Text>
+        <View style={styles.titleWrap}>
+          <Text
+            style={[styles.title, { color: c.onPrimary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={[styles.subtitle, { color: c.onPrimaryMuted }]} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
         <View style={[styles.side, styles.sideRight]}>{right ?? <View style={styles.spacer} />}</View>
       </View>
       {children ? <View style={styles.below}>{children}</View> : null}
@@ -82,12 +92,18 @@ const styles = StyleSheet.create({
   sideRight: {
     alignItems: 'flex-end',
   },
+  titleWrap: { flex: 1 },
   title: {
-    flex: 1,
     textAlign: 'center',
     fontFamily: font.semibold,
     fontSize: FontSize.L,
     fontWeight: FontWeight.SEMI_BOLD,
+  },
+  subtitle: {
+    textAlign: 'center',
+    fontFamily: font.regular,
+    fontSize: FontSize.XS,
+    marginTop: 1,
   },
   spacer: { width: 22, height: 22 },
 });

@@ -1,9 +1,10 @@
-import { PanelRight, PanelTop, Pause, Play, RotateCcw, SkipForward, X } from 'lucide-react-native';
+import { ArrowLeftRight, PanelRight, PanelTop, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
 import { HapticPressable } from '@/components/HapticPressable';
+import { TvTimerPanel } from '@/components/tv/TvTimerPanel';
 import { errMsg } from '@/lib/supabase';
 import { FontSize, FontWeight, font, withAlpha } from '@/lib/theme';
 import {
@@ -20,16 +21,18 @@ import { useBrand } from '@/providers/BoxProvider';
 
 import { useTvTimer } from './useTvTimer';
 
-export const BOARD_TIMER_W = 272;
+export const BOARD_TIMER_W = 280;
 const WHITE = '#FFFFFF';
 const MUTED = withAlpha(WHITE, 0.6);
+const LINE = withAlpha(WHITE, 0.12);
+const PANEL_BG = '#1D2129';
 
 /**
- * Chrono de l'écran TV depuis le tableau : choisir le timer d'un bloc (ou garder le chrono perso chargé), GO, pause,
- * remise à zéro, phase suivante. Sur la TV, le timer lancé s'affiche dans l'en-tête (Classique) ou dans la colonne de
- * droite, le tableau rétrécissant à côté (En colonne).
- * Les admins y choisissent aussi son style (En colonne ou Classique), comme dans la télécommande : réglage de la box.
- * Dans l'écran tourné du tableau : pas d'alerte système (elle resterait en portrait), la confirmation est dans le panneau.
+ * Chrono de l'écran TV depuis le tableau, en colonne à droite du dessin comme sur la TV : le même panneau que dans la
+ * télécommande (timer chargé, temps, remise à zéro, phase suivante, GO), « Changer » pour prendre le timer d'un autre
+ * bloc, et pour les admins le style du timer sur la TV (En colonne ou Classique, réglage de la box).
+ * Dans l'écran tourné du tableau : pas d'alerte système (elle resterait en portrait), la confirmation est dans la
+ * colonne.
  */
 export function TvBoardTimer({
   screenId,
@@ -58,18 +61,21 @@ export function TvBoardTimer({
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useBrand();
-  const { names, loaded, custom, timed, clock } = useTvTimer(remote, offset);
+  const { names, loaded, custom, timed, clock, title } = useTvTimer(remote, offset);
   const [busy, setBusy] = useState<string | null>(null);
+  // Liste des timers ouverte par « Changer » (toujours ouverte tant qu'aucun timer n'est chargé).
+  const [picking, setPicking] = useState(false);
   // Timer d'un autre bloc touché pendant que le chrono tourne : on demande avant de l'arrêter.
   const [confirm, setConfirm] = useState<string | null>(null);
 
   const act = async (action: TvTimerAction, opts: { block?: string; seg?: number } = {}) => {
     if (busy) return;
-    setBusy(action === 'load' ? 'load:' + opts.block : action);
+    setBusy(action === 'load' ? 'load:' + opts.block : 'timer:' + action);
     setConfirm(null);
     try {
       const t0 = Date.now();
       onTimer(await timerAction(screenId, action, opts), t0);
+      if (action === 'load') setPicking(false);
     } catch (e) {
       onError(errMsg(e));
     } finally {
@@ -77,7 +83,7 @@ export function TvBoardTimer({
     }
   };
 
-  // Style du timer sur la TV (slides, accueil, tableau), comme Écran TV › Apparence du site.
+  // Style du timer sur la TV (slides, accueil, tableau), comme dans les réglages de la télécommande.
   const look: TvSlideTimer = remote?.box.tv?.slide_timer === 'top' ? 'top' : 'side';
   const setLook = async (mode: TvSlideTimer) => {
     if (busy || mode === look) return;
@@ -92,258 +98,209 @@ export function TvBoardTimer({
   };
 
   const pick = (blockId: string) => {
-    if (blockId === loaded?.id) return;
-    if (clock?.started && !clock.done) setConfirm(blockId);
+    if (blockId === loaded?.id) setPicking(false);
+    else if (clock?.started && !clock.done) setConfirm(blockId);
     else void act('load', { block: blockId });
   };
 
-  const sub = !clock
-    ? ''
-    : clock.done
-      ? 'Terminé'
-      : clock.countdown != null
-        ? 'Décompte sur la TV'
-        : [
-            clock.running ? 'En cours' : clock.started ? 'En pause' : 'Prêt',
-            clock.segCount > 1 ? clock.sub : '',
-            clock.next ? `Ensuite · ${clock.next}` : '',
-          ]
-            .filter(Boolean)
-            .join(' · ');
+  const listing = !!remote && (!clock || picking);
+  const canChange = timed.some((b) => b.id !== loaded?.id);
 
   return (
-    <View style={[styles.panel, style]}>
+    <View style={[styles.column, style]}>
       <View style={styles.head}>
-        <Text style={styles.title}>Chrono</Text>
-        <HapticPressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Fermer le chrono">
-          <AppIcon icon={X} size={18} color={MUTED} />
+        <Text style={styles.section}>{listing && clock ? 'CHANGER DE TIMER' : 'CHRONO'}</Text>
+        <HapticPressable
+          onPress={onClose}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Fermer le chrono"
+          style={styles.close}>
+          <AppIcon icon={X} size={16} color={MUTED} />
         </HapticPressable>
       </View>
 
-      {admin && remote ? (
-        <View style={styles.row} accessibilityRole="radiogroup">
-          <Text style={styles.lookLabel}>Affichage</Text>
-          {(['side', 'top'] as const).map((mode) => {
-            const on = mode === look;
-            return (
-              <HapticPressable
-                key={mode}
-                onPress={() => void setLook(mode)}
-                disabled={!!busy}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                accessibilityHint="Style du timer sur la TV, pour tous les écrans de la box"
-                style={[styles.chip, styles.lookChip, on ? { backgroundColor: c.accent, borderColor: c.accent } : null]}>
-                {busy === 'look:' + mode ? (
-                  <ActivityIndicator size="small" color={on ? c.onAccent : WHITE} />
-                ) : (
-                  <AppIcon icon={mode === 'side' ? PanelRight : PanelTop} size={14} color={on ? c.onAccent : WHITE} />
-                )}
-                <Text style={[styles.chipText, { color: on ? c.onAccent : WHITE }]} numberOfLines={1}>
-                  {mode === 'side' ? 'En colonne' : 'Classique'}
-                </Text>
-              </HapticPressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {timed.length || custom ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {timed.map((b) => {
-            const on = b.id === loaded?.id;
-            return (
-              <HapticPressable
-                key={b.id}
-                onPress={() => pick(b.id)}
-                disabled={!!busy}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={[styles.chip, on ? { backgroundColor: c.accent, borderColor: c.accent } : null]}>
-                {busy === 'load:' + b.id ? <ActivityIndicator size="small" color={WHITE} /> : null}
-                <Text style={[styles.chipText, { color: on ? c.onAccent : WHITE }]} numberOfLines={1}>
-                  {names.get(b.id)}
-                  {timerSummary(b) ? ` · ${timerSummary(b)}` : ''}
-                </Text>
-              </HapticPressable>
-            );
-          })}
-          {custom ? (
-            <View style={[styles.chip, { backgroundColor: c.accent, borderColor: c.accent }]}>
-              <Text style={[styles.chipText, { color: c.onAccent }]} numberOfLines={1}>
-                {custom.name || 'Chrono'} · {customSummary(custom.plan)}
-              </Text>
-            </View>
-          ) : null}
-        </ScrollView>
-      ) : null}
-
-      {!remote ? (
-        <ActivityIndicator color={WHITE} style={styles.wait} />
-      ) : !clock ? (
-        <Text style={styles.empty}>
-          {timed.length
-            ? 'Choisis le timer à lancer sur la TV.'
-            : 'Aucun bloc chronométré dans cette séance : crée un chrono depuis la télécommande.'}
-        </Text>
-      ) : (
-        <>
-          <View style={styles.clock}>
-            <Text style={[styles.label, { color: clock.rest ? c.accent : MUTED }]} numberOfLines={1}>
-              {clock.countdown != null ? 'PRÊTS ?' : clock.label}
-            </Text>
-            <Text style={[styles.time, { color: clock.countdown != null || clock.rest ? c.accent : WHITE }]}>
-              {clock.countdown != null ? String(clock.countdown) : clock.shown}
-            </Text>
-            <Text style={styles.sub} numberOfLines={1}>
-              {sub}
-            </Text>
-          </View>
-
-          {confirm ? (
-            <View style={styles.confirm}>
-              <Text style={styles.confirmText}>Arrêter le timer en cours et le remettre à zéro ?</Text>
-              <View style={styles.row}>
-                <HapticPressable
-                  onPress={() => setConfirm(null)}
-                  accessibilityRole="button"
-                  style={[styles.btn, styles.flex, { backgroundColor: withAlpha(WHITE, 0.1) }]}>
-                  <Text style={styles.btnText}>Garder</Text>
-                </HapticPressable>
-                <HapticPressable
-                  onPress={() => void act('load', { block: confirm })}
-                  accessibilityRole="button"
-                  style={[styles.btn, styles.flex, { backgroundColor: c.danger }]}>
-                  <Text style={styles.btnText}>Changer</Text>
-                </HapticPressable>
-              </View>
-            </View>
-          ) : (
+      <ScrollView style={styles.flex} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {!remote ? (
+          <ActivityIndicator color={WHITE} style={styles.wait} />
+        ) : confirm ? (
+          <View style={styles.confirm}>
+            <Text style={styles.confirmTitle}>Changer de timer ?</Text>
+            <Text style={styles.text}>Le timer en cours sera arrêté et remis à zéro.</Text>
             <View style={styles.row}>
-              {!clock.done ? (
-                <HapticPressable
-                  onPress={() => void act(clock.running ? 'pause' : 'start')}
-                  disabled={!!busy}
-                  accessibilityRole="button"
-                  style={[styles.btn, styles.flex, { backgroundColor: c.accent, opacity: busy ? 0.7 : 1 }]}>
-                  {busy === 'start' || busy === 'pause' ? (
-                    <ActivityIndicator color={c.onAccent} />
-                  ) : (
-                    <>
-                      <AppIcon icon={clock.running ? Pause : Play} size={18} color={c.onAccent} />
-                      <Text style={[styles.goText, { color: c.onAccent }]}>
-                        {clock.running ? 'PAUSE' : clock.started ? 'REPRENDRE' : 'GO'}
-                      </Text>
-                    </>
-                  )}
-                </HapticPressable>
-              ) : null}
-              {clock.started ? (
-                <RoundBtn
-                  icon={RotateCcw}
-                  label="Remettre à zéro"
-                  busy={busy === 'reset'}
-                  disabled={!!busy}
-                  onPress={() => void act('reset')}
-                />
-              ) : null}
-              {clock.started && !clock.done && (clock.segIndex < clock.segCount - 1 || clock.open) ? (
-                <RoundBtn
-                  icon={SkipForward}
-                  label={clock.segIndex < clock.segCount - 1 ? 'Phase suivante' : 'Terminer'}
-                  busy={busy === 'seg'}
-                  disabled={!!busy}
-                  onPress={() => void act('seg', { seg: clock.segIndex + 1 })}
-                />
-              ) : null}
+              <HapticPressable
+                onPress={() => setConfirm(null)}
+                accessibilityRole="button"
+                style={[styles.btn, { backgroundColor: withAlpha(WHITE, 0.1) }]}>
+                <Text style={styles.btnText}>Annuler</Text>
+              </HapticPressable>
+              <HapticPressable
+                onPress={() => void act('load', { block: confirm })}
+                accessibilityRole="button"
+                style={[styles.btn, { backgroundColor: c.danger }]}>
+                <Text style={styles.btnText}>Changer</Text>
+              </HapticPressable>
             </View>
-          )}
-          {!clock.started && !confirm ? (
-            <Text style={styles.hint}>
-              {look === 'top'
-                ? 'GO : décompte de 10 s, puis le chrono s’affiche en haut de la TV.'
-                : 'GO : décompte de 10 s, puis le chrono prend la droite de la TV.'}
-            </Text>
-          ) : null}
-        </>
-      )}
+          </View>
+        ) : listing ? (
+          <>
+            {!clock ? (
+              <Text style={styles.text}>
+                {timed.length
+                  ? 'Choisis le timer à lancer sur la TV.'
+                  : 'Aucun bloc chronométré dans cette séance : crée un chrono depuis la télécommande.'}
+              </Text>
+            ) : null}
+            {timed.length || custom ? (
+              <View style={styles.list} accessibilityRole="radiogroup">
+                {custom ? (
+                  <Choice on name={custom.name || 'Chrono'} sub={customSummary(custom.plan)} first />
+                ) : null}
+                {timed.map((b, i) => (
+                  <Choice
+                    key={b.id}
+                    on={b.id === loaded?.id}
+                    name={names.get(b.id) ?? b.title}
+                    sub={timerSummary(b)}
+                    first={!custom && i === 0}
+                    busy={busy === 'load:' + b.id}
+                    disabled={!!busy}
+                    onPress={() => pick(b.id)}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {clock ? (
+              <HapticPressable
+                onPress={() => setPicking(false)}
+                accessibilityRole="button"
+                style={[styles.btn, styles.back, { borderColor: LINE }]}>
+                <Text style={styles.btnText}>Retour au chrono</Text>
+              </HapticPressable>
+            ) : null}
+          </>
+        ) : clock ? (
+          <TvTimerPanel
+            tone="dark"
+            clock={clock}
+            title={title}
+            link={
+              canChange
+                ? { label: 'Changer', icon: ArrowLeftRight, a11y: 'Changer de timer', onPress: () => setPicking(true) }
+                : null
+            }
+            busy={busy}
+            onAction={(a) => void act(a, a === 'seg' ? { seg: clock.segIndex + 1 } : {})}
+          />
+        ) : null}
+
+        {admin && remote && !confirm ? (
+          <View style={styles.looks}>
+            <Text style={styles.section}>TIMER SUR LA TV</Text>
+            <View style={styles.row} accessibilityRole="radiogroup">
+              {(['side', 'top'] as const).map((mode) => {
+                const on = mode === look;
+                return (
+                  <HapticPressable
+                    key={mode}
+                    onPress={() => void setLook(mode)}
+                    disabled={!!busy}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    accessibilityHint="Style du timer sur la TV, pour tous les écrans de la box"
+                    style={[
+                      styles.btn,
+                      styles.look,
+                      on ? { borderColor: c.accent, backgroundColor: withAlpha(c.accent, 0.14) } : { borderColor: LINE },
+                    ]}>
+                    {busy === 'look:' + mode ? (
+                      <ActivityIndicator size="small" color={WHITE} />
+                    ) : (
+                      <AppIcon icon={mode === 'side' ? PanelRight : PanelTop} size={15} color={on ? c.accent : MUTED} />
+                    )}
+                    <Text style={[styles.lookText, { color: on ? WHITE : MUTED }]} numberOfLines={1}>
+                      {mode === 'side' ? 'En colonne' : 'Classique'}
+                    </Text>
+                  </HapticPressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
 
-function RoundBtn({
-  icon,
-  label,
-  onPress,
+/** Un timer de la liste : pastille cochée pour celui chargé, comme le choix de l'écran dans les réglages. */
+function Choice({
+  on,
+  name,
+  sub,
+  first,
   busy,
   disabled,
+  onPress,
 }: {
-  icon: typeof Play;
-  label: string;
-  onPress: () => void;
+  on: boolean;
+  name: string;
+  sub: string;
+  first?: boolean;
   busy?: boolean;
   disabled?: boolean;
+  onPress?: () => void;
 }) {
+  const c = useBrand();
   return (
     <HapticPressable
       onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.btn, styles.round, { opacity: disabled && !busy ? 0.4 : 1 }]}>
-      {busy ? <ActivityIndicator color={WHITE} /> : <AppIcon icon={icon} size={18} color={WHITE} />}
+      disabled={disabled || !onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={`${name}, ${sub}`}
+      style={[styles.choice, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE }]}>
+      <View style={[styles.radio, { borderColor: on ? c.accent : withAlpha(WHITE, 0.35), borderWidth: on ? 6 : 2 }]} />
+      <View style={styles.flex}>
+        <Text style={styles.choiceName} numberOfLines={1}>
+          {name}
+        </Text>
+        {sub ? (
+          <Text style={styles.choiceSub} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {busy ? <ActivityIndicator size="small" color={WHITE} /> : null}
     </HapticPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: {
+  column: {
     position: 'absolute',
     width: BOARD_TIMER_W,
-    padding: 12,
-    gap: 8,
-    borderRadius: 16,
-    backgroundColor: '#262B34',
-    borderWidth: 1,
-    borderColor: withAlpha(WHITE, 0.12),
+    paddingTop: 8,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: PANEL_BG,
   },
   flex: { flex: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: WHITE, fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
-  chips: { gap: 6 },
-  chip: {
-    height: 30,
-    maxWidth: 200,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: withAlpha(WHITE, 0.3),
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chipText: { fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM },
-  lookLabel: { color: MUTED, fontFamily: font.regular, fontSize: FontSize.XS },
-  lookChip: { flex: 1, maxWidth: undefined, justifyContent: 'center', paddingHorizontal: 6 },
-  wait: { marginVertical: 16 },
-  empty: { color: MUTED, fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 17 },
-  clock: { alignItems: 'center' },
-  label: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.XXS,
-    fontWeight: FontWeight.SEMI_BOLD,
-    letterSpacing: 1,
-  },
-  time: {
-    fontFamily: font.bold,
-    fontSize: 44,
-    lineHeight: 50,
-    fontWeight: FontWeight.EXTRA_BOLD,
-    fontVariant: ['tabular-nums'],
-  },
-  sub: { color: MUTED, fontFamily: font.regular, fontSize: FontSize.XS },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+  section: { color: MUTED, fontFamily: font.semibold, fontSize: 11, fontWeight: FontWeight.SEMI_BOLD, letterSpacing: 0.8 },
+  close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
+  body: { gap: 12, paddingTop: 4, paddingBottom: 12 },
+  wait: { marginVertical: 24 },
+  text: { color: MUTED, fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 18 },
+  list: { borderWidth: 1, borderColor: LINE, borderRadius: 12, overflow: 'hidden' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 12 },
+  radio: { width: 18, height: 18, borderRadius: 9 },
+  choiceName: { color: WHITE, fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
+  choiceSub: { color: MUTED, fontFamily: font.regular, fontSize: FontSize.XS },
+  confirm: { gap: 6 },
+  confirmTitle: { color: WHITE, fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   btn: {
+    flex: 1,
     height: 44,
     borderRadius: 12,
     flexDirection: 'row',
@@ -351,10 +308,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  round: { width: 44, backgroundColor: withAlpha(WHITE, 0.12) },
-  goText: { fontFamily: font.bold, fontSize: FontSize.S, fontWeight: FontWeight.EXTRA_BOLD, letterSpacing: 1 },
+  back: { flex: 0, borderWidth: 1 },
   btnText: { color: WHITE, fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
-  confirm: { gap: 8 },
-  confirmText: { color: WHITE, fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM },
-  hint: { color: MUTED, fontFamily: font.regular, fontSize: FontSize.XXS, textAlign: 'center' },
+  looks: { gap: 4, paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE },
+  look: { height: 40, borderWidth: 1, paddingHorizontal: 6 },
+  lookText: { fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM },
 });

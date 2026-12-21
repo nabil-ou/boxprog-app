@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { BorderRadius, FontSize, FontWeight, Height, Spacing, font } from '@/lib/theme';
@@ -9,6 +9,8 @@ export interface FieldProps extends TextInputProps {
   hint?: string;
   error?: string | null;
   right?: ReactNode;
+  /** Pour donner le focus au champ (React 19 : la ref est une prop). */
+  ref?: Ref<TextInput>;
 }
 
 export function Field({ label, hint, error, right, style, ...input }: FieldProps) {

@@ -1,18 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import {
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   ImageIcon,
-  PanelRight,
-  PanelTop,
   Pause,
   Pencil,
   Play,
   Plus,
-  RotateCcw,
-  SkipForward,
+  SlidersHorizontal,
+  Timer,
   Tv,
   UserCheck,
 } from 'lucide-react-native';
@@ -34,24 +34,35 @@ import { AppIcon } from '@/components/AppIcon';
 import { pageBottomInset } from '@/components/AppTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
-import { Field } from '@/components/Field';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { SessionRosterSheet } from '@/components/booking/SessionRosterSheet';
 import { TvChronoSheet } from '@/components/tv/TvChronoSheet';
+import { TvPairForm } from '@/components/tv/TvPairForm';
+import { TvSettingsSheet } from '@/components/tv/TvSettingsSheet';
+import { TvTimerPanel, type TvPanelAction } from '@/components/tv/TvTimerPanel';
 import { useTvTimer } from '@/components/tv/useTvTimer';
 import type { Session } from '@/lib/booking';
 import { isAdmin, isStaff } from '@/lib/coaching';
 import { longDate } from '@/lib/dates';
 import { errMsg } from '@/lib/supabase';
-import { BorderRadius, FontSize, FontWeight, Spacing, font, kindColor, softShadow, tint, withAlpha } from '@/lib/theme';
 import {
-  customSummary,
+  BorderRadius,
+  FontSize,
+  FontWeight,
+  Spacing,
+  font,
+  kindColor,
+  primaryWash,
+  softShadow,
+  tint,
+} from '@/lib/theme';
+import {
   customTimer,
   joinScreenChannel,
   listScreens,
   loadRemote,
-  pairScreen,
+  renameScreen,
   setImage,
   setPanels,
   setSlideTimer,
@@ -61,6 +72,7 @@ import {
   tvImageUrl,
   unpairScreen,
   whiteboardAction,
+  type TvBlock,
   type TvMixBlock,
   type TvPaired,
   type TvPanels,
@@ -71,6 +83,9 @@ import {
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
 const SUCCESS = '#16A34A';
+const LIVE = '#EF4444';
+/** Hauteur des boutons de la barre du bas. */
+const BAR_BTN = 56;
 
 function parseSession(raw: string | string[] | undefined): Session | null {
   if (typeof raw !== 'string') return null;
@@ -88,8 +103,30 @@ function pickScreen(list: TvScreen[], session: Session | null): string | null {
   return (here || list[0])?.id ?? null;
 }
 
+const hm = (t: string) => t.slice(0, 5);
+
+/** Une étape du cours : l'accueil, puis un bloc par slide. */
+interface Step {
+  id: string | null;
+  name: string;
+  sub: string;
+  color: string;
+  block: TvBlock | null;
+}
+
+interface Toggle {
+  key: string;
+  label: string;
+  on: boolean;
+  busy: boolean;
+  onPress: () => void;
+  thumb?: string;
+}
+
 /**
- * Télécommande de l'écran TV de la salle : appairage par code, cours et slide affichés, timer, appel.
+ * Télécommande de l'écran TV de la salle, en déroulé : le cours est une suite d'étapes (l'accueil puis un bloc par
+ * slide). L'étape affichée s'ouvre avec ses réglages et son timer ; « Suivant » affiche la suivante (et charge son
+ * timer s'il n'est pas lancé, comme le fait le serveur). Les écrans et le style du timer sont dans les réglages.
  * Ouverte depuis la fiche Appel du Planning (paramètre `session`) ; l'appel reste celui de la fiche.
  */
 export default function TvRemoteScreen() {
@@ -108,9 +145,9 @@ export default function TvRemoteScreen() {
   const [remote, setRemote] = useState<TvPaired | null>(null);
   // Heure du serveur - heure du téléphone (ms) : le timer est daté par le serveur.
   const [offset, setOffset] = useState(0);
-  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [roster, setRoster] = useState(false);
+  const [settings, setSettings] = useState(false);
   // Feuille du chrono perso : en créer un, ou modifier celui qui est chargé.
   const [chrono, setChrono] = useState<'new' | 'edit' | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -212,6 +249,13 @@ export default function TvRemoteScreen() {
     }
   };
 
+  /** Réponse complète d'un RPC tv_* : l'écran et l'heure du serveur, si c'est toujours lui qu'on pilote. */
+  const apply = (id: string, data: TvPaired, t0: number, t1: number) => {
+    if (idRef.current !== id) return;
+    setRemote(data);
+    setOffset(data.now - (t0 + t1) / 2);
+  };
+
   const screen = screens?.find((s) => s.id === screenId) ?? null;
   const shown = remote?.session ?? null;
   const onThis = !!shown && (!session || (shown.slot_id === session.id && shown.day === session.day));
@@ -223,11 +267,7 @@ export default function TvRemoteScreen() {
       if (!target) return;
       const t0 = Date.now();
       const data = await showOnScreen(id, target.slot, target.day, blockId);
-      const t1 = Date.now();
-      if (idRef.current === id) {
-        setRemote(data);
-        setOffset(data.now - (t0 + t1) / 2);
-      }
+      apply(id, data, t0, Date.now());
       void loadList();
     });
 
@@ -242,16 +282,15 @@ export default function TvRemoteScreen() {
     });
 
   const paired = async (id: string) => {
-    setAdding(false);
     await loadList();
     setScreenId(id);
     // Écran neuf : rien n'y est affiché, on y met tout de suite le cours de la fiche.
     if (session) await show(id, null, 'pair');
   };
 
-  const unpair = (target: TvScreen) => {
+  const unpair = (s: TvScreen) => {
     Alert.alert(
-      `Déconnecter « ${target.name} » ?`,
+      `Déconnecter « ${s.name} » ?`,
       'La TV revient à l’écran de code. Il faudra la réappairer pour l’utiliser.',
       [
         { text: 'Annuler', style: 'cancel' },
@@ -259,9 +298,9 @@ export default function TvRemoteScreen() {
           text: 'Déconnecter',
           style: 'destructive',
           onPress: () =>
-            void run('unpair:' + target.id, async () => {
-              await unpairScreen(target.id);
-              if (target.id === idRef.current) setScreenId(null);
+            void run('unpair:' + s.id, async () => {
+              await unpairScreen(s.id);
+              if (s.id === idRef.current) setScreenId(null);
               await loadList();
             }),
         },
@@ -269,8 +308,19 @@ export default function TvRemoteScreen() {
     );
   };
 
+  const rename = async (s: TvScreen, name: string) => {
+    let saved = false;
+    await run('rename:' + s.id, async () => {
+      const next = await renameScreen(s.id, name);
+      setScreens((list) => list?.map((x) => (x.id === s.id ? { ...x, name: next } : x)));
+      setRemote((cur) => (cur && cur.id === s.id ? { ...cur, name: next } : cur));
+      saved = true;
+    });
+    return saved;
+  };
+
   // ── Timer ──
-  const { names, loaded, custom, timed, clock } = useTvTimer(remote, offset);
+  const { names, loaded, custom, clock, title: timerTitle } = useTvTimer(remote, offset);
 
   const createChrono = async (name: string, chronoPlan: TvMixBlock[]) => {
     if (!screenId) return;
@@ -293,6 +343,11 @@ export default function TvRemoteScreen() {
     void timer('load', { block: blockId });
   };
 
+  const panelAction = (a: TvPanelAction) => {
+    if (a === 'seg') void timer('seg', { seg: (clock?.segIndex ?? 0) + 1 });
+    else void timer(a);
+  };
+
   // Style du timer sur la TV (slides des blocs et accueil) : réglage de la box (Apparence du site), réservé aux admins.
   const slideTimer: TvSlideTimer = remote?.box.tv?.slide_timer === 'top' ? 'top' : 'side';
   const setLook = (mode: TvSlideTimer) => {
@@ -311,30 +366,8 @@ export default function TvRemoteScreen() {
       const id = screenId;
       const t0 = Date.now();
       const data = await setPanels(id, { [k]: !panels[k] });
-      const t1 = Date.now();
-      if (idRef.current === id) {
-        setRemote(data);
-        setOffset(data.now - (t0 + t1) / 2);
-      }
+      apply(id, data, t0, Date.now());
     });
-  const homeSub = [panels.roster && 'inscrits', 'programme', panels.board && 'leaderboard'].filter(Boolean).join(', ');
-
-  // ── Slides ──
-  const slides: { id: string | null; label: string; sub: string; color: string | null; image: string | null }[] = [
-    { id: null, label: 'Accueil', sub: homeSub.charAt(0).toUpperCase() + homeSub.slice(1), color: null, image: null },
-    ...(remote?.blocks ?? []).map((b) => ({
-      id: b.id,
-      label: names.get(b.id) ?? b.title,
-      // Le type n'est rappelé que s'il n'est pas déjà le titre (« Gymnastique · EMOM 10' » → « EMOM 10' »).
-      sub: [b.kind !== (names.get(b.id) ?? b.title) ? b.kind : '', timerSummary(b)].filter(Boolean).join(' · '),
-      color: kindColor(b.kind, box.kind_colors),
-      image: b.tv_image ?? null,
-    })),
-  ];
-  const at = Math.max(0, slides.findIndex((s) => s.id === (remote?.view ?? null)));
-  const go = (i: number) => {
-    if (screenId && slides[i]) void show(screenId, slides[i].id);
-  };
 
   // ── Image du bloc affiché (ajoutée dans l'éditeur du site) : à la place de son texte, éteinte au changement de slide ──
   const imageOn = !!remote?.show_image;
@@ -344,14 +377,10 @@ export default function TvRemoteScreen() {
       const id = screenId;
       const t0 = Date.now();
       const data = await setImage(id, !imageOn);
-      const t1 = Date.now();
-      if (idRef.current === id) {
-        setRemote(data);
-        setOffset(data.now - (t0 + t1) / 2);
-      }
+      apply(id, data, t0, Date.now());
     });
 
-  // ── Tableau blanc : à la place de la slide ; choisir une slide (ou « Revenir à ») le quitte ──
+  // ── Tableau blanc : à la place de la slide ; choisir une étape (ou « Revenir à ») le quitte ──
   const boardOn = !!remote?.whiteboard?.on;
   const openBoard = () =>
     run('show:board', async () => {
@@ -360,103 +389,150 @@ export default function TvRemoteScreen() {
       if (!boardOn) {
         const t0 = Date.now();
         const data = await whiteboardAction(id, 'show');
-        const t1 = Date.now();
-        if (idRef.current === id) {
-          setRemote(data);
-          setOffset(data.now - (t0 + t1) / 2);
-        }
+        apply(id, data, t0, Date.now());
       }
       // « screen » est réservé par React Navigation (navigation imbriquée) : il serait retiré des params.
       router.push({ pathname: '/tv/tableau', params: { tv: id } });
     });
 
+  // ── Étapes : l'accueil puis une slide par bloc ──
+  const homeSub = [panels.roster && 'inscrits', 'programme', panels.board && 'leaderboard'].filter(Boolean).join(' · ');
+  const steps: Step[] = [
+    { id: null, name: 'Accueil', sub: homeSub.charAt(0).toUpperCase() + homeSub.slice(1), color: c.link, block: null },
+    ...(remote?.blocks ?? []).map((b) => {
+      const name = names.get(b.id) ?? b.title;
+      return {
+        id: b.id,
+        name,
+        // Le type n'est rappelé que s'il n'est pas déjà le titre (« Gymnastique · EMOM 10' » → « EMOM 10' »).
+        sub: [b.kind !== name ? b.kind : '', timerSummary(b)].filter(Boolean).join(' · '),
+        color: kindColor(b.kind, box.kind_colors),
+        block: b,
+      };
+    }),
+  ];
+  const at = Math.max(0, steps.findIndex((s) => s.id === (remote?.view ?? null)));
+  const live = steps[at];
+  const go = (i: number) => {
+    if (screenId && steps[i]) void show(screenId, steps[i].id);
+  };
+
+  // Où vit le timer : un chrono perso suit toutes les étapes (le serveur le garde d'une slide à l'autre), le timer
+  // d'un bloc s'affiche dans son étape. Lancé ailleurs, un bandeau le garde à portée de main.
+  const liveBlock = live.block;
+  const liveTimed = !!liveBlock?.timer_format;
+  const timerHere = !!clock && (!!custom || (!!loaded && loaded.id === live.id));
+  const loadedName = loaded ? (names.get(loaded.id) ?? loaded.title) : '';
+  const elsewhere = !custom && !!loaded && !!clock && loaded.id !== live.id && clock.started && !clock.done;
+  const otherTimer = !clock || !loaded
+    ? ''
+    : clock.done
+      ? `Le timer de « ${loadedName} » est terminé.`
+      : clock.running
+        ? `Le timer de « ${loadedName} » tourne encore.`
+        : clock.started
+          ? `Le timer de « ${loadedName} » est en pause.`
+          : '';
+
+  // Réglages de l'étape affichée : seulement ceux qui la concernent.
+  const toggles: Toggle[] = [];
+  if (live.id === null) {
+    toggles.push(
+      { key: 'roster', label: 'Inscrits', on: panels.roster, busy: busy === 'panel:roster', onPress: () => void togglePanel('roster') },
+      { key: 'board', label: 'Leaderboard', on: panels.board, busy: busy === 'panel:board', onPress: () => void togglePanel('board') },
+    );
+  } else {
+    if (liveBlock?.score_type) {
+      toggles.push({ key: 'board', label: 'Leaderboard', on: panels.board, busy: busy === 'panel:board', onPress: () => void togglePanel('board') });
+    }
+    if (liveBlock?.tv_image) {
+      toggles.push({ key: 'image', label: 'Image', on: imageOn, busy: busy === 'image', onPress: () => void toggleImage(), thumb: tvImageUrl(liveBlock.tv_image) });
+    }
+  }
+
   const present = remote?.roster.filter((p) => p.attendance === 'present').length ?? 0;
   const enrolled = remote?.roster.filter((p) => p.attendance !== 'absent').length ?? 0;
 
-  const pairing = !!screens && (!screens.length || adding);
-  const next = slides[at + 1];
+  const headTitle = session
+    ? `${session.type} · ${session.start} – ${session.end}`
+    : shown
+      ? `${shown.title} · ${hm(shown.start_time)} – ${hm(shown.end_time)}`
+      : 'Écran TV';
+  const headDay = session?.day ?? shown?.day ?? null;
+
+  const hasScreens = !!screens?.length;
+  const bar = hasScreens && !!remote && onThis;
+  const next = steps[at + 1];
+  const barSpace = BAR_BTN + Spacing.S * 2 + Math.max(insets.bottom, Spacing.S) + Spacing.L;
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <PrimaryHeader title="Écran TV" back />
+      <PrimaryHeader
+        title={headTitle}
+        subtitle={headDay ? longDate(headDay) : undefined}
+        back
+        right={
+          hasScreens ? (
+            <HapticPressable
+              onPress={() => setSettings(true)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Réglages de l’écran"
+              style={styles.headBtn}>
+              <AppIcon icon={SlidersHorizontal} size={22} color={c.onPrimary} />
+            </HapticPressable>
+          ) : undefined
+        }
+      />
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: pageBottomInset(insets.bottom) }]}
+        contentContainerStyle={[styles.body, { paddingBottom: bar ? barSpace : pageBottomInset(insets.bottom) }]}
         keyboardShouldPersistTaps="handled"
-        // Appairage : le code et le nom de l'écran restent visibles au-dessus du clavier (pavé numérique sans touche OK :
-        // on le ferme en glissant).
+        // Appairage : le code reste visible au-dessus du clavier (pavé numérique sans touche OK : on le ferme en glissant).
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.muted} />}>
-        {/* Dans l'ordre d'un cours : le cours et l'appel, ce qui passe sur la TV, le timer ; les écrans tout en bas. */}
-        {session ? (
-          <View style={styles.course}>
-            <Text style={[styles.eyebrow, { color: c.link }]}>COURS</Text>
-            <Text style={[styles.courseTitle, { color: c.text }]}>
-              {session.type} · {session.start} – {session.end}
-            </Text>
-            <Text style={[styles.muted, { color: c.muted }]}>{longDate(session.day)}</Text>
+        {/* L'écran piloté (ouvre les réglages) et l'appel du cours. */}
+        {hasScreens || session ? (
+          <View style={styles.pills}>
+            {screen ? (
+              <HapticPressable
+                onPress={() => setSettings(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Écran ${screen.name}, ${screen.online ? 'en ligne' : 'hors ligne'}. Changer d’écran`}
+                style={[styles.pill, styles.screenPill, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <View style={[styles.dot, { backgroundColor: screen.online ? SUCCESS : c.muted }]} />
+                <Text style={[styles.pillText, styles.pillStrong, { color: c.text }]} numberOfLines={1}>
+                  {screen.name}
+                </Text>
+                <AppIcon icon={ChevronDown} size={16} color={c.muted} />
+              </HapticPressable>
+            ) : null}
+            {session ? (
+              <HapticPressable
+                onPress={() => setRoster(true)}
+                accessibilityRole="button"
+                style={[styles.pill, styles.rollPill, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <AppIcon icon={UserCheck} size={18} color={c.link} />
+                <Text style={[styles.pillText, styles.pillStrong, { color: c.text }]}>Appel</Text>
+                <Text style={[styles.pillText, styles.rollCount, { color: c.muted }]} numberOfLines={1}>
+                  {remote && onThis ? `${present} / ${enrolled} présent${present > 1 ? 's' : ''}` : 'Présents, absents'}
+                </Text>
+              </HapticPressable>
+            ) : null}
           </View>
-        ) : null}
-
-        {session ? (
-          <HapticPressable
-            onPress={() => setRoster(true)}
-            accessibilityRole="button"
-            style={[styles.roll, softShadow, { backgroundColor: c.primary }]}>
-            <View style={[styles.rollIcon, { backgroundColor: withAlpha(c.onPrimary, 0.12) }]}>
-              <AppIcon icon={UserCheck} size={20} color={c.accent} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={[styles.rollTitle, { color: c.onPrimary }]}>Faire l’appel</Text>
-              <Text style={[styles.muted, { color: c.onPrimaryMuted }]}>
-                {remote && onThis
-                  ? `${present} présent${present > 1 ? 's' : ''} sur ${enrolled} inscrit${enrolled > 1 ? 's' : ''} · en direct sur la TV`
-                  : 'Présents et absents de la séance'}
-              </Text>
-            </View>
-            <AppIcon icon={ChevronRight} size={20} color={c.onPrimaryMuted} />
-          </HapticPressable>
         ) : null}
 
         {screens === undefined ? (
           <ActivityIndicator color={c.link} style={styles.spinner} />
         ) : listError ? (
           <EmptyState icon={Tv} title="Écran TV indisponible" body={listError} />
-        ) : pairing ? (
-          <PairForm
-            boxId={box.id}
-            first={!screens.length}
-            onPaired={paired}
-            onCancel={screens.length ? () => setAdding(false) : undefined}
-          />
+        ) : !screens.length ? (
+          <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Connecter l’écran de la salle</Text>
+            <TvPairForm boxId={box.id} onPaired={paired} />
+          </View>
         ) : (
           <>
-            {/* Plusieurs écrans : celui qu'on pilote. */}
-            {screens.length > 1 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {screens.map((s) => {
-                  const on = s.id === screenId;
-                  return (
-                    <HapticPressable
-                      key={s.id}
-                      onPress={() => setScreenId(s.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
-                      style={[
-                        styles.chip,
-                        on
-                          ? { backgroundColor: c.primary, borderColor: c.primary }
-                          : { backgroundColor: c.surface, borderColor: c.border },
-                      ]}>
-                      <View style={[styles.dot, { backgroundColor: s.online ? SUCCESS : c.muted }]} />
-                      <Text style={[styles.chipText, { color: on ? c.onPrimary : c.text }]} numberOfLines={1}>
-                        {s.name}
-                      </Text>
-                    </HapticPressable>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
             {screen && !screen.online ? (
               <View style={[styles.banner, { backgroundColor: tint(c.accent, 0.82, c.surface) }]}>
                 <Text style={[styles.bannerText, { color: c.text }]}>
@@ -474,7 +550,7 @@ export default function TvRemoteScreen() {
                 </Text>
                 <Text style={[styles.muted, { color: c.muted }]}>
                   {shown
-                    ? `${shown.title} · ${shown.start_time} – ${shown.end_time}, ${longDate(shown.day)}.`
+                    ? `${shown.title} · ${hm(shown.start_time)} – ${hm(shown.end_time)}, ${longDate(shown.day)}.`
                     : 'Choisis le cours à afficher sur la TV.'}
                 </Text>
                 {session && screenId ? (
@@ -484,9 +560,7 @@ export default function TvRemoteScreen() {
                     onPress={() => void show(screenId, null)}
                   />
                 ) : (
-                  <Text style={[styles.muted, { color: c.muted }]}>
-                    Ouvre une séance dans le Planning puis touche TV.
-                  </Text>
+                  <Text style={[styles.muted, { color: c.muted }]}>Ouvre une séance dans le Planning puis touche TV.</Text>
                 )}
               </View>
             ) : (
@@ -497,458 +571,342 @@ export default function TvRemoteScreen() {
                   </View>
                 ) : null}
 
-                {/* Ce qui passe sur la TV : l'accueil puis une slide par bloc. */}
-                <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
-                  <View style={styles.cardHead}>
-                    <Text style={[styles.cardTitle, styles.flex, { color: c.text }]}>Sur la TV</Text>
-                    {/* Un seul écran : son état ici (plusieurs : les pastilles du haut). */}
-                    {screen && screens.length === 1 ? (
-                      <View style={styles.status}>
-                        <View style={[styles.dot, { backgroundColor: screen.online ? SUCCESS : c.muted }]} />
-                        <Text style={[styles.statusText, { color: c.muted }]} numberOfLines={1}>
-                          {screen.name}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {/* Pour toutes les slides : les inscrits ne sont qu'à l'accueil, le leaderboard aussi sur la slide de son bloc. */}
-                  <View style={styles.panels}>
-                    <Text style={[styles.panelsLabel, { color: c.muted }]}>Afficher</Text>
-                    {(['roster', 'board'] as const).map((k) => {
-                      const shownPanel = panels[k];
-                      const label = k === 'roster' ? 'Inscrits' : 'Leaderboard';
-                      return (
-                        <HapticPressable
-                          key={k}
-                          onPress={() => togglePanel(k)}
-                          disabled={!!busy}
-                          accessibilityRole="switch"
-                          accessibilityState={{ checked: shownPanel }}
-                          accessibilityLabel={`${label} sur la TV`}
-                          style={[
-                            styles.chip,
-                            styles.panelChip,
-                            shownPanel
-                              ? { backgroundColor: c.raised, borderColor: c.border }
-                              : { backgroundColor: 'transparent', borderColor: c.border, borderStyle: 'dashed' },
-                          ]}>
-                          {busy === 'panel:' + k ? (
-                            <ActivityIndicator size="small" color={c.link} />
-                          ) : (
-                            <AppIcon icon={shownPanel ? Eye : EyeOff} size={15} color={shownPanel ? c.link : c.muted} />
-                          )}
-                          <Text
-                            style={[styles.chipText, { color: shownPanel ? c.text : c.muted }, !shownPanel && styles.struck]}>
-                            {label}
-                          </Text>
-                        </HapticPressable>
-                      );
-                    })}
-                  </View>
-                  {slides.map((s, i) => {
-                    const on = !boardOn && i === at;
-                    const key = 'show:' + (s.id ?? 'home');
-                    return (
-                      <View key={s.id ?? 'home'} style={styles.slideGroup}>
-                        <HapticPressable
-                          onPress={() => go(i)}
-                          disabled={!!busy || on}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: on }}
-                          style={[
-                            styles.slide,
-                            {
-                              borderColor: on ? c.accent : c.border,
-                              backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
-                            },
-                          ]}>
-                          <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
-                          <View style={styles.flex}>
-                            <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
-                              {s.label}
-                            </Text>
-                            {s.sub ? (
-                              <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
-                                {s.sub}
-                              </Text>
-                            ) : null}
-                          </View>
-                          {/* Bloc avec une image pour la TV : on l'allume une fois sa slide affichée. */}
-                          {s.image && !on ? <AppIcon icon={ImageIcon} size={16} color={c.muted} /> : null}
-                          {busy === key ? (
-                            <ActivityIndicator color={c.link} />
-                          ) : on ? (
-                            <View style={[styles.pill, { backgroundColor: c.primary }]}>
-                              <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
-                            </View>
-                          ) : null}
-                        </HapticPressable>
-                        {/* Slide affichée avec une image : à la place du texte sur la TV (le timer reste). */}
-                        {on && s.image ? (
-                          <HapticPressable
-                            onPress={toggleImage}
-                            disabled={!!busy}
-                            accessibilityRole="switch"
-                            accessibilityState={{ checked: imageOn }}
-                            accessibilityLabel="Image du bloc sur la TV"
-                            style={[
-                              styles.imageRow,
-                              imageOn
-                                ? { backgroundColor: tint(c.accent, 0.85, c.surface), borderColor: c.accent }
-                                : { backgroundColor: c.raised, borderColor: c.border },
-                            ]}>
-                            <Image
-                              source={{ uri: tvImageUrl(s.image) }}
-                              style={[styles.imageThumb, { backgroundColor: c.primary }]}
-                              resizeMode="contain"
-                              accessibilityIgnoresInvertColors
-                            />
-                            <View style={styles.flex}>
-                              <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
-                                Image
-                              </Text>
-                              <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={2}>
-                                {imageOn ? 'À la place du texte' : 'La TV montre le texte'}
-                              </Text>
-                            </View>
-                            {busy === 'image' ? (
-                              <ActivityIndicator color={c.link} />
-                            ) : (
-                              <View
-                                style={[
-                                  styles.imageToggle,
-                                  imageOn
-                                    ? { backgroundColor: c.primary, borderColor: c.primary }
-                                    : { backgroundColor: c.surface, borderColor: c.border },
-                                ]}>
-                                <AppIcon icon={imageOn ? Eye : EyeOff} size={14} color={imageOn ? c.accent : c.muted} />
-                                <Text style={[styles.chipText, { color: imageOn ? c.onPrimary : c.text }]}>
-                                  {imageOn ? 'Affichée' : 'Afficher'}
-                                </Text>
-                              </View>
-                            )}
-                          </HapticPressable>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                  <HapticPressable
-                    onPress={openBoard}
-                    disabled={!!busy}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: boardOn }}
-                    accessibilityHint="Ouvre le tableau pour dessiner sur la TV"
-                    style={[
-                      styles.slide,
-                      {
-                        borderColor: boardOn ? c.accent : c.border,
-                        backgroundColor: boardOn ? tint(c.accent, 0.85, c.surface) : c.surface,
-                      },
-                    ]}>
-                    <View style={[styles.slideIcon, { backgroundColor: c.primary }]}>
-                      <AppIcon icon={Pencil} size={15} color={c.accent} />
-                    </View>
-                    <View style={styles.flex}>
-                      <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
-                        Tableau
-                      </Text>
-                      <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
-                        Dessiner en direct sur la TV
+                {/* Tableau affiché à la place de l'étape : y revenir, ou continuer à dessiner. */}
+                {boardOn ? (
+                  <View style={[styles.notice, { backgroundColor: c.surface, borderColor: c.border }]}>
+                    <View style={styles.noticeHead}>
+                      <AppIcon icon={Pencil} size={18} color={c.link} />
+                      <Text style={[styles.noticeText, { color: c.text }]}>
+                        Le tableau est affiché sur la TV, à la place de « {live.name} ».
                       </Text>
                     </View>
-                    {busy === 'show:board' ? (
-                      <ActivityIndicator color={c.link} />
-                    ) : boardOn ? (
-                      <View style={[styles.pill, { backgroundColor: c.primary }]}>
-                        <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
-                      </View>
-                    ) : (
-                      <AppIcon icon={ChevronRight} size={18} color={c.muted} />
-                    )}
-                  </HapticPressable>
-                  {!remote.blocks.length ? (
-                    <Text style={[styles.muted, { color: c.muted }]}>
-                      {remote.hidden?.length
-                        ? 'Les blocs de ce cours sont masqués sur la TV : elle affiche l’accueil seulement.'
-                        : 'Pas de programmation publiée pour ce cours : la TV affiche l’accueil seulement.'}
-                    </Text>
-                  ) : null}
-                  {remote.blocks.length && remote.hidden?.length ? (
-                    <Text style={[styles.muted, { color: c.muted }]}>
-                      Masqué sur la TV : {remote.hidden.join(', ')} (réglage de la box).
-                    </Text>
-                  ) : null}
-                  {boardOn ? (
-                    <View style={styles.nav}>
+                    <View style={styles.noticeActions}>
                       <HapticPressable
                         onPress={() => go(at)}
                         disabled={!!busy}
                         accessibilityRole="button"
-                        style={[styles.backBtn, { backgroundColor: c.raised, borderColor: c.border }]}>
-                        <AppIcon icon={ChevronLeft} size={18} color={c.text} />
-                        <Text style={[styles.nextText, { color: c.text }]} numberOfLines={1}>
-                          {slides[at]?.label ?? 'Accueil'}
-                        </Text>
+                        style={[styles.noticeBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+                        {busy === 'show:' + (live.id ?? 'home') ? (
+                          <ActivityIndicator color={c.text} />
+                        ) : (
+                          <Text style={[styles.noticeBtnText, { color: c.text }]} numberOfLines={1}>
+                            Revenir à {live.name}
+                          </Text>
+                        )}
                       </HapticPressable>
                       <HapticPressable
                         onPress={openBoard}
                         disabled={!!busy}
                         accessibilityRole="button"
-                        style={[styles.nextBtn, { backgroundColor: c.primary }]}>
-                        <AppIcon icon={Pencil} size={18} color={c.accent} />
-                        <Text style={[styles.nextText, { color: c.onPrimary }]}>Dessiner</Text>
+                        style={[styles.noticeBtn, { backgroundColor: c.primary, borderColor: c.primary }]}>
+                        <AppIcon icon={Pencil} size={16} color={c.accent} />
+                        <Text style={[styles.noticeBtnText, { color: c.onPrimary }]}>Dessiner</Text>
                       </HapticPressable>
                     </View>
-                  ) : slides.length > 1 ? (
-                    <View style={styles.nav}>
-                      <RoundBtn
-                        icon={ChevronLeft}
-                        label="Slide précédente"
-                        light
-                        disabled={!!busy || at === 0}
-                        onPress={() => go(at - 1)}
-                      />
-                      <HapticPressable
-                        onPress={() => go(at + 1)}
-                        disabled={!!busy || !next}
-                        accessibilityRole="button"
-                        accessibilityLabel={next ? `Slide suivante : ${next.label}` : 'Dernière slide'}
-                        style={[styles.nextBtn, { backgroundColor: c.primary, opacity: next ? 1 : 0.4 }]}>
-                        <Text style={[styles.nextText, { color: c.onPrimary }]} numberOfLines={1}>
-                          {next ? `Suivant · ${next.label}` : 'Dernière slide'}
-                        </Text>
-                        {next ? <AppIcon icon={ChevronRight} size={20} color={c.onPrimary} /> : null}
-                      </HapticPressable>
-                    </View>
-                  ) : null}
-                </View>
+                  </View>
+                ) : null}
 
-                {/* Timer */}
-                <View style={[styles.timer, softShadow, { backgroundColor: c.primary }]}>
-                  <Text style={[styles.timerHead, { color: c.onPrimary }]}>Timer</Text>
-                  {/* Style du timer sur la TV (slides des blocs et accueil), comme Écran TV › Apparence du site. */}
-                  {admin ? (
-                    <View style={styles.panels} accessibilityRole="radiogroup">
-                        <Text style={[styles.panelsLabel, { color: c.onPrimaryMuted }]}>Affichage</Text>
-                        {(['side', 'top'] as const).map((mode) => {
-                          const on = mode === slideTimer;
-                          return (
-                            <HapticPressable
-                              key={mode}
-                              onPress={() => setLook(mode)}
-                              disabled={!!busy}
-                              accessibilityRole="radio"
-                              accessibilityState={{ checked: on }}
-                              accessibilityHint="Style du timer sur la TV, pour tous les écrans de la box"
-                              style={[
-                                styles.chip,
-                                styles.panelChip,
-                                on
-                                  ? { backgroundColor: c.accent, borderColor: c.accent }
-                                  : { backgroundColor: 'transparent', borderColor: withAlpha(c.onPrimary, 0.3) },
-                              ]}>
-                              {busy === 'look:' + mode ? (
-                                <ActivityIndicator size="small" color={c.onPrimary} />
-                              ) : (
-                                <AppIcon
-                                  icon={mode === 'side' ? PanelRight : PanelTop}
-                                  size={15}
-                                  color={on ? c.onAccent : c.onPrimary}
-                                />
-                              )}
-                              <Text style={[styles.chipText, { color: on ? c.onAccent : c.onPrimary }]}>
-                                {mode === 'side' ? 'En colonne' : 'Classique'}
-                              </Text>
-                            </HapticPressable>
-                          );
-                        })}
-                    </View>
-                  ) : null}
-                  {/* Timers des blocs, chrono perso chargé, puis « + Chrono » pour en créer un. */}
-                  <View style={styles.wrap}>
-                    {timed.map((b) => {
-                      const on = b.id === loaded?.id;
-                      return (
-                        <HapticPressable
-                          key={b.id}
-                          onPress={() => loadTimer(b.id)}
-                          disabled={!!busy}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: on }}
-                          style={[
-                            styles.chip,
-                            on
-                              ? { backgroundColor: c.accent, borderColor: c.accent }
-                              : { backgroundColor: 'transparent', borderColor: withAlpha(c.onPrimary, 0.3) },
-                          ]}>
-                          <Text
-                            style={[styles.chipText, { color: on ? c.onAccent : c.onPrimary }]}
-                            numberOfLines={1}>
-                            {names.get(b.id)}
-                            {timerSummary(b) ? ` · ${timerSummary(b)}` : ''}
-                          </Text>
-                        </HapticPressable>
-                      );
-                    })}
-                    {custom ? (
-                      <HapticPressable
-                        onPress={() => setChrono('edit')}
-                        disabled={!!busy}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: true }}
-                        accessibilityHint="Modifier le chrono"
-                        style={[styles.chip, { backgroundColor: c.accent, borderColor: c.accent }]}>
-                        <Text style={[styles.chipText, { color: c.onAccent }]} numberOfLines={1}>
-                          {custom.name || 'Chrono'} · {customSummary(custom.plan)}
-                        </Text>
-                      </HapticPressable>
-                    ) : null}
+                {/* Timer d'un bloc lancé pendant qu'on montre une autre étape : toujours à portée de main. */}
+                {elsewhere && clock ? (
+                  <View style={[styles.runBanner, { backgroundColor: tint(c.accent, 0.84, c.surface) }]}>
+                    <AppIcon icon={Timer} size={18} color={c.text} />
+                    <Text style={[styles.runText, { color: c.text }]} numberOfLines={2}>
+                      <Text style={styles.strong}>
+                        {loadedName} · {clock.countdown != null ? `prêts ? ${clock.countdown}` : clock.shown}
+                      </Text>
+                      {clock.running ? ' tourne sur la TV' : ' en pause sur la TV'}
+                    </Text>
                     <HapticPressable
-                      onPress={() => setChrono('new')}
+                      onPress={() => void timer(clock.running ? 'pause' : 'start')}
                       disabled={!!busy}
                       accessibilityRole="button"
-                      accessibilityLabel="Créer un chrono pour la TV"
-                      style={[
-                        styles.chip,
-                        styles.addChip,
-                        { borderColor: withAlpha(c.onPrimary, 0.45), opacity: busy ? 0.6 : 1 },
-                      ]}>
-                      <AppIcon icon={Plus} size={14} color={c.onPrimary} />
-                      <Text style={[styles.chipText, { color: c.onPrimary }]}>Chrono</Text>
+                      accessibilityLabel={clock.running ? 'Mettre le timer en pause' : 'Reprendre le timer'}
+                      style={[styles.runBtn, { backgroundColor: c.accent }]}>
+                      {busy === 'timer:pause' || busy === 'timer:start' ? (
+                        <ActivityIndicator color={c.onAccent} />
+                      ) : (
+                        <AppIcon icon={clock.running ? Pause : Play} size={18} color={c.onAccent} />
+                      )}
                     </HapticPressable>
                   </View>
+                ) : null}
 
-                  {clock ? (
-                    <>
-                      <Text style={[styles.timerLabel, { color: clock.rest ? c.accent : c.onPrimaryMuted }]}>
-                        {clock.countdown != null ? 'PRÊTS ?' : clock.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.timerTime,
-                          { color: clock.countdown != null || clock.rest ? c.accent : c.onPrimary },
-                        ]}>
-                        {clock.countdown != null ? String(clock.countdown) : clock.shown}
-                      </Text>
-                      <Text style={[styles.timerSub, { color: c.onPrimaryMuted }]}>
-                        {clock.done
-                          ? 'Terminé'
-                          : clock.countdown != null
-                            ? 'Décompte sur la TV'
-                            : [
-                                clock.running ? 'En cours' : clock.started ? 'En pause' : 'Prêt',
-                                clock.segCount > 1 ? clock.sub : '',
-                                clock.next ? `Ensuite · ${clock.next}` : '',
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                      </Text>
-                      {clock.progress >= 0 ? (
-                        <View style={[styles.track, { backgroundColor: withAlpha(c.onPrimary, 0.18) }]}>
+                {/* Le déroulé du cours. */}
+                <View accessibilityRole="list" accessibilityLabel="Déroulé du cours">
+                  {steps.map((s, i) => {
+                    const isLive = i === at;
+                    const done = i < at;
+                    const lastStep = i === steps.length - 1;
+                    const key = 'show:' + (s.id ?? 'home');
+                    return (
+                      <View key={s.id ?? 'home'} style={styles.stepRow}>
+                        <View style={styles.rail}>
                           <View
                             style={[
-                              styles.fill,
-                              { backgroundColor: c.accent, width: `${Math.round(clock.progress * 100)}%` },
-                            ]}
-                          />
+                              styles.railDot,
+                              done
+                                ? { backgroundColor: c.link, borderWidth: 0 }
+                                : isLive
+                                  ? { backgroundColor: c.surface, borderWidth: 5, borderColor: c.link }
+                                  : { backgroundColor: c.background, borderWidth: 2, borderColor: c.border },
+                            ]}>
+                            {done ? <AppIcon icon={Check} size={12} color={c.surface} /> : null}
+                          </View>
+                          {!lastStep ? (
+                            <View style={[styles.railLine, { backgroundColor: done ? c.link : c.border }]} />
+                          ) : null}
                         </View>
-                      ) : null}
 
-                      <View style={styles.controls}>
-                        {!clock.done ? (
+                        {!isLive ? (
+                          // Toute la carte affiche l'étape sur la TV.
                           <HapticPressable
-                            onPress={() => void timer(clock.running ? 'pause' : 'start')}
+                            onPress={() => go(i)}
                             disabled={!!busy}
                             accessibilityRole="button"
-                            style={[styles.goBtn, { backgroundColor: c.accent, opacity: busy ? 0.7 : 1 }]}>
-                            {busy === 'timer:start' || busy === 'timer:pause' ? (
-                              <ActivityIndicator color={c.onAccent} />
-                            ) : (
-                              <>
-                                <AppIcon icon={clock.running ? Pause : Play} size={22} color={c.onAccent} />
-                                <Text style={[styles.goText, { color: c.onAccent }]}>
-                                  {clock.running ? 'PAUSE' : clock.started ? 'REPRENDRE' : 'GO'}
+                            accessibilityLabel={`Afficher ${s.name} sur la TV`}
+                            style={({ pressed }) => [
+                              styles.step,
+                              {
+                                backgroundColor: pressed ? primaryWash(c.primary, c.surface, 0.06) : c.surface,
+                                borderColor: pressed ? c.link : c.border,
+                              },
+                            ]}>
+                            <View style={[styles.kindDot, { backgroundColor: s.color }]} />
+                            <View style={styles.flex}>
+                              <Text style={[styles.stepName, { color: done ? c.muted : c.text }]} numberOfLines={1}>
+                                {s.name}
+                              </Text>
+                              {s.sub ? (
+                                <Text style={[styles.stepSub, { color: c.muted }]} numberOfLines={1}>
+                                  {s.sub}
                                 </Text>
-                              </>
-                            )}
+                              ) : null}
+                            </View>
+                            {s.block?.tv_image ? <AppIcon icon={ImageIcon} size={16} color={c.muted} /> : null}
+                            {busy === key ? <ActivityIndicator size="small" color={c.link} /> : null}
                           </HapticPressable>
-                        ) : null}
-                        {clock.started ? (
-                          <RoundBtn
-                            icon={RotateCcw}
-                            label="Remettre à zéro"
-                            busy={busy === 'timer:reset'}
-                            disabled={!!busy}
-                            onPress={() => void timer('reset')}
-                          />
-                        ) : null}
-                        {clock.started && !clock.done && (clock.segIndex < clock.segCount - 1 || clock.open) ? (
-                          <RoundBtn
-                            icon={SkipForward}
-                            label={clock.segIndex < clock.segCount - 1 ? 'Phase suivante' : 'Terminer'}
-                            busy={busy === 'timer:seg'}
-                            disabled={!!busy}
-                            onPress={() => void timer('seg', { seg: clock.segIndex + 1 })}
-                          />
-                        ) : null}
+                        ) : (
+                          <View style={[styles.live, softShadow, { backgroundColor: c.surface, borderColor: c.link }]}>
+                            <View>
+                              <View style={styles.liveTag}>
+                                <View style={[styles.dot, { backgroundColor: boardOn ? c.muted : LIVE }]} />
+                                <Text style={[styles.liveTagText, { color: boardOn ? c.muted : c.danger }]}>
+                                  {boardOn ? 'SOUS LE TABLEAU' : 'SUR LA TV'}
+                                </Text>
+                              </View>
+                              <View style={styles.liveTitle}>
+                                <View style={[styles.kindDot, { backgroundColor: s.color }]} />
+                                <Text style={[styles.liveName, { color: c.text }]} numberOfLines={2}>
+                                  {s.name}
+                                </Text>
+                              </View>
+                              {s.sub ? <Text style={[styles.stepSub, { color: c.muted }]}>{s.sub}</Text> : null}
+                            </View>
+
+                            {toggles.length ? (
+                              <View style={styles.toggles}>
+                                {toggles.map((t) => (
+                                  <HapticPressable
+                                    key={t.key}
+                                    onPress={t.onPress}
+                                    disabled={!!busy}
+                                    accessibilityRole="switch"
+                                    accessibilityState={{ checked: t.on }}
+                                    accessibilityLabel={`${t.label} sur la TV`}
+                                    style={[
+                                      styles.toggle,
+                                      t.on
+                                        ? { backgroundColor: primaryWash(c.primary, c.surface), borderColor: c.link }
+                                        : { backgroundColor: c.surface, borderColor: c.border },
+                                    ]}>
+                                    {t.busy ? (
+                                      <ActivityIndicator size="small" color={c.link} />
+                                    ) : t.thumb ? (
+                                      <Image
+                                        source={{ uri: t.thumb }}
+                                        style={[styles.thumb, { backgroundColor: c.primary }]}
+                                        resizeMode="contain"
+                                        accessibilityIgnoresInvertColors
+                                      />
+                                    ) : (
+                                      <AppIcon icon={t.on ? Eye : EyeOff} size={15} color={t.on ? c.link : c.muted} />
+                                    )}
+                                    <Text
+                                      style={[
+                                        styles.toggleText,
+                                        { color: t.on ? c.link : c.muted },
+                                        !t.on && styles.struck,
+                                      ]}>
+                                      {t.label}
+                                    </Text>
+                                  </HapticPressable>
+                                ))}
+                              </View>
+                            ) : null}
+
+                            {timerHere && clock ? (
+                              <TvTimerPanel
+                                clock={clock}
+                                title={timerTitle}
+                                link={
+                                  custom
+                                    ? { label: 'Modifier', icon: Pencil, a11y: 'Modifier le chrono', onPress: () => setChrono('edit') }
+                                    : { label: 'Chrono', icon: Plus, a11y: 'Créer un chrono pour la TV', onPress: () => setChrono('new') }
+                                }
+                                busy={busy}
+                                onAction={panelAction}
+                              />
+                            ) : liveTimed && liveBlock ? (
+                              <View style={[styles.other, { backgroundColor: c.raised }]}>
+                                {otherTimer ? (
+                                  <Text style={[styles.otherText, { color: c.secondary }]}>{otherTimer}</Text>
+                                ) : null}
+                                <HapticPressable
+                                  onPress={() => loadTimer(liveBlock.id)}
+                                  disabled={!!busy}
+                                  accessibilityRole="button"
+                                  style={[styles.otherBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+                                  {busy === 'timer:load' ? (
+                                    <ActivityIndicator color={c.link} />
+                                  ) : (
+                                    <>
+                                      <AppIcon icon={Timer} size={16} color={c.link} />
+                                      <Text style={[styles.otherBtnText, { color: c.link }]} numberOfLines={1}>
+                                        Charger le timer · {timerSummary(liveBlock)}
+                                      </Text>
+                                    </>
+                                  )}
+                                </HapticPressable>
+                              </View>
+                            ) : (
+                              <View style={styles.noTimer}>
+                                <Text style={[styles.otherText, styles.flex, { color: c.muted }]}>
+                                  Pas de timer sur cette étape.
+                                </Text>
+                                <HapticPressable
+                                  onPress={() => setChrono('new')}
+                                  disabled={!!busy}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Créer un chrono pour la TV"
+                                  style={[styles.otherBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+                                  <AppIcon icon={Plus} size={16} color={c.link} />
+                                  <Text style={[styles.otherBtnText, { color: c.link }]}>Chrono</Text>
+                                </HapticPressable>
+                              </View>
+                            )}
+
+                            {/* Chrono perso sur une étape qui a son propre timer : y revenir. */}
+                            {custom && liveTimed && liveBlock ? (
+                              <HapticPressable
+                                onPress={() => loadTimer(liveBlock.id)}
+                                disabled={!!busy}
+                                hitSlop={6}
+                                accessibilityRole="button"
+                                style={styles.backToStep}>
+                                <AppIcon icon={Timer} size={14} color={c.link} />
+                                <Text style={[styles.otherBtnText, { color: c.link }]} numberOfLines={1}>
+                                  Timer de l’étape · {timerSummary(liveBlock)}
+                                </Text>
+                              </HapticPressable>
+                            ) : null}
+                          </View>
+                        )}
                       </View>
-                      {!clock.started ? (
-                        <Text style={[styles.timerHint, { color: c.onPrimaryMuted }]}>
-                          GO lance un décompte de 10 s sur la TV.
-                        </Text>
-                      ) : null}
-                    </>
-                  ) : (
-                    <Text style={[styles.timerEmpty, { color: c.onPrimaryMuted }]}>
-                      {timed.length
-                        ? 'Choisis le timer à afficher, ou crée un chrono.'
-                        : 'Aucun bloc chronométré dans cette séance : crée un chrono pour la TV.'}
-                    </Text>
-                  )}
+                    );
+                  })}
                 </View>
+
+                {!remote.blocks.length ? (
+                  <Text style={[styles.muted, { color: c.muted }]}>
+                    {remote.hidden?.length
+                      ? 'Les blocs de ce cours sont masqués sur la TV : elle affiche l’accueil seulement.'
+                      : 'Pas de programmation publiée pour ce cours : la TV affiche l’accueil seulement.'}
+                  </Text>
+                ) : remote.hidden?.length ? (
+                  <Text style={[styles.muted, { color: c.muted }]}>
+                    Masqué sur la TV : {remote.hidden.join(', ')} (réglage de la box).
+                  </Text>
+                ) : null}
               </>
             )}
-
-            {/* Gestion des écrans, rarement utile pendant un cours. */}
-            <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <Text style={[styles.cardTitle, { color: c.text }]}>
-                {screens.length > 1 ? 'Écrans connectés' : 'Écran connecté'}
-              </Text>
-              {screens.map((s) => (
-                <View key={s.id} style={styles.screenRow}>
-                  <View style={[styles.dot, { backgroundColor: s.online ? SUCCESS : c.muted }]} />
-                  <Text style={[styles.screenName, styles.flex, { color: c.text }]} numberOfLines={1}>
-                    {s.name}
-                    <Text style={{ color: c.muted }}> · {s.online ? 'en ligne' : 'hors ligne'}</Text>
-                  </Text>
-                  {busy === 'unpair:' + s.id ? (
-                    <ActivityIndicator color={c.danger} />
-                  ) : (
-                    <HapticPressable
-                      onPress={() => unpair(s)}
-                      disabled={!!busy}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Déconnecter ${s.name}`}>
-                      <Text style={[styles.link, { color: c.danger }]}>Déconnecter</Text>
-                    </HapticPressable>
-                  )}
-                </View>
-              ))}
-              <HapticPressable
-                onPress={() => setAdding(true)}
-                accessibilityRole="button"
-                hitSlop={6}
-                style={styles.addRow}>
-                <AppIcon icon={Plus} size={16} color={c.link} />
-                <Text style={[styles.link, { color: c.link }]}>Connecter un autre écran</Text>
-              </HapticPressable>
-            </View>
           </>
         )}
       </ScrollView>
 
+      {/* Sous le pouce : étape précédente, suivante, tableau. */}
+      {bar ? (
+        <View
+          style={[
+            styles.bar,
+            {
+              backgroundColor: c.surface,
+              borderTopColor: c.border,
+              paddingBottom: Math.max(insets.bottom, Spacing.S) + Spacing.XS,
+            },
+          ]}>
+          <HapticPressable
+            onPress={() => go(at - 1)}
+            disabled={!!busy || at === 0}
+            accessibilityRole="button"
+            accessibilityLabel="Étape précédente"
+            style={[styles.barSquare, { borderColor: c.border, backgroundColor: c.surface, opacity: at === 0 ? 0.4 : 1 }]}>
+            <AppIcon icon={ChevronLeft} size={22} color={c.text} />
+          </HapticPressable>
+          {steps.length > 1 ? (
+            <HapticPressable
+              onPress={() => go(next ? at + 1 : 0)}
+              disabled={!!busy}
+              accessibilityRole="button"
+              accessibilityLabel={next ? `Étape suivante : ${next.name}` : 'Fin du cours : revenir à l’accueil'}
+              style={[styles.next, { backgroundColor: c.primary }]}>
+              <View style={styles.flex}>
+                <Text style={[styles.nextCaption, { color: c.onPrimaryMuted }]}>{next ? 'SUIVANT' : 'FIN DU COURS'}</Text>
+                <Text style={[styles.nextName, { color: c.onPrimary }]} numberOfLines={1}>
+                  {next ? next.name : 'Retour à l’accueil'}
+                </Text>
+              </View>
+              {busy === 'show:' + ((next ? next.id : null) ?? 'home') ? (
+                <ActivityIndicator color={c.onPrimary} />
+              ) : (
+                <AppIcon icon={ChevronRight} size={22} color={c.onPrimary} />
+              )}
+            </HapticPressable>
+          ) : (
+            <View style={styles.flex} />
+          )}
+          <HapticPressable
+            onPress={openBoard}
+            disabled={!!busy}
+            accessibilityRole="button"
+            accessibilityHint="Ouvre le tableau pour dessiner sur la TV"
+            style={[styles.board, { borderColor: c.border, backgroundColor: c.surface }]}>
+            {busy === 'show:board' ? (
+              <ActivityIndicator color={c.link} />
+            ) : (
+              <AppIcon icon={Pencil} size={20} color={c.link} />
+            )}
+            <Text style={[styles.boardText, { color: c.text }]}>{boardOn ? 'Dessiner' : 'Tableau'}</Text>
+          </HapticPressable>
+        </View>
+      ) : null}
+
       {roster && session ? <SessionRosterSheet session={session} onClose={() => setRoster(false)} /> : null}
+      {settings && screens?.length ? (
+        <TvSettingsSheet
+          boxId={box.id}
+          screens={screens}
+          screenId={screenId}
+          busy={busy}
+          admin={admin}
+          slideTimer={remote ? slideTimer : null}
+          onSelect={setScreenId}
+          onUnpair={unpair}
+          onRename={rename}
+          onPaired={paired}
+          onLook={setLook}
+          onClose={() => setSettings(false)}
+        />
+      ) : null}
       {chrono && remote ? (
         <TvChronoSheet
           initial={chrono === 'edit' ? custom : null}
@@ -962,301 +920,160 @@ export default function TvRemoteScreen() {
   );
 }
 
-function RoundBtn({
-  icon,
-  label,
-  onPress,
-  busy,
-  disabled,
-  light,
-}: {
-  icon: typeof Play;
-  label: string;
-  onPress: () => void;
-  busy?: boolean;
-  disabled?: boolean;
-  /** Sur une carte claire (sinon sur le bandeau du timer). */
-  light?: boolean;
-}) {
-  const c = useBrand();
-  const fg = light ? c.text : c.onPrimary;
-  return (
-    <HapticPressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[
-        styles.round,
-        light
-          ? { backgroundColor: c.raised, borderColor: c.border }
-          : { backgroundColor: withAlpha(c.onPrimary, 0.12), borderColor: withAlpha(c.onPrimary, 0.25) },
-        { opacity: disabled && !busy ? 0.4 : 1 },
-      ]}>
-      {busy ? <ActivityIndicator color={fg} /> : <AppIcon icon={icon} size={20} color={fg} />}
-    </HapticPressable>
-  );
-}
-
-function PairForm({
-  boxId,
-  first,
-  onPaired,
-  onCancel,
-}: {
-  boxId: string;
-  first: boolean;
-  onPaired: (id: string) => Promise<void>;
-  onCancel?: () => void;
-}) {
-  const c = useBrand();
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    if (!/^\d{4}$/.test(code)) {
-      setError('Le code affiché sur la TV fait 4 chiffres.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const id = await pairScreen(boxId, code, name);
-      await onPaired(id);
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
-      <Text style={[styles.cardTitle, { color: c.text }]}>{first ? 'Connecter l’écran de la salle' : 'Connecter un écran'}</Text>
-      <Text style={[styles.step, { color: c.text }]}>
-        1. Sur la TV, ouvre le site de la box et ajoute <Text style={styles.strong}>/tv</Text> à l’adresse. L’adresse
-        exacte est sur le site, dans le menu Écran TV.
-      </Text>
-      <Text style={[styles.step, { color: c.text }]}>2. Saisis le code à 4 chiffres affiché sur la TV.</Text>
-      <Field
-        label="Code"
-        value={code}
-        onChangeText={(v) => {
-          setCode(v.replace(/\D/g, '').slice(0, 4));
-          setError(null);
-        }}
-        keyboardType="number-pad"
-        textContentType="oneTimeCode"
-        maxLength={4}
-        placeholder="0000"
-        error={error}
-        style={styles.codeInput}
-      />
-      <Field
-        label="Nom de l’écran"
-        value={name}
-        onChangeText={setName}
-        maxLength={40}
-        placeholder="Salle WOD"
-        hint="Facultatif, utile s’il y a plusieurs écrans."
-        returnKeyType="done"
-        onSubmitEditing={() => void submit()}
-      />
-      <Button label="Connecter" busy={busy} disabled={code.length !== 4} onPress={() => void submit()} />
-      {onCancel ? <Button label="Annuler" variant="ghost" onPress={onCancel} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  body: { padding: Spacing.M, gap: Spacing.M },
+  body: { padding: Spacing.M, gap: Spacing.S },
   spinner: { marginTop: Spacing.XL },
   flex: { flex: 1 },
-  course: { gap: 2 },
-  eyebrow: {
-    fontFamily: font.semibold,
-    fontSize: FontSize.XXS,
-    fontWeight: FontWeight.SEMI_BOLD,
-    letterSpacing: 0.8,
-  },
-  courseTitle: { fontFamily: font.semibold, fontSize: FontSize.L, fontWeight: FontWeight.SEMI_BOLD },
-  muted: { fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 18 },
-  link: { fontFamily: font.semibold, fontSize: FontSize.XS, fontWeight: FontWeight.SEMI_BOLD },
   strong: { fontFamily: font.semibold, fontWeight: FontWeight.SEMI_BOLD },
-  card: {
+  muted: { fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 18 },
+  headBtn: { width: 36, height: 36, alignItems: 'flex-end', justifyContent: 'center' },
+
+  pills: { flexDirection: 'row', gap: Spacing.XS },
+  pill: {
+    height: 40,
+    borderRadius: BorderRadius.FULL,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.S,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.XS,
+  },
+  screenPill: { flexShrink: 1, maxWidth: '50%' },
+  rollPill: { flex: 1 },
+  pillText: { fontFamily: font.regular, fontSize: FontSize.XS },
+  pillStrong: { fontFamily: font.semibold, fontWeight: FontWeight.SEMI_BOLD, flexShrink: 1 },
+  rollCount: { flex: 1, textAlign: 'right' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+
+  card: { borderWidth: 1, borderRadius: BorderRadius.L, padding: Spacing.M, gap: Spacing.S },
+  cardTitle: { fontFamily: font.semibold, fontSize: FontSize.M, fontWeight: FontWeight.SEMI_BOLD },
+  banner: { borderRadius: BorderRadius.M, paddingVertical: Spacing.XS, paddingHorizontal: Spacing.S },
+  bannerText: { fontFamily: font.semibold, fontSize: FontSize.XS, fontWeight: FontWeight.SEMI_BOLD },
+
+  notice: { borderWidth: 1, borderRadius: BorderRadius.L, padding: Spacing.S, gap: Spacing.S },
+  noticeHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.XS },
+  noticeText: { flex: 1, fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM, lineHeight: 18 },
+  noticeActions: { flexDirection: 'row', gap: Spacing.XS },
+  noticeBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: BorderRadius.M,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.S,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  noticeBtnText: { flexShrink: 1, fontFamily: font.semibold, fontSize: FontSize.XS, fontWeight: FontWeight.SEMI_BOLD },
+
+  runBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.XS,
+    borderRadius: BorderRadius.M,
+    paddingVertical: Spacing.XS,
+    paddingLeft: Spacing.S,
+    paddingRight: Spacing.XS,
+  },
+  runText: { flex: 1, fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 18 },
+  runBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+
+  stepRow: { flexDirection: 'row', gap: Spacing.S, paddingBottom: Spacing.S },
+  rail: { width: 20, alignItems: 'center', paddingTop: 22 },
+  railDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  // Jusqu'au point de l'étape suivante, par-dessus l'écart entre les deux.
+  railLine: { flex: 1, width: 2, marginTop: 4, marginBottom: -26, borderRadius: 1 },
+  step: {
+    flex: 1,
+    minHeight: 64,
     borderWidth: 1,
     borderRadius: BorderRadius.L,
-    padding: Spacing.M,
-    gap: Spacing.S,
+    paddingVertical: Spacing.XS,
+    paddingHorizontal: Spacing.S,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.XS,
   },
-  cardTitle: { fontFamily: font.semibold, fontSize: FontSize.M, fontWeight: FontWeight.SEMI_BOLD },
-  step: { fontFamily: font.regular, fontSize: FontSize.S, lineHeight: 21 },
-  codeInput: {
-    fontFamily: font.bold,
-    fontSize: FontSize.XXL,
-    letterSpacing: 8,
-    textAlign: 'center',
-  },
-  chips: { gap: Spacing.XS, paddingRight: Spacing.XS },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.XS },
-  chip: {
-    height: 34,
+  kindDot: { width: 10, height: 10, borderRadius: 5 },
+  stepName: { fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
+  stepSub: { fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 18 },
+
+  live: { flex: 1, borderWidth: 2, borderRadius: BorderRadius.L, padding: Spacing.S, gap: Spacing.S, minWidth: 0 },
+  liveTag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveTagText: { fontFamily: font.bold, fontSize: 11, fontWeight: FontWeight.EXTRA_BOLD, letterSpacing: 0.8 },
+  liveTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.XS, marginTop: Spacing.XXS },
+  liveName: { flexShrink: 1, fontFamily: font.semibold, fontSize: FontSize.L, fontWeight: FontWeight.SEMI_BOLD },
+
+  toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.XS },
+  toggle: {
+    height: 36,
     borderRadius: BorderRadius.FULL,
     borderWidth: 1,
     paddingHorizontal: Spacing.S,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    maxWidth: 220,
   },
-  chipText: { fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM },
-  addChip: { backgroundColor: 'transparent', borderStyle: 'dashed' },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  screenRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.S, minHeight: 32 },
-  screenName: { fontFamily: font.medium, fontSize: FontSize.S, fontWeight: FontWeight.MEDIUM },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
-  banner: { borderRadius: BorderRadius.M, paddingVertical: Spacing.XS, paddingHorizontal: Spacing.S },
-  bannerText: { fontFamily: font.semibold, fontSize: FontSize.XS, fontWeight: FontWeight.SEMI_BOLD },
-  timer: {
-    borderRadius: BorderRadius.XL,
-    padding: Spacing.M,
-    gap: Spacing.XS,
-  },
-  timerHead: { fontFamily: font.semibold, fontSize: FontSize.M, fontWeight: FontWeight.SEMI_BOLD },
-  timerEmpty: { fontFamily: font.regular, fontSize: FontSize.S, paddingVertical: Spacing.S },
-  timerLabel: {
-    marginTop: Spacing.XS,
-    fontFamily: font.semibold,
-    fontSize: FontSize.XS,
-    fontWeight: FontWeight.SEMI_BOLD,
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  timerTime: {
-    fontFamily: font.bold,
-    fontSize: 64,
-    lineHeight: 72,
-    fontWeight: FontWeight.EXTRA_BOLD,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
-  timerSub: { fontFamily: font.regular, fontSize: FontSize.XS, textAlign: 'center' },
-  timerHint: { fontFamily: font.regular, fontSize: FontSize.XS, textAlign: 'center' },  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: Spacing.XS },
-  fill: { height: 6, borderRadius: 3 },
-  controls: {
-    marginTop: Spacing.S,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.S,
-  },
-  goBtn: {
-    flex: 1,
-    height: 56,
-    borderRadius: BorderRadius.L,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.XS,
-  },
-  goText: {
-    fontFamily: font.bold,
-    fontSize: FontSize.L,
-    fontWeight: FontWeight.EXTRA_BOLD,
-    letterSpacing: 1,
-  },
-  round: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.S },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '50%' },
-  statusText: { fontFamily: font.medium, fontSize: FontSize.XS, fontWeight: FontWeight.MEDIUM },
-  slide: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.S,
-    borderWidth: 1,
+  toggleText: { fontFamily: font.semibold, fontSize: FontSize.XS, fontWeight: FontWeight.SEMI_BOLD },
+  struck: { textDecorationLine: 'line-through' },
+  thumb: { width: 32, height: 18, borderRadius: 4 },
+
+  other: { borderRadius: BorderRadius.M, padding: Spacing.S, gap: Spacing.XS },
+  otherText: { fontFamily: font.regular, fontSize: FontSize.XS, lineHeight: 18 },
+  otherBtn: {
+    minHeight: 44,
     borderRadius: BorderRadius.M,
-    paddingVertical: Spacing.S,
-    paddingRight: Spacing.S,
-    overflow: 'hidden',
-  },
-  slideBar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: Spacing.XS },
-  slideGroup: { gap: 6 },
-  imageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.S,
-    marginLeft: Spacing.M,
-    borderWidth: 1,
-    borderRadius: BorderRadius.M,
-    padding: Spacing.XS,
-    paddingRight: Spacing.S,
-  },
-  imageThumb: { width: 64, height: 36, borderRadius: 6 },
-  imageToggle: {
-    height: 30,
-    borderRadius: BorderRadius.FULL,
     borderWidth: 1,
     paddingHorizontal: Spacing.S,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
+    gap: 6,
   },
-  slideTitle: { fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
-  slideSub: { fontFamily: font.regular, fontSize: FontSize.XS },
-  pill: { borderRadius: BorderRadius.FULL, paddingHorizontal: Spacing.XS, paddingVertical: 3 },
-  pillText: { fontFamily: font.semibold, fontSize: FontSize.XXS, fontWeight: FontWeight.SEMI_BOLD, letterSpacing: 0.6 },
-  roll: {
+  otherBtnText: { flexShrink: 1, fontFamily: font.semibold, fontSize: FontSize.XS, fontWeight: FontWeight.SEMI_BOLD },
+  noTimer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.S },
+  backToStep: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 },
+
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.S,
-    borderRadius: BorderRadius.L,
-    padding: Spacing.M,
+    gap: Spacing.XS,
+    paddingTop: Spacing.S,
+    paddingHorizontal: Spacing.M,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  rollTitle: { fontFamily: font.semibold, fontSize: FontSize.M, fontWeight: FontWeight.SEMI_BOLD },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.S, marginTop: Spacing.XS },
-  nextBtn: {
+  barSquare: {
+    width: BAR_BTN,
+    height: BAR_BTN,
+    borderRadius: BorderRadius.L,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  next: {
     flex: 1,
-    height: 56,
+    height: BAR_BTN,
     borderRadius: BorderRadius.L,
     paddingHorizontal: Spacing.M,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: Spacing.XS,
   },
-  backBtn: {
-    flex: 1,
-    height: 56,
+  nextCaption: { fontFamily: font.semibold, fontSize: 11, fontWeight: FontWeight.SEMI_BOLD, letterSpacing: 0.8 },
+  nextName: { fontFamily: font.semibold, fontSize: FontSize.M, fontWeight: FontWeight.SEMI_BOLD },
+  board: {
+    width: 88,
+    height: BAR_BTN,
     borderRadius: BorderRadius.L,
     borderWidth: 1,
-    paddingHorizontal: Spacing.S,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 2,
   },
-  slideIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    marginLeft: Spacing.XS,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextText: { flexShrink: 1, fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
-  panels: { flexDirection: 'row', alignItems: 'center', gap: Spacing.XS },
-  panelsLabel: { fontFamily: font.regular, fontSize: FontSize.XS },
-  struck: { textDecorationLine: 'line-through' },
-  panelChip: { flex: 1, maxWidth: undefined, justifyContent: 'center' },
-  rollIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  boardText: { fontFamily: font.semibold, fontSize: 12, fontWeight: FontWeight.SEMI_BOLD },
 });

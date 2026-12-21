@@ -18,6 +18,7 @@ const MIGRATION_WHITEBOARD = 'Tableau pas encore activé sur le serveur (migrati
 const MIGRATION_IMAGE = 'Images TV pas encore activées sur le serveur (migration 20270128090000_tv_block_image.sql).';
 const MIGRATION_THEME = 'Apparence de la TV pas encore activée sur le serveur (migration 20270118090000_tv_theme.sql).';
 const MIGRATION_SLIDE_TIMER = 'Timer classique pas encore activé sur le serveur (migration 20270124090000_tv_slide_timer.sql).';
+const MIGRATION_RENAME = 'Renommer un écran pas encore activé sur le serveur (migration 20270129090000_tv_rename.sql).';
 
 /** Fonction tv_* introuvable : la migration n'est pas appliquée. Sinon le message du serveur. */
 function tvError(e: { message: string }, migration = MIGRATION): Error {
@@ -148,6 +149,13 @@ export async function pairScreen(boxId: string, code: string, name: string): Pro
 export async function unpairScreen(screenId: string) {
   const { error } = await supabase.rpc('tv_unpair', { p_screen: screenId });
   if (error) throw tvError(error);
+}
+
+/** Nouveau nom de l'écran (40 caractères au plus, espaces retirés), tel qu'enregistré. */
+export async function renameScreen(screenId: string, name: string): Promise<string> {
+  const { data, error } = await supabase.rpc('tv_rename', { p_screen: screenId, p_name: name });
+  if (error) throw tvError(error, MIGRATION_RENAME);
+  return data as string;
 }
 
 export async function loadRemote(screenId: string): Promise<TvPaired> {

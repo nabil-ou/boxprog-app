@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { tvBlockNames, tvClock, tvTimerPlan, type TvPaired } from '@/lib/tv';
+import { customSummary, timerSummary, tvBlockNames, tvClock, tvTimerPlan, type TvPaired } from '@/lib/tv';
 
 /**
  * Timer chargé sur l'écran TV, vu de l'app (télécommande, tableau) : noms des blocs, blocs chronométrés, bloc ou
- * chrono perso chargé, et son état à l'heure du serveur (`offset` : heure du serveur - heure du téléphone, en ms).
+ * chrono perso chargé, son titre (« WOD · AMRAP 14' ») et son état à l'heure du serveur (`offset` : heure du
+ * serveur - heure du téléphone, en ms).
  * Le composant qui l'utilise se redessine 4 fois par seconde tant que le timer tourne.
  */
 export function useTvTimer(remote: TvPaired | null, offset: number) {
@@ -24,5 +25,10 @@ export function useTvTimer(remote: TvPaired | null, offset: number) {
   }, [running]);
 
   const clock = plan.length && remote ? tvClock(plan, remote.timer, Date.now() + offset) : null;
-  return { names, loaded, custom, timed, clock };
+  const title = custom
+    ? `${custom.name || 'Chrono'} · ${customSummary(custom.plan)}`
+    : loaded
+      ? `${names.get(loaded.id) ?? loaded.title} · ${timerSummary(loaded)}`
+      : '';
+  return { names, loaded, custom, timed, clock, title };
 }

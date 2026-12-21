@@ -64,8 +64,9 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 /**
  * Tableau blanc de l'écran TV : le coach dessine (stylo, ligne, flèche, gomme) et la TV l'affiche en direct.
  * Le trait en cours part sur le canal Realtime de l'écran ; terminé, il est enregistré (tv_whiteboard).
- * Le bouton Chrono lance le timer de l'écran sans quitter le tableau : la TV l'affiche dans son en-tête (Classique) ou
- * dans sa colonne de droite (En colonne) ; le tableau rétrécit alors ici comme sur la TV.
+ * Le bouton Chrono ouvre le timer de l'écran en colonne à droite du tableau, sans rien cacher du dessin : la TV
+ * l'affiche dans son en-tête (Classique) ou dans sa colonne de droite (En colonne) ; le tableau rétrécit alors ici
+ * comme sur la TV.
  *
  * Au format de la TV, donc en paysage : sur une tablette tenue en paysage, tel quel ; sinon (téléphone, l'app
  * reste en portrait) tout l'écran est tourné d'un quart de tour et se tient à l'horizontale, encoche à gauche.
@@ -99,10 +100,13 @@ export default function TvWhiteboardScreen() {
     : { l: insets.left, r: insets.right, t: insets.top, b: insets.bottom };
   const areaW = cw0 - pad.l - pad.r - 2 * GAP;
   const areaH = ch0 - pad.t - pad.b - BAR_H - 2 * GAP;
-  const boardW = Math.max(1, Math.min(areaW, (areaH * wbW) / WB_H));
+  // Chrono ouvert : sa colonne à droite, le tableau dans la place qui reste, aligné en haut avec elle ; les deux
+  // centrés ensemble.
+  const colW = timerOpen ? BOARD_TIMER_W + GAP : 0;
+  const boardW = Math.max(1, Math.min(areaW - colW, (areaH * wbW) / WB_H));
   const boardH = (boardW * WB_H) / wbW;
-  const boardX = pad.l + GAP + (areaW - boardW) / 2;
-  const boardY = pad.t + BAR_H + GAP + (areaH - boardH) / 2;
+  const boardX = pad.l + GAP + (areaW - boardW - colW) / 2;
+  const boardY = pad.t + BAR_H + GAP + (timerOpen ? 0 : (areaH - boardH) / 2);
 
   /** Point touché → coordonnées du tableau (entiers, dans le cadre). */
   const toBoard = (e: GestureResponderEvent): [number, number] => {
@@ -422,7 +426,7 @@ export default function TvWhiteboardScreen() {
           ) : null}
         </View>
 
-        {/* Chrono : par-dessus le coin du tableau, sous le bouton ; on peut dessiner à côté. */}
+        {/* Chrono : en colonne à droite du tableau, comme sur la TV. */}
         {timerOpen ? (
           <TvBoardTimer
             screenId={screenId}
@@ -434,7 +438,7 @@ export default function TvWhiteboardScreen() {
             onLook={onLook}
             onError={showNotice}
             onClose={() => setTimerOpen(false)}
-            style={{ left: boardX + boardW - BOARD_TIMER_W - 8, top: boardY + 8 }}
+            style={{ left: boardX + boardW + GAP, top: pad.t + BAR_H + GAP, height: areaH }}
           />
         ) : null}
 
