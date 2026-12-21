@@ -26,6 +26,8 @@ const idleSnap = (cfg: ChronoConfig): RunSnapshot => ({
   tourTotal: 0,
   nextLabel: '',
   phaseLabel: '',
+  title: '',
+  skipEnds: false,
 });
 
 export function useChronoRunner(cfg: ChronoConfig) {
@@ -78,13 +80,10 @@ export function useChronoRunner(cfg: ChronoConfig) {
   }, [stopTimer]);
 
   const isRunning = useCallback(() => engineRef.current !== null, []);
-  const skip = useCallback(() => engineRef.current?.skipCountdown(), []);
+  const skip = useCallback(() => engineRef.current?.skip(), []);
   const togglePause = useCallback(() => engineRef.current?.togglePause(), []);
   const finish = useCallback(() => {
     engineRef.current?.abortSession();
-  }, []);
-  const finishBlock = useCallback(() => {
-    engineRef.current?.finishManual();
   }, []);
   const lap = useCallback(() => engineRef.current?.lap(), []);
   const addRound = useCallback(() => engineRef.current?.addRound(), []);
@@ -103,7 +102,6 @@ export function useChronoRunner(cfg: ChronoConfig) {
     skip,
     togglePause,
     finish,
-    finishBlock,
     lap,
     addRound,
     removeRound,

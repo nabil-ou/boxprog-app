@@ -15,7 +15,7 @@ import { useChronoRun, useChronoSnap } from '@/providers/ChronoRunProvider';
  */
 export default function ChronoRunScreen() {
   const { wodBrief, home } = useChronoConfig();
-  const { begin, reset, togglePause, isRunning, setMinimized } = useChronoRun();
+  const { begin, reset, togglePause, skip, isRunning, setMinimized } = useChronoRun();
   const snap = useChronoSnap();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -72,6 +72,7 @@ export default function ChronoRunScreen() {
           onClose={onClose}
           onMinimize={onMinimize}
           onTogglePause={togglePause}
+          onSkip={skip}
         />
       </View>
     </View>

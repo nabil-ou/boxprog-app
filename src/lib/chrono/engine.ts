@@ -130,7 +130,46 @@ export class ChronoEngine {
       tourTotal: this.tourTotal,
       nextLabel: this.mixRun ? nextBlockLabel(this.mixBlocks, this.mixI) : '',
       phaseLabel: this.phaseLabel,
+      // `top` change avec la phase (PAUSE, TRAVAIL…) : le titre, lui, reste le nom du bloc.
+      title: this.phase === 'done' ? 'TERMINÉ' : this.topName(),
+      skipEnds: this.skipEnds(),
     };
+  }
+
+  /**
+   * Fin de la partie en cours, en ms depuis le début du bloc : la phase (travail / repos) des intervalles,
+   * le round d'un EMOM. null : le bloc n'a qu'une partie (AMRAP, repos, Libre, For Time).
+   */
+  private partEnd(r: number): number | null {
+    const m = this.active.mode;
+    if (m === 'int' || m === 'tabata') {
+      const [w, rs] = workRestRounds(this.active);
+      const cy = (w + rs) * 1000;
+      const rd = Math.floor(r / cy);
+      return r % cy < w * 1000 && rs > 0 ? rd * cy + w * 1000 : (rd + 1) * cy;
+    }
+    if (m === 'emom') {
+      const ivm = this.active.iv * 1000;
+      return (Math.floor(r / ivm) + 1) * ivm;
+    }
+    return null;
+  }
+
+  /** La partie en cours est la dernière du bloc : passer termine le bloc. */
+  private lastPart(r: number): boolean {
+    const end = this.partEnd(r);
+    const T = totalMs(this.active);
+    return end === null || (T > 0 && end >= T);
+  }
+
+  /** Passer termine la séance : dernière partie du dernier bloc. */
+  private skipEnds(): boolean {
+    if (this.mixRun && this.mixI < this.mixBlocks.length - 1) return false;
+    const running = this.phase === 'run' || (this.phase === 'pause' && this.prevPhase === 'run');
+    if (!running) return false;
+    // En pause, le temps s'est arrêté au moment de la pause.
+    const at = this.phase === 'pause' ? this.pauseAt : this.now();
+    return this.lastPart(at - this.start - this.cd);
   }
 
   private emit() {
@@ -241,8 +280,25 @@ export class ChronoEngine {
     this.emit();
   }
 
-  finishManual() {
-    this.finish('end', this.now() - this.start - this.cd);
+  /**
+   * Passe à la partie suivante : le départ, la phase d'intervalle, le round d'EMOM, sinon le bloc suivant.
+   * À la dernière partie, termine la séance. Passer relance un chrono en pause.
+   */
+  skip() {
+    if (this.phase === 'pause') this.togglePause();
+    if (this.phase === 'cd') {
+      this.skipCountdown();
+      return;
+    }
+    if (this.phase !== 'run') return;
+    const r = this.now() - this.start - this.cd;
+    if (this.lastPart(r)) {
+      this.finish('end', r);
+      return;
+    }
+    // Avance l'horloge du bloc jusqu'à la partie suivante : tick() recalcule round, phase et signaux.
+    this.start -= this.partEnd(r)! - r;
+    this.tick();
   }
 
   /** End entire session (no next block). */

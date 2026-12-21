@@ -258,7 +258,7 @@ export function ChronoBuilder({
               {open && b.m === 'up' ? (
                 <View style={[styles.fields, { borderTopColor: c.border }]}>
                   <Text style={[styles.hint, { color: c.muted }]}>
-                    Chrono libre sans limite — appuie sur Terminer pour l’arrêter.
+                    Chrono libre sans limite — arrête-le avec « Passer », ou « Terminer » au dernier bloc.
                   </Text>
                 </View>
               ) : null}

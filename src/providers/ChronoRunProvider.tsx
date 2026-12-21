@@ -8,6 +8,8 @@ interface ChronoRunControls {
   begin: () => boolean;
   reset: () => void;
   togglePause: () => void;
+  /** Passe à la partie suivante (départ, phase d'intervalle, round d'EMOM, bloc) ; termine la séance à la dernière. */
+  skip: () => void;
   /** Synchronous: true from `begin` until `reset`, even when the session is done. */
   isRunning: () => boolean;
   minimized: boolean;
@@ -33,12 +35,12 @@ export function useChronoSnap() {
 /** Keeps the running chrono alive outside the full-screen board, so it can be minimized. */
 export function ChronoRunProvider({ children }: { children: ReactNode }) {
   const { cfg } = useChronoConfig();
-  const { snap, begin, reset, togglePause, isRunning } = useChronoRunner(cfg);
+  const { snap, begin, reset, togglePause, skip, isRunning } = useChronoRunner(cfg);
   const [minimized, setMinimized] = useState(false);
 
   const controls = useMemo(
-    () => ({ begin, reset, togglePause, isRunning, minimized, setMinimized }),
-    [begin, reset, togglePause, isRunning, minimized],
+    () => ({ begin, reset, togglePause, skip, isRunning, minimized, setMinimized }),
+    [begin, reset, togglePause, skip, isRunning, minimized],
   );
 
   return (

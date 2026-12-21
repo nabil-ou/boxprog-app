@@ -72,6 +72,10 @@ export interface RunSnapshot {
   nextLabel: string;
   /** Short phase label under the ring */
   phaseLabel: string;
+  /** Titre du tableau : nom du bloc en cours (AMRAP, REPOS…), TERMINÉ à la fin. */
+  title: string;
+  /** Le bouton « Passer » termine la séance (dernière partie du dernier bloc) : il devient « Terminer ». */
+  skipEnds: boolean;
 }
 
 export const MODE_COLORS: Record<ChronoMode, string> = {

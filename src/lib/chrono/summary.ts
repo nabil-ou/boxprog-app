@@ -9,7 +9,7 @@ export function setupSummary(cfg: ChronoConfig): string {
     if (!cfg.mix.length) return 'Ajoute au moins un bloc.';
     return `${n} blocs, ${fmt(mixTotalSeconds(cfg.mix))} au total.`;
   }
-  if (m === 'up') return 'Chronomètre libre, sans limite. Appuie sur Terminé pour l’arrêter.';
+  if (m === 'up') return 'Chronomètre libre, sans limite. Appuie sur Terminer pour l’arrêter.';
   if (m === 'down') return `Compte à rebours de ${fmt(cfg.down)}.`;
   if (m === 'int' || m === 'tabata') {
     const [w, rs, n] = workRestRounds(cfg);
