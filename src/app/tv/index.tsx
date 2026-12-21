@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  ImageIcon,
   PanelRight,
   PanelTop,
   Pause,
@@ -20,6 +21,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -50,11 +52,13 @@ import {
   listScreens,
   loadRemote,
   pairScreen,
+  setImage,
   setPanels,
   setSlideTimer,
   showOnScreen,
   timerAction,
   timerSummary,
+  tvImageUrl,
   unpairScreen,
   whiteboardAction,
   type TvMixBlock,
@@ -316,20 +320,36 @@ export default function TvRemoteScreen() {
   const homeSub = [panels.roster && 'inscrits', 'programme', panels.board && 'leaderboard'].filter(Boolean).join(', ');
 
   // ── Slides ──
-  const slides: { id: string | null; label: string; sub: string; color: string | null }[] = [
-    { id: null, label: 'Accueil', sub: homeSub.charAt(0).toUpperCase() + homeSub.slice(1), color: null },
+  const slides: { id: string | null; label: string; sub: string; color: string | null; image: string | null }[] = [
+    { id: null, label: 'Accueil', sub: homeSub.charAt(0).toUpperCase() + homeSub.slice(1), color: null, image: null },
     ...(remote?.blocks ?? []).map((b) => ({
       id: b.id,
       label: names.get(b.id) ?? b.title,
       // Le type n'est rappelé que s'il n'est pas déjà le titre (« Gymnastique · EMOM 10' » → « EMOM 10' »).
       sub: [b.kind !== (names.get(b.id) ?? b.title) ? b.kind : '', timerSummary(b)].filter(Boolean).join(' · '),
       color: kindColor(b.kind, box.kind_colors),
+      image: b.tv_image ?? null,
     })),
   ];
   const at = Math.max(0, slides.findIndex((s) => s.id === (remote?.view ?? null)));
   const go = (i: number) => {
     if (screenId && slides[i]) void show(screenId, slides[i].id);
   };
+
+  // ── Image du bloc affiché (ajoutée dans l'éditeur du site) : à la place de son texte, éteinte au changement de slide ──
+  const imageOn = !!remote?.show_image;
+  const toggleImage = () =>
+    run('image', async () => {
+      if (!screenId) return;
+      const id = screenId;
+      const t0 = Date.now();
+      const data = await setImage(id, !imageOn);
+      const t1 = Date.now();
+      if (idRef.current === id) {
+        setRemote(data);
+        setOffset(data.now - (t0 + t1) / 2);
+      }
+    });
 
   // ── Tableau blanc : à la place de la slide ; choisir une slide (ou « Revenir à ») le quitte ──
   const boardOn = !!remote?.whiteboard?.on;
@@ -529,38 +549,87 @@ export default function TvRemoteScreen() {
                     const on = !boardOn && i === at;
                     const key = 'show:' + (s.id ?? 'home');
                     return (
-                      <HapticPressable
-                        key={s.id ?? 'home'}
-                        onPress={() => go(i)}
-                        disabled={!!busy || on}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        style={[
-                          styles.slide,
-                          {
-                            borderColor: on ? c.accent : c.border,
-                            backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
-                          },
-                        ]}>
-                        <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
-                        <View style={styles.flex}>
-                          <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
-                            {s.label}
-                          </Text>
-                          {s.sub ? (
-                            <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
-                              {s.sub}
+                      <View key={s.id ?? 'home'} style={styles.slideGroup}>
+                        <HapticPressable
+                          onPress={() => go(i)}
+                          disabled={!!busy || on}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
+                          style={[
+                            styles.slide,
+                            {
+                              borderColor: on ? c.accent : c.border,
+                              backgroundColor: on ? tint(c.accent, 0.85, c.surface) : c.surface,
+                            },
+                          ]}>
+                          <View style={[styles.slideBar, { backgroundColor: s.color ?? c.primary }]} />
+                          <View style={styles.flex}>
+                            <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
+                              {s.label}
                             </Text>
-                          ) : null}
-                        </View>
-                        {busy === key ? (
-                          <ActivityIndicator color={c.link} />
-                        ) : on ? (
-                          <View style={[styles.pill, { backgroundColor: c.primary }]}>
-                            <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
+                            {s.sub ? (
+                              <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={1}>
+                                {s.sub}
+                              </Text>
+                            ) : null}
                           </View>
+                          {/* Bloc avec une image pour la TV : on l'allume une fois sa slide affichée. */}
+                          {s.image && !on ? <AppIcon icon={ImageIcon} size={16} color={c.muted} /> : null}
+                          {busy === key ? (
+                            <ActivityIndicator color={c.link} />
+                          ) : on ? (
+                            <View style={[styles.pill, { backgroundColor: c.primary }]}>
+                              <Text style={[styles.pillText, { color: c.onPrimary }]}>À L’ÉCRAN</Text>
+                            </View>
+                          ) : null}
+                        </HapticPressable>
+                        {/* Slide affichée avec une image : à la place du texte sur la TV (le timer reste). */}
+                        {on && s.image ? (
+                          <HapticPressable
+                            onPress={toggleImage}
+                            disabled={!!busy}
+                            accessibilityRole="switch"
+                            accessibilityState={{ checked: imageOn }}
+                            accessibilityLabel="Image du bloc sur la TV"
+                            style={[
+                              styles.imageRow,
+                              imageOn
+                                ? { backgroundColor: tint(c.accent, 0.85, c.surface), borderColor: c.accent }
+                                : { backgroundColor: c.raised, borderColor: c.border },
+                            ]}>
+                            <Image
+                              source={{ uri: tvImageUrl(s.image) }}
+                              style={[styles.imageThumb, { backgroundColor: c.primary }]}
+                              resizeMode="contain"
+                              accessibilityIgnoresInvertColors
+                            />
+                            <View style={styles.flex}>
+                              <Text style={[styles.slideTitle, { color: c.text }]} numberOfLines={1}>
+                                Image
+                              </Text>
+                              <Text style={[styles.slideSub, { color: c.muted }]} numberOfLines={2}>
+                                {imageOn ? 'À la place du texte' : 'La TV montre le texte'}
+                              </Text>
+                            </View>
+                            {busy === 'image' ? (
+                              <ActivityIndicator color={c.link} />
+                            ) : (
+                              <View
+                                style={[
+                                  styles.imageToggle,
+                                  imageOn
+                                    ? { backgroundColor: c.primary, borderColor: c.primary }
+                                    : { backgroundColor: c.surface, borderColor: c.border },
+                                ]}>
+                                <AppIcon icon={imageOn ? Eye : EyeOff} size={14} color={imageOn ? c.accent : c.muted} />
+                                <Text style={[styles.chipText, { color: imageOn ? c.onPrimary : c.text }]}>
+                                  {imageOn ? 'Affichée' : 'Afficher'}
+                                </Text>
+                              </View>
+                            )}
+                          </HapticPressable>
                         ) : null}
-                      </HapticPressable>
+                      </View>
                     );
                   })}
                   <HapticPressable
@@ -1121,6 +1190,27 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   slideBar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: Spacing.XS },
+  slideGroup: { gap: 6 },
+  imageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.S,
+    marginLeft: Spacing.M,
+    borderWidth: 1,
+    borderRadius: BorderRadius.M,
+    padding: Spacing.XS,
+    paddingRight: Spacing.S,
+  },
+  imageThumb: { width: 64, height: 36, borderRadius: 6 },
+  imageToggle: {
+    height: 30,
+    borderRadius: BorderRadius.FULL,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.S,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   slideTitle: { fontFamily: font.semibold, fontSize: FontSize.S, fontWeight: FontWeight.SEMI_BOLD },
   slideSub: { fontFamily: font.regular, fontSize: FontSize.XS },
   pill: { borderRadius: BorderRadius.FULL, paddingHorizontal: Spacing.XS, paddingVertical: 3 },

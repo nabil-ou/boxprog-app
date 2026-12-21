@@ -15,6 +15,7 @@ const MIGRATION = 'Écran TV pas encore activé sur la box (migration 2027011709
 const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
 const MIGRATION_PANELS = 'Panneaux Inscrits et Leaderboard pas encore activés sur le serveur (migration 20270125090000_tv_home_panels.sql).';
 const MIGRATION_WHITEBOARD = 'Tableau pas encore activé sur le serveur (migration 20270127090000_tv_whiteboard.sql).';
+const MIGRATION_IMAGE = 'Images TV pas encore activées sur le serveur (migration 20270128090000_tv_block_image.sql).';
 const MIGRATION_THEME = 'Apparence de la TV pas encore activée sur le serveur (migration 20270118090000_tv_theme.sql).';
 const MIGRATION_SLIDE_TIMER = 'Timer classique pas encore activé sur le serveur (migration 20270124090000_tv_slide_timer.sql).';
 
@@ -67,6 +68,11 @@ export interface TvBlock {
   beginner: string;
   tip: string;
   score_type: ScoreType;
+  /**
+   * Image du bloc pour la TV (ajoutée dans l'éditeur de blocs du site) : chemin dans le bucket public tv-images.
+   * Seulement pour la télécommande : l'app ne la montre jamais aux adhérents. Absente sans la migration tv_block_image.
+   */
+  tv_image?: string | null;
 }
 
 export interface TvPerson {
@@ -115,6 +121,8 @@ export interface TvPaired {
   hidden?: string[];
   /** Tableau blanc ; absent tant que la migration n'est pas appliquée. */
   whiteboard?: TvWhiteboard;
+  /** Image du bloc affiché allumée sur la TV (à la place de son texte) ; absent sans la migration tv_block_image. */
+  show_image?: boolean;
 }
 
 export interface TvPanels {
@@ -161,6 +169,16 @@ export async function setPanels(screenId: string, panels: Partial<TvPanels>): Pr
     p_screen: screenId, p_roster: panels.roster ?? null, p_board: panels.board ?? null,
   });
   if (error) throw tvError(error, MIGRATION_PANELS);
+  return data as TvPaired;
+}
+
+/** Adresse publique de l'image TV d'un bloc (vignette de la télécommande). */
+export const tvImageUrl = (path: string) => supabase.storage.from('tv-images').getPublicUrl(path).data.publicUrl;
+
+/** Allume ou éteint l'image du bloc affiché sur la TV ; allumée, elle prend la place du texte (et du tableau). */
+export async function setImage(screenId: string, on: boolean): Promise<TvPaired> {
+  const { data, error } = await supabase.rpc('tv_image', { p_screen: screenId, p_on: on });
+  if (error) throw tvError(error, MIGRATION_IMAGE);
   return data as TvPaired;
 }
 
