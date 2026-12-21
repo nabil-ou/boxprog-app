@@ -66,6 +66,13 @@ export async function loadCoachingClients(boxId: string): Promise<CoachingClient
 export const byActivity = (a: CoachingClient, b: CoachingClient) =>
   (b.last_feedback_at || '').localeCompare(a.last_feedback_at || '') || memberName(a).localeCompare(memberName(b));
 
+/** Tous les membres de la box (staff uniquement), toutes adhésions confondues : filtrer sur status au besoin. */
+export async function loadBoxMembers(boxId: string): Promise<BoxMember[]> {
+  const { data, error } = await supabase.rpc('box_members', { p_box: boxId });
+  if (error) throw error;
+  return (data as BoxMember[] | null) ?? [];
+}
+
 export async function loadBoxMember(boxId: string, userId: string): Promise<BoxMember | null> {
   const { data, error } = await supabase.rpc('box_members', { p_box: boxId, p_user: userId });
   if (error) throw error;

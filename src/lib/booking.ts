@@ -185,6 +185,24 @@ export async function markAttendance(
   if (error) throw error;
 }
 
+/**
+ * Appel staff : inscrit un adhérent de la box au cours (du jour ou à venir), sans les règles de sa formule.
+ * Cours complet : il passe en liste d’attente. Migration 20270130090000_staff_book_member.sql.
+ */
+export async function staffBookMember(
+  slotId: string,
+  day: string,
+  userId: string,
+): Promise<'booked' | 'waitlist'> {
+  const { data, error } = await supabase.rpc('staff_book_member', {
+    p_slot: slotId,
+    p_day: day,
+    p_user: userId,
+  });
+  if (error) throw error;
+  return data === 'waitlist' ? 'waitlist' : 'booked';
+}
+
 /** Fait entrer un adhérent de la liste d’attente (booked + present) s’il reste une place. */
 export async function admitFromWaitlist(slotId: string, day: string, userId: string) {
   const { error } = await supabase.rpc('admit_from_waitlist', {

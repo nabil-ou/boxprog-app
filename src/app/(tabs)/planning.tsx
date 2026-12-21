@@ -94,6 +94,15 @@ export default function PlanningScreen() {
     void reload();
   }, [isStaff, reload]);
 
+  // Après un changement dans l'appel (absent, entrée, ajout) : les compteurs se mettent à jour sans recharger la liste.
+  const refresh = useCallback(async () => {
+    try {
+      setSessions(await loadSessions(box.id, day));
+    } catch {
+      // Compteurs à jour au prochain chargement.
+    }
+  }, [box.id, day]);
+
   useEffect(() => {
     if (type !== 'all' && !sessions.some((s) => s.type === type)) setType('all');
   }, [sessions, type]);
@@ -204,6 +213,7 @@ export default function PlanningScreen() {
           key={`${open.id}-${open.day}`}
           session={open}
           onClose={() => setSelected(null)}
+          onChanged={() => void refresh()}
           onTv={() => {
             // La fiche est une Modal : on la ferme avant d'ouvrir la télécommande, sinon elle resterait par-dessus.
             setSelected(null);

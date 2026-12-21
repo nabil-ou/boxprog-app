@@ -9,10 +9,12 @@ export function PrSearch({
   value,
   onChangeText,
   placeholder = 'Rechercher un mouvement',
+  autoFocus,
 }: {
   value: string;
   onChangeText: (v: string) => void;
   placeholder?: string;
+  autoFocus?: boolean;
 }) {
   const c = useBrand();
 
@@ -28,6 +30,7 @@ export function PrSearch({
         autoCorrect={false}
         autoCapitalize="none"
         clearButtonMode="while-editing"
+        autoFocus={autoFocus}
       />
     </View>
   );
