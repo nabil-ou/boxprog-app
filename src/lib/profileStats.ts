@@ -1,6 +1,6 @@
 import type { Session } from '@/lib/booking';
 import { monthRange, monthOptions, yearOptions } from '@/lib/bookingStats';
-import { addDays, addMonths, isoDow, monthTitle, parse, startOfMonth, todayIso } from '@/lib/dates';
+import { addDays, addMonths, mondayOf, monthTitle, parse, startOfMonth, todayIso } from '@/lib/dates';
 import type { PersonalRecord } from '@/lib/records';
 
 export type StatsKind = 'month' | 'year' | 'all';
@@ -12,9 +12,12 @@ export type StatsPeriod =
 
 export type MonthBucket = { key: string; label: string; count: number };
 
-/** Séances comptées : réservation confirmée (pas waitlist). */
+/**
+ * Séances réalisées : réservation confirmée ET marquée présente à l’appel.
+ * Même règle que le serveur (box_sessions_done) : un absent ou un cours sans appel ne compte pas.
+ */
 export function completedSessions(history: Session[]): Session[] {
-  return history.filter((s) => s.status === 'booked');
+  return history.filter((s) => s.status === 'booked' && s.attendance === 'present');
 }
 
 export function periodRange(period: StatsPeriod): { from: string; to: string } | null {
@@ -38,18 +41,62 @@ export function newPrCount(rows: PersonalRecord[], period: StatsPeriod): number 
   return rows.filter((r) => inPeriod(r.performed_on.slice(0, 10), period)).length;
 }
 
-/** Histogramme L→D (index 0 = lundi). */
-export function weekdayCounts(sessions: Session[]): number[] {
-  const counts = [0, 0, 0, 0, 0, 0, 0];
-  for (const s of sessions) {
-    counts[isoDow(s.day) - 1] += 1;
-  }
-  return counts;
-}
-
 export const WEEKDAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as const;
 
 const MONTH_SHORT = ['Jan.', 'Fév.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
+
+/** Une colonne de la grille de régularité : une semaine, lundi → dimanche. */
+export type HeatWeek = {
+  /** Lundi de la semaine (YYYY-MM-DD). */
+  monday: string;
+  /** 7 jours ; null = hors de la période affichée (case invisible). */
+  days: (string | null)[];
+  /** Libellé de mois si un 1er du mois tombe dans cette semaine (dans la période). */
+  label: string | null;
+};
+
+/** Jours couverts par la grille : la période, ou de la première séance à aujourd’hui pour « Tout ». */
+export function heatmapRange(
+  period: StatsPeriod,
+  since: string | null,
+  today = todayIso(),
+): { from: string; to: string } {
+  const range = periodRange(period);
+  if (range) return range;
+  const from = since && since < today ? since : startOfMonth(today);
+  return { from, to: today };
+}
+
+/** Semaines de la grille, du lundi de `from` au dimanche de `to`. En mode « Tout », janvier est libellé par l’année. */
+export function heatmapWeeks(from: string, to: string, yearLabels = false): HeatWeek[] {
+  const weeks: HeatWeek[] = [];
+  const last = mondayOf(to);
+  for (let monday = mondayOf(from); monday <= last; monday = addDays(monday, 7)) {
+    let label: string | null = null;
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const day = addDays(monday, i);
+      if (day < from || day > to) return null;
+      if (day.endsWith('-01')) {
+        const month = Number(day.slice(5, 7)) - 1;
+        label = yearLabels && month === 0 ? day.slice(0, 4) : MONTH_SHORT[month];
+      }
+      return day;
+    });
+    weeks.push({ monday, days, label });
+  }
+  return weeks;
+}
+
+/** Séances réalisées regroupées par jour. */
+export function sessionsByDay(history: Session[]): Map<string, Session[]> {
+  const map = new Map<string, Session[]>();
+  for (const s of completedSessions(history)) {
+    const list = map.get(s.day);
+    if (list) list.push(s);
+    else map.set(s.day, [s]);
+  }
+  return map;
+}
 
 /** 6 derniers mois calendaires jusqu’à aujourd’hui (du plus ancien au plus récent). */
 export function lastSixMonthBuckets(history: Session[], today = todayIso()): MonthBucket[] {

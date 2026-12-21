@@ -9,20 +9,22 @@ import { pageBottomInset } from '@/components/AppTabBar';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
-import { RegularityBars } from '@/components/profile/RegularityBars';
+import { RegularityHeatmap } from '@/components/profile/RegularityHeatmap';
 import { SessionsTrend } from '@/components/profile/SessionsTrend';
 import { loadMyBookingHistory, type Session } from '@/lib/booking';
 import { loadSessionStats } from '@/lib/bookingStats';
 import {
   canShiftPeriod,
+  completedSessions,
   currentPeriod,
+  heatmapRange,
   lastSixMonthBuckets,
   newPrCount,
   periodLabel,
   relativeSessionDay,
+  sessionsByDay,
   sessionsInPeriod,
   shiftPeriod,
-  weekdayCounts,
   type StatsKind,
   type StatsPeriod,
 } from '@/lib/profileStats';
@@ -82,9 +84,10 @@ export default function StatistiquesScreen() {
   );
   const sessionCount = periodSessions.length;
   const prCount = useMemo(() => newPrCount(prRows ?? [], period), [prRows, period]);
-  const regularity = useMemo(() => weekdayCounts(periodSessions), [periodSessions]);
+  const byDay = useMemo(() => sessionsByDay(history ?? []), [history]);
+  const heatRange = useMemo(() => heatmapRange(period, since), [period, since]);
   const trend = useMemo(() => lastSixMonthBuckets(history ?? []), [history]);
-  const lastSession = history?.find((s) => s.status === 'booked') ?? null;
+  const lastSession = useMemo(() => completedSessions(history ?? [])[0] ?? null, [history]);
 
   const canPrev = canShiftPeriod(period, -1, since);
   const canNext = canShiftPeriod(period, 1, since);
@@ -158,7 +161,15 @@ export default function StatistiquesScreen() {
               </View>
             </View>
 
-            <RegularityBars counts={regularity} />
+            <RegularityHeatmap
+              from={heatRange.from}
+              to={heatRange.to}
+              byDay={byDay}
+              calendar={period.kind === 'month'}
+              showMonths={period.kind !== 'month'}
+              yearLabels={period.kind === 'all'}
+              onOpenSession={setDetail}
+            />
             <SessionsTrend buckets={trend} />
 
             <HapticPressable
