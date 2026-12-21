@@ -16,7 +16,7 @@ import {
   sortMedia,
   uploadFeedbackMedia,
 } from '@/lib/feedbackMedia';
-import { decodeScore, encodeScore } from '@/lib/scoring';
+import { canCap, checkScore, decodeScore, encodeScore, parseScoreInput, scoreLabels } from '@/lib/scoring';
 import { errMsg, supabase } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font } from '@/lib/theme';
 import {
@@ -63,6 +63,7 @@ export function NoteForm({
   const [level, setLevel] = useState<Level>(boxLevel(box, mineScore?.level ?? initialLevel));
   const [a, setA] = useState('');
   const [b, setB] = useState('');
+  const [capped, setCapped] = useState(Boolean(mineScore?.capped) && canCap(block.score_type));
   const [isPrivate, setIsPrivate] = useState(Boolean(mineScore?.is_private));
   const [body, setBody] = useState(mineFeedback?.body || '');
   const [fb, setFb] = useState(mineFeedback);
@@ -78,9 +79,11 @@ export function NoteForm({
 
   useEffect(() => {
     if (!mineScore || !t) return;
-    const [x, y] = decodeScore(t, mineScore.value);
+    const cap = Boolean(mineScore.capped) && canCap(t);
+    const [x, y] = decodeScore(t, mineScore.value, cap);
+    setCapped(cap);
     setA(String(x));
-    setB(t === 'load' ? '' : String(y));
+    setB(scoreLabels(t, cap).length === 2 ? String(y) : '');
     setLevel(boxLevel({ elite_level: eliteLevel }, mineScore.level));
     setIsPrivate(Boolean(mineScore.is_private));
   }, [mineScore, t, eliteLevel]);
@@ -91,8 +94,13 @@ export function NoteForm({
     setRemoved(new Set());
   }, [mineFeedback]);
 
-  const labels =
-    t === 'rounds' ? ['Rounds', 'Reps en plus'] : t === 'time' ? ['Minutes', 'Secondes'] : t === 'load' ? ['Score (kg ou reps)'] : [];
+  const labels = scoreLabels(t, capped);
+  const toggleCap = (on: boolean) => {
+    setCapped(on);
+    setA('');
+    setB('');
+    setError(null);
+  };
 
   const hasExisting = Boolean(mineScore || fb);
   const buttonLabel = hasExisting ? 'Mettre à jour' : 'Enregistrer';
@@ -110,7 +118,16 @@ export function NoteForm({
 
     // Le score est facultatif : on peut n'envoyer qu'un retour. Vider le score déjà enregistré
     // le retire (et retire le résultat du leaderboard).
-    if (scored) scoreValue = encodeScore(t, +a || 0, +b || 0);
+    if (scored) {
+      const x = parseScoreInput(a);
+      const y = parseScoreInput(b);
+      const invalid = checkScore(t, x, y, capped);
+      if (invalid) {
+        setError(invalid);
+        return;
+      }
+      scoreValue = encodeScore(t, x, y, capped);
+    }
     const saveScore = scored && scoreValue > 0;
     const dropScore = scored && !scoreValue && Boolean(mineScore);
     const saveFeedback = withFeedback && Boolean(text);
@@ -146,7 +163,7 @@ export function NoteForm({
       const { error: scoreErr } = await supabase
         .from('scores')
         .upsert(
-          { block_id: block.id, user_id: uid, level, value: scoreValue, is_private: isPrivate },
+          { block_id: block.id, user_id: uid, level, value: scoreValue, capped: capped && canCap(t), is_private: isPrivate },
           { onConflict: 'block_id,user_id' },
         );
       if (scoreErr) {
@@ -160,6 +177,7 @@ export function NoteForm({
         user_id: uid,
         level,
         value: scoreValue,
+        capped: capped && canCap(t),
         is_private: isPrivate,
         membership: mineScore?.membership ?? null,
         bumps: mineScore?.bumps ?? [],
@@ -247,7 +265,7 @@ export function NoteForm({
         <>
           <View style={labels.length === 2 ? styles.grid : undefined}>
             <View style={styles.flex}>
-              <Field label={labels[0]} value={a} onChangeText={setA} keyboardType="number-pad" />
+              <Field label={labels[0]} value={a} onChangeText={setA} keyboardType={t === 'load' ? 'decimal-pad' : 'number-pad'} />
             </View>
             {labels[1] ? (
               <View style={styles.flex}>
@@ -259,6 +277,20 @@ export function NoteForm({
             <Text style={[styles.hint, { color: c.muted }]}>
               {mineScore ? 'Vide les cases pour retirer ton score.' : 'Facultatif : tu peux juste laisser un retour.'}
             </Text>
+          ) : null}
+          {canCap(t) ? (
+            <View style={styles.privateRow}>
+              <Text style={[styles.label, styles.flex, { color: c.secondary, fontFamily: font.medium }]}>
+                Time cap atteint : je saisis mes reps
+              </Text>
+              <Switch
+                accessibilityLabel="Time cap atteint"
+                value={capped}
+                onValueChange={toggleCap}
+                trackColor={{ false: c.border, true: c.accent }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
           ) : null}
           <Text style={[styles.eyebrow, { color: c.muted, fontFamily: font.medium }]}>Niveau</Text>
           <LevelChips value={level} onChange={setLevel} />

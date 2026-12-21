@@ -34,12 +34,12 @@ export function Leaderboard({
     const filtered = (rows || [])
       .filter((r) => !r.is_private && (sex === 'all' || r.membership?.sex === sex))
       .map((r) => ({ ...r, level: boxLevel({ elite_level: eliteLevel }, r.level) }));
-    const byScore = compareScores(scoreType);
+    const byScore = compareScores(scoreType, block.score_order);
     return filtered.sort((a, b) => {
       const byLevel = LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level];
       return byLevel || byScore(a, b);
     });
-  }, [rows, sex, scoreType, eliteLevel]);
+  }, [rows, sex, scoreType, block.score_order, eliteLevel]);
 
   const ranks = useMemo(() => {
     const map = new Map<string, number>();
@@ -52,12 +52,12 @@ export function Leaderboard({
   }, [list]);
 
   const privateRows = useMemo(() => {
-    const byScore = compareScores(scoreType);
+    const byScore = compareScores(scoreType, block.score_order);
     return (rows || [])
       .filter((r) => r.is_private && (sex === 'all' || r.membership?.sex === sex))
       .map((r) => ({ ...r, level: boxLevel({ elite_level: eliteLevel }, r.level) }))
       .sort((a, b) => (a.user_id === me ? -1 : b.user_id === me ? 1 : 0) || byScore(a, b));
-  }, [rows, sex, scoreType, eliteLevel, me]);
+  }, [rows, sex, scoreType, block.score_order, eliteLevel, me]);
   const onlyMine = privateRows.every((r) => r.user_id === me);
 
   const renderRow = (r: ScoreRow, i: number, rank: number | null) => {
@@ -110,7 +110,7 @@ export function Leaderboard({
               styles.value,
               { color: c.text, fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
             ]}>
-            {showScore(scoreType, r.value)}
+            {showScore(scoreType, r.value, r.capped)}
           </Text>
         </HapticPressable>
         {rank === null ? (

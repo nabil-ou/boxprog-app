@@ -1,7 +1,6 @@
-import { pad } from '@/lib/dates';
 import { mixBlockSeconds } from '@/lib/chrono/defaults';
 import type { MixBlock } from '@/lib/chrono/types';
-import { singleLevelKind, type Block, type Level, type ScoreType, type TimerFormat } from '@/lib/types';
+import { singleLevelKind, type Block, type Level, type TimerFormat } from '@/lib/types';
 
 const FORMATS: Record<TimerFormat, string> = {
   '': 'Sans timer',
@@ -12,32 +11,7 @@ const FORMATS: Record<TimerFormat, string> = {
   custom: 'Chrono personnalisé',
 };
 
-export const fmtClock = (s: number) => {
-  s = Math.max(0, Math.round(s));
-  return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
-};
-
-/** Encodage : rounds = r*100+reps · time = secondes · load = valeur brute. */
-export function encodeScore(type: ScoreType, a: number, b: number): number {
-  if (type === 'rounds') return a * 100 + Math.min(99, b);
-  if (type === 'time') return a * 60 + Math.min(59, b);
-  return a;
-}
-
-export function decodeScore(type: ScoreType, v: number): [number, number] {
-  if (type === 'rounds') return [Math.floor(v / 100), v % 100];
-  if (type === 'time') return [Math.floor(v / 60), v % 60];
-  return [v, 0];
-}
-
-export function showScore(type: ScoreType, v: number): string {
-  if (type === 'time') return fmtClock(v);
-  if (type === 'rounds') return Math.floor(v / 100) + ' + ' + (v % 100);
-  return String(v);
-}
-
-export const compareScores = (type: ScoreType) => (x: { value: number }, y: { value: number }) =>
-  type === 'time' ? x.value - y.value : y.value - x.value;
+export * from './scoreFormat';
 
 /** Elite → elite, Inter → scaled, Scaled → beginner, RX → rx. Un niveau vide retombe sur RX.
  *  Warm-up, Mobilité, Force et Cool down n'ont qu'un texte, le même pour tous les niveaux. */

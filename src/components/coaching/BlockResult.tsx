@@ -31,7 +31,7 @@ export function BlockResult({
   const media = sortMedia(feedback?.media);
   const shownScore =
     score && scoreType
-      ? `${showScore(scoreType, score.value)} · ${score.level}${score.is_private ? ' · privé' : ''}`
+      ? `${showScore(scoreType, score.value, score.capped)} · ${score.level}${score.is_private ? ' · privé' : ''}`
       : null;
   if (!feedback && !shownScore) return null;
 

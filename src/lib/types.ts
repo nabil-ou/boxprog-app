@@ -1,5 +1,6 @@
 import type { MixBlock } from '@/lib/chrono/types';
 import type { BookingRules } from '@/lib/boxRules';
+import type { ScoreOrder, ScoreType } from './scoreFormat';
 
 export type Role = 'owner' | 'admin' | 'coach' | 'member';
 export type MemberStatus = 'active' | 'pending' | 'blocked';
@@ -11,7 +12,7 @@ export interface TimerPhase {
   seconds: number;
   label?: string;
 }
-export type ScoreType = '' | 'rounds' | 'time' | 'load';
+export type { ScoreOrder, ScoreType };
 /** Type par défaut ou type personnalisé de la box. */
 export type BlockKind = string;
 export type PublishMode = 'now' | 'eve' | 'sunday';
@@ -112,6 +113,8 @@ export interface Block {
   beginner: string;
   tip: string;
   score_type: ScoreType;
+  /** Sens du classement d'une durée (desc : la plus longue gagne). Absent tant que la migration n'est pas appliquée. */
+  score_order?: ScoreOrder;
   premium: boolean;
   feedback?: boolean | null;
   /** Médias de la médiathèque (vidéos d'exercices), dans l'ordre du coach. Absent avant la migration. */
@@ -165,6 +168,8 @@ export interface ScoreRow {
   user_id: string;
   level: Level;
   value: number;
+  /** Chrono arrêté par le time cap : value est alors le nombre de reps. Absent tant que la migration n'est pas appliquée. */
+  capped?: boolean;
   /** Hors classement : seuls l'adhérent et l'équipe de la box le voient. */
   is_private: boolean;
   membership: { display_name: string; sex: 'F' | 'H' | null } | null;

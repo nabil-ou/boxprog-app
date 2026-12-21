@@ -55,6 +55,7 @@
     "typescript": "~5.9.2"
   },
   "scripts": {
+    "test": "node --experimental-strip-types --test scripts/scoreFormat.test.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

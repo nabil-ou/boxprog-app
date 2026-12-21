@@ -9,7 +9,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 
 import { errMsg, supabase } from '@/lib/supabase';
 import type { MixBlock } from '@/lib/chrono/types';
-import type { KindColors, Level, ScoreType, TimerFormat } from '@/lib/types';
+import type { KindColors, Level, ScoreOrder, ScoreType, TimerFormat } from '@/lib/types';
 
 const MIGRATION = 'Écran TV pas encore activé sur la box (migration 20270117090000_tv_screens.sql).';
 const MIGRATION_CUSTOM = 'Chrono perso pas encore activé sur le serveur (migration 20270122090000_tv_custom_timer.sql).';
@@ -112,7 +112,13 @@ export interface TvPaired {
   blocks: TvBlock[];
   view: string | null;
   timer: TvTimer;
-  leaderboard: { block_id: string; score_type: ScoreType; rows: { level: Level; name: string; value: number }[] } | null;
+  leaderboard: {
+    block_id: string;
+    score_type: ScoreType;
+    /** Sens du classement d'une durée ; absent avant la migration. */
+    score_order?: ScoreOrder;
+    rows: { level: Level; name: string; value: number; capped?: boolean }[];
+  } | null;
   /**
    * Panneaux Inscrits et Leaderboard affichés, pour toutes les slides : les inscrits ne sont qu'à l'accueil, le leaderboard
    * aussi sur la slide de son bloc. Absent tant que la migration n'est pas appliquée.
