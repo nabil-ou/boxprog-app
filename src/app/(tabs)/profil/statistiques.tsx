@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/AppIcon';
 import { pageBottomInset } from '@/components/AppTabBar';
+import { membersOnly } from '@/components/MembersOnly';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { HapticPressable } from '@/components/HapticPressable';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
@@ -39,7 +40,7 @@ const KINDS: { value: StatsKind; label: string }[] = [
   { value: 'all', label: 'Tout' },
 ];
 
-export default function StatistiquesScreen() {
+function StatistiquesScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -315,3 +316,5 @@ const styles = StyleSheet.create({
     marginTop: Spacing.M,
   },
 });
+
+export default membersOnly(StatistiquesScreen);

@@ -80,8 +80,8 @@ export async function loadBoxMember(boxId: string, userId: string): Promise<BoxM
 }
 
 /**
- * Personne suivie en coaching perso : un adhérent, ou un client hors box (fiche coaching_externals, sans compte
- * ni accès à l'app). Pour un client hors box, user_id est l'id de sa fiche, qui est aussi le member_id de sa piste.
+ * Personne suivie en coaching perso : un adhérent, ou un client hors box (fiche coaching_externals, sans adhésion).
+ * Pour un client hors box, user_id est l'id de sa fiche, qui est aussi le member_id de sa piste.
  */
 export interface Coachee {
   user_id: string;
@@ -90,6 +90,8 @@ export interface Coachee {
   default_level: Level;
   sex: 'F' | 'H' | null;
   external: boolean;
+  /** Compte qui saisit scores et retours : l'adhérent, ou le compte relié au client hors box (null : sans app). */
+  account_id: string | null;
 }
 
 const LEVELS: Level[] = ['Elite', 'RX', 'Inter', 'Scaled'];
@@ -100,14 +102,7 @@ const asLevel = (l: string | null): Level => (LEVELS.includes(l as Level) ? (l a
 export async function loadCoachee(boxId: string, userId: string): Promise<Coachee | null> {
   const [member, ext] = await Promise.all([
     loadBoxMember(boxId, userId),
-    // Sans la migration des clients hors box, la table n'existe pas : seuls les adhérents se suivent.
-    supabase
-      .from('coaching_externals')
-      .select('id, first_name, last_name, sex, default_level')
-      .eq('box_id', boxId)
-      .eq('id', userId)
-      .maybeSingle()
-      .then(({ data, error }) => (error ? null : data)),
+    loadExternal(boxId, userId),
   ]);
   if (member) {
     return {
@@ -117,6 +112,7 @@ export async function loadCoachee(boxId: string, userId: string): Promise<Coache
       default_level: member.default_level,
       sex: member.sex,
       external: false,
+      account_id: member.user_id,
     };
   }
   if (!ext) return null;
@@ -127,7 +123,23 @@ export async function loadCoachee(boxId: string, userId: string): Promise<Coache
     default_level: asLevel(ext.default_level as string | null),
     sex: (ext.sex as 'F' | 'H' | null) ?? null,
     external: true,
+    account_id: (ext.user_id as string | null | undefined) ?? null,
   };
+}
+
+const EXTERNAL_COLUMNS = 'id, first_name, last_name, sex, default_level';
+
+/**
+ * Fiche du client hors box, avec son compte relié pour l'app. Sans la migration des clients hors box, la table
+ * n'existe pas ; sans celle de l'accès à l'app, la colonne user_id non plus.
+ */
+async function loadExternal(boxId: string, id: string): Promise<Record<string, unknown> | null> {
+  const full = await supabase.from('coaching_externals').select(`${EXTERNAL_COLUMNS}, user_id`)
+    .eq('box_id', boxId).eq('id', id).maybeSingle();
+  if (!full.error) return full.data;
+  const old = await supabase.from('coaching_externals').select(EXTERNAL_COLUMNS)
+    .eq('box_id', boxId).eq('id', id).maybeSingle();
+  return old.error ? null : old.data;
 }
 
 /** Programmation perso de l'adhérent, si l'utilisateur y a accès. */

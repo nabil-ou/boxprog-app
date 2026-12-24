@@ -29,7 +29,7 @@ import {
   type ScoreRow,
 } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
-import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useActiveBox, useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 
 async function reloadFeedback(id: string): Promise<Feedback | null> {
   const { data } = await supabase.from('feedbacks').select(FEEDBACK_COLUMNS).eq('id', id).maybeSingle();
@@ -56,6 +56,8 @@ export function NoteForm({
 }) {
   const c = useBrand();
   const box = useActiveBox();
+  // Client coaché hors box : ses scores ne vont dans aucun classement, seul son coach les voit.
+  const coaching = useIsCoachingClient();
   const eliteLevel = box.elite_level;
   const { session } = useAuth();
   const scored = Boolean(block.score_type);
@@ -294,7 +296,7 @@ export function NoteForm({
           ) : null}
           <Text style={[styles.eyebrow, { color: c.muted, fontFamily: font.medium }]}>Niveau</Text>
           <LevelChips value={level} onChange={setLevel} />
-          <View style={styles.privateRow}>
+          {coaching ? null : <View style={styles.privateRow}>
             <Text style={[styles.label, styles.flex, { color: c.secondary, fontFamily: font.medium }]}>
               Garder mon score privé
             </Text>
@@ -305,7 +307,7 @@ export function NoteForm({
               trackColor={{ false: c.border, true: c.accent }}
               thumbColor="#FFFFFF"
             />
-          </View>
+          </View>}
         </>
       ) : null}
 

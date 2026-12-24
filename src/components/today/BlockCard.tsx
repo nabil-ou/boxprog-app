@@ -466,7 +466,7 @@ export function BlockCard({
                 {noteLabel}
               </Text>
             </HapticPressable>
-            {scored ? (
+            {scored && onScores ? (
               <HapticPressable
                 onPress={onScores}
                 style={({ pressed }) => [

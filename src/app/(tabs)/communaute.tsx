@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tabBarInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { AppIcon } from '@/components/AppIcon';
+import { membersOnly } from '@/components/MembersOnly';
 import { BookingRanking } from '@/components/community/BookingRanking';
 import { MyRankCard } from '@/components/community/MyRankCard';
 import { RankPodium } from '@/components/community/RankPodium';
@@ -34,7 +35,7 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'all', label: 'Depuis toujours' },
 ];
 
-export default function CommunityScreen() {
+function CommunityScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const t = textStyles(c);
@@ -219,3 +220,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+export default membersOnly(CommunityScreen);

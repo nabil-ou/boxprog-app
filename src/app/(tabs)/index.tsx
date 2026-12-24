@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tabBarInset } from '@/components/AppTabBar';
+import { membersOnly } from '@/components/MembersOnly';
 import { FeaturedSection } from '@/components/home/FeaturedSection';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { ReservationsSection } from '@/components/home/ReservationsSection';
@@ -12,7 +13,7 @@ import { Spacing } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useBrand } from '@/providers/BoxProvider';
 
-export default function HomeScreen() {
+function HomeScreen() {
   const { session } = useAuth();
   const c = useBrand();
   const insets = useSafeAreaInsets();
@@ -75,3 +76,5 @@ const styles = StyleSheet.create({
     gap: Spacing.XL,
   },
 });
+
+export default membersOnly(HomeScreen);

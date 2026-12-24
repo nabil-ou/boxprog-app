@@ -78,8 +78,8 @@ export default function CoachingClientScreen() {
       const [m, t] = await Promise.all([loadCoachee(box.id, userId), loadPersonalTrack(box.id, userId)]);
       setMember(m);
       setTrack(t);
-      // Secondaire : sans lui, la fiche reste utilisable. Un client hors box ne laisse pas de retour.
-      if (m && !m.external) loadLastFeedback(box.id, userId).then(setLast, () => setLast(null));
+      // Secondaire : sans lui, la fiche reste utilisable. Un client hors box sans l'app ne laisse pas de retour.
+      if (m?.account_id) loadLastFeedback(box.id, m.account_id).then(setLast, () => setLast(null));
     } catch (e) {
       setError(errMsg(e));
       setMember(null);
@@ -281,7 +281,7 @@ function TrackDay({
         const ids = days.flatMap((d) => d.blocks.map((b) => b.id));
         const [n, r] = await Promise.all([
           loadBlockNotes(track.id, ids),
-          member.external ? new Map<string, Result>() : loadBlockResults(member.user_id, ids),
+          member.account_id ? loadBlockResults(member.account_id, ids) : new Map<string, Result>(),
         ]);
         if (!live) return;
         setNotes(n);
@@ -296,7 +296,7 @@ function TrackDay({
     return () => {
       live = false;
     };
-  }, [box.id, track.id, member.user_id, member.external, monday]);
+  }, [box.id, track.id, member.account_id, monday]);
 
   const current = useMemo(() => week?.find((d) => d.day === day) ?? null, [week, day]);
   const blocks = current?.blocks ?? [];

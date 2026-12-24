@@ -3,6 +3,7 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { FormError } from '@/components/FormError';
+import { membersOnly } from '@/components/MembersOnly';
 import { SettingsItem, SettingsPage, SettingsSection } from '@/components/settings/SettingsList';
 import { loadAthlete } from '@/lib/athlete';
 import { mySharing, updateMyMembership, type Sharing } from '@/lib/membership';
@@ -13,7 +14,7 @@ import { useActiveBox, useBox, useBrand } from '@/providers/BoxProvider';
 
 const COLUMNS = { photo: 'share_photo', records: 'share_records', collection: 'share_collection' } as const;
 
-export default function VisibilityScreen() {
+function VisibilityScreen() {
   const { session } = useAuth();
   const { reload } = useBox();
   const box = useActiveBox();
@@ -120,3 +121,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.XS,
   },
 });
+
+export default membersOnly(VisibilityScreen);

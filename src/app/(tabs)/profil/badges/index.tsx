@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { membersOnly } from '@/components/MembersOnly';
 import { PrimaryHeader } from '@/components/PrimaryHeader';
 import { BadgeThumb } from '@/components/profile/BadgeThumb';
 import { ProgressBar } from '@/components/profile/ProgressBar';
@@ -11,7 +12,7 @@ import type { BadgeFilter } from '@/lib/badges';
 import { BorderRadius, FontSize, Spacing, font, softShadow } from '@/lib/theme';
 import { useBrand } from '@/providers/BoxProvider';
 
-export default function BadgesCollectionScreen() {
+function BadgesCollectionScreen() {
   const c = useBrand();
   const insets = useSafeAreaInsets();
   const { unlocked, locked, total, list, loading } = useBadges();
@@ -148,3 +149,5 @@ const styles = StyleSheet.create({
     marginTop: Spacing.S,
   },
 });
+
+export default membersOnly(BadgesCollectionScreen);

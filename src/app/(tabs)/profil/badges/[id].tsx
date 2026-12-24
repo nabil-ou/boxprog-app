@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { membersOnly } from '@/components/MembersOnly';
 import { TrophyDetail } from '@/components/profile/TrophyDetail';
 import { useBadges } from '@/hooks/useBadges';
 import { badgePrMovementId } from '@/lib/badges';
 import { usePersonalRecords } from '@/providers/RecordsProvider';
 
-export default function BadgeDetailScreen() {
+function BadgeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { rows } = usePersonalRecords();
   const { get, isObjective, setObjective } = useBadges();
@@ -22,3 +23,5 @@ export default function BadgeDetailScreen() {
     />
   );
 }
+
+export default membersOnly(BadgeDetailScreen);

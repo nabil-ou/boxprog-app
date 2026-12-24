@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, TextInput } from 'react-native';
 
 import { FormError } from '@/components/FormError';
+import { membersOnly } from '@/components/MembersOnly';
 import { SettingsItem, SettingsPage, SettingsSection } from '@/components/settings/SettingsList';
 import { leaveBox, updateMyMembership, type MembershipPatch } from '@/lib/membership';
 import { errMsg } from '@/lib/supabase';
@@ -19,7 +20,7 @@ const SEXES: { value: Sex; label: string }[] = [
   { value: '', label: 'Non précisé' },
 ];
 
-export default function PersonalInfoScreen() {
+function PersonalInfoScreen() {
   const { session } = useAuth();
   const { reload } = useBox();
   const box = useActiveBox();
@@ -163,3 +164,5 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
 });
+
+export default membersOnly(PersonalInfoScreen);

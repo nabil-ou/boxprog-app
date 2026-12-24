@@ -43,6 +43,11 @@ export interface BoxPublic {
   timezone: string;
   my_role: Role | null;
   my_status: MemberStatus | null;
+  /**
+   * Client coaché hors box relié au compte, accès ouvert : id de sa fiche, qui est aussi le member_id de sa piste.
+   * Il n'a pas d'adhésion (my_role et my_status nuls). Absent tant que la migration n'est pas appliquée.
+   */
+  my_coaching?: string | null;
   my_display_name: string | null;
   my_sex: 'F' | 'H' | null;
   my_level: Level | null;

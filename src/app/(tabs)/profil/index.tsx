@@ -34,12 +34,14 @@ import {
 } from '@/lib/avatar';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, softShadow } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
-import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useActiveBox, useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 
 export default function ProfileScreen() {
   const { session } = useAuth();
   const box = useActiveBox();
   const c = useBrand();
+  // Client coaché hors box : ni séances réservées, ni badges de présence, ni statistiques.
+  const coaching = useIsCoachingClient();
   const insets = useSafeAreaInsets();
   // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
   const tvBar = useTvBarSpace();
@@ -230,16 +232,22 @@ export default function ProfileScreen() {
                 icon={Trophy}
                 onPress={() => router.push('/(tabs)/records')}
               />
-              <ProfileShortcut
-                label="Statistiques"
-                icon={ChartNoAxesColumn}
-                onPress={() => router.push('/(tabs)/profil/statistiques')}
-              />
+              {coaching ? null : (
+                <ProfileShortcut
+                  label="Statistiques"
+                  icon={ChartNoAxesColumn}
+                  onPress={() => router.push('/(tabs)/profil/statistiques')}
+                />
+              )}
             </View>
 
-            <SessionStatsCard boxId={box.id} />
-            <BadgesPreview />
-            <ObjectivesSection />
+            {coaching ? null : (
+              <>
+                <SessionStatsCard boxId={box.id} />
+                <BadgesPreview />
+                <ObjectivesSection />
+              </>
+            )}
           </>
         ) : null}
       </ScrollView>
