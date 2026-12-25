@@ -15,7 +15,7 @@ import { readStoredTrackId, storeTrackId, useTracks } from '@/hooks/useTracks';
 import { useWeek } from '@/hooks/useWeek';
 import { mondayOf, todayIso } from '@/lib/dates';
 import { Spacing, textStyles } from '@/lib/theme';
-import { boxLevel, coachingEnded, feedbackOn, type Block, type Track } from '@/lib/types';
+import { boxLevel, coachingRunning, feedbackOn, type Block, type Track } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useActiveBox, useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 import { useChronoConfig } from '@/providers/ChronoProvider';
@@ -25,11 +25,15 @@ function resolveTrack(tracks: Track[] | null, selectedId: string | null, boxId: 
   if (!tracks?.length) return null;
   const chosen = selectedId ? tracks.find((t) => t.id === selectedId) : undefined;
   if (chosen) return chosen;
-  // Coaching terminé : sa piste reste dans le sélecteur (historique) mais n'est plus choisie d'office.
-  const personal = tracks.find((t) => t.member_id && !coachingEnded(t, todayIso()));
+  // Coaching en cours : le WOD s'ouvre sur la programmation perso. En pause, pas encore commencé ou terminé : sur
+  // celle de la box, et la piste perso reste dans le sélecteur (historique, séances déjà publiées).
+  const today = todayIso();
+  const personal = tracks.find((t) => coachingRunning(t, today));
   if (personal) return personal;
+  // Le dernier choix ne rouvre qu'une programmation de la box : une piste perso choisie un jour ne revient pas
+  // d'office pendant une pause ou après la fin.
   const stored = readStoredTrackId(boxId);
-  return tracks.find((t) => t.id === stored) ?? tracks.find((t) => t.is_default) ?? tracks[0];
+  return tracks.find((t) => t.id === stored && !t.member_id) ?? tracks.find((t) => t.is_default) ?? tracks[0];
 }
 
 export default function WodScreen() {
