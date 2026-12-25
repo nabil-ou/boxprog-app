@@ -74,7 +74,8 @@ export interface Track {
   cycle_mode?: CycleMode;
   /** false : simple type de cours du planning, sans programmation (absent avant la migration course_types). */
   programmed?: boolean;
-  /** Coaching perso : fin prévue et fin à la main (absents avant la migration coaching_lifecycle). */
+  /** Coaching perso : début, fin prévue, pause et fin à la main (absents avant la migration coaching_lifecycle). */
+  coaching_start?: string | null;
   coaching_ends_on?: string | null;
   coaching_paused_on?: string | null;
   coaching_resume_on?: string | null;
@@ -90,6 +91,19 @@ export function coachingEnded(t: Track, today: string): boolean {
   if (t.coaching_ended_at) return true;
   const openPause = !!t.coaching_paused_on && !t.coaching_resume_on && t.coaching_paused_on <= today;
   return !!t.coaching_ends_on && !openPause && t.coaching_ends_on < today;
+}
+
+/**
+ * Coaching perso en cours aujourd'hui : commencé, ni en pause ni terminé (mêmes règles que coaching_status en base).
+ * Le WOD ne s'ouvre d'office sur la programmation perso que dans ce cas ; en pause, avant le début ou après la fin,
+ * il s'ouvre sur la programmation de la box et la piste perso reste dans le sélecteur.
+ */
+export function coachingRunning(t: Track, today: string): boolean {
+  if (!t.member_id || coachingEnded(t, today)) return false;
+  const paused = !!t.coaching_paused_on && t.coaching_paused_on <= today
+    && (!t.coaching_resume_on || t.coaching_resume_on > today);
+  const upcoming = !!t.coaching_start && t.coaching_start > today;
+  return !paused && !upcoming;
 }
 
 export interface WorkoutDay {
