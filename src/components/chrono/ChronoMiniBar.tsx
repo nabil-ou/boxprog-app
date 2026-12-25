@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_ICON_STROKE } from '@/components/AppIcon';
-import { TAB_BAR_WIDTH, tabBarInset, useTabBarVisible } from '@/components/AppTabBar';
+import { tabBarInset, useTabBarVisible, useTabBarWidth } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
 import { SegmentColon, SegmentDisplay } from '@/components/chrono/SevenSegment';
 import { LED, clockValue, hasRounds, phaseColor, roundValue } from '@/lib/chrono/display';
@@ -21,6 +21,7 @@ export function ChronoMiniBar() {
   const { minimized, setMinimized, togglePause, reset } = useChronoRun();
   const snap = useChronoSnap();
   const tabBarVisible = useTabBarVisible();
+  const width = useTabBarWidth();
   const insets = useSafeAreaInsets();
 
   if (!minimized || snap.phase === 'idle') return null;
@@ -47,7 +48,7 @@ export function ChronoMiniBar() {
 
   return (
     <View pointerEvents="box-none" style={[styles.frame, { bottom }]}>
-      <View style={styles.bar}>
+      <View style={[styles.bar, { width }]}>
         <HapticPressable
           accessibilityRole="button"
           accessibilityLabel={`Chrono ${clock}. Ouvrir en plein écran`}
@@ -92,7 +93,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bar: {
-    width: TAB_BAR_WIDTH,
     height: BAR_HEIGHT,
     borderRadius: BAR_HEIGHT / 2,
     backgroundColor: LED.bg,

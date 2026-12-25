@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormError } from '@/components/FormError';
+import { membersOnly } from '@/components/MembersOnly';
 import { SettingsItem, SettingsPage, SettingsSection } from '@/components/settings/SettingsList';
 import { addDays, mediumDate } from '@/lib/dates';
 import {
@@ -17,7 +18,7 @@ import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 const PERIOD: Record<string, string> = { week: 'cette semaine', month: 'ce mois-ci', total: 'au total' };
 
 /** Profil › Mon abonnement : la formule, les demandes de pause et de résiliation, selon les règles de la box. */
-export default function SubscriptionScreen() {
+function SubscriptionScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const [sub, setSub] = useState<MySubscription | null>(null);
@@ -213,3 +214,5 @@ const styles = StyleSheet.create({
   loading: { marginTop: Spacing.XL },
   actions: { gap: Spacing.S },
 });
+
+export default membersOnly(SubscriptionScreen);

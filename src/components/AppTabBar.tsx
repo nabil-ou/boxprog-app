@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { AppIcon } from '@/components/AppIcon';
 import { PressableScale } from '@/components/PressableScale';
 import { Spacing } from '@/lib/theme';
-import { useBrand } from '@/providers/BoxProvider';
+import { useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 
 const PILL_HEIGHT = 56;
 /** Dépassement du disque Chrono au-dessus de la pastille. */
@@ -62,14 +62,25 @@ const TABS: { name: string; label: string; icon: LucideIcon; center?: boolean }[
   { name: 'profil', label: 'Profil', icon: User },
 ];
 
-/** Largeur de la pastille, pour aligner d’autres barres flottantes dessus. */
-export const TAB_BAR_WIDTH =
-  TABS.reduce((w, tab) => w + (tab.center ? CHRONO_RING : ITEM_WIDTH), 0) +
-  (TABS.length - 1) * ITEM_GAP +
+/** Client coaché hors box : sa programmation, le chrono et son profil. */
+const COACHING_TABS = TABS.filter((tab) => ['wod', 'chrono', 'profil'].includes(tab.name));
+
+const barWidth = (tabs: typeof TABS) =>
+  tabs.reduce((w, tab) => w + (tab.center ? CHRONO_RING : ITEM_WIDTH), 0) +
+  (tabs.length - 1) * ITEM_GAP +
   Spacing.S * 2;
+
+/** Largeur de la pastille, pour aligner d’autres barres flottantes dessus. */
+export const TAB_BAR_WIDTH = barWidth(TABS);
+
+/** Largeur de la pastille affichée (plus courte pour le client coaché hors box). */
+export function useTabBarWidth() {
+  return useIsCoachingClient() ? barWidth(COACHING_TABS) : TAB_BAR_WIDTH;
+}
 
 export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
   const c = useBrand();
+  const tabs = useIsCoachingClient() ? COACHING_TABS : TABS;
   const focusedName = state.routes[state.index]?.name;
   const visible = useTabBarVisible();
   const bottom = dockBottom(insets.bottom);
@@ -93,7 +104,7 @@ export function AppTabBar({ state, navigation, insets }: BottomTabBarProps) {
           style={[styles.pill, { backgroundColor: c.surface, borderColor: c.border }]}
         />
         <View pointerEvents="box-none" style={styles.row}>
-          {TABS.map((tab) => {
+          {tabs.map((tab) => {
             const route = state.routes.find((r) => r.name === tab.name);
             if (!route) return null;
             const focused = focusedName === tab.name;

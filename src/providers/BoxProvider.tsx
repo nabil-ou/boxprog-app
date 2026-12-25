@@ -10,9 +10,11 @@ import { useTheme } from '@/providers/ThemeProvider';
 /**
  * Où en est l'utilisateur avec la box de l'app :
  * join = connecté mais pas encore membre ; unavailable = box introuvable, suspendue ou impayée ;
- * error = box_public n'a pas répondu.
+ * error = box_public n'a pas répondu ; coaching = client coaché hors box, sans adhésion : il ne voit que sa
+ * programmation perso (WOD, chrono, profil), la base lui refuse tout le reste.
  */
-export type Access = 'loading' | 'signedOut' | 'join' | 'pending' | 'blocked' | 'unavailable' | 'error' | 'active';
+export type Access =
+  | 'loading' | 'signedOut' | 'join' | 'pending' | 'blocked' | 'unavailable' | 'error' | 'active' | 'coaching';
 
 interface BoxState {
   box: BoxPublic | null;
@@ -29,7 +31,12 @@ export function useBox() {
   return ctx;
 }
 
-/** Box chargée : à utiliser dans les écrans réservés aux membres actifs. */
+/** Client coaché hors box : app réduite à sa programmation perso. */
+export function useIsCoachingClient() {
+  return useBox().access === 'coaching';
+}
+
+/** Box chargée : à utiliser dans les écrans réservés aux membres actifs (et au client coaché hors box). */
 export function useActiveBox(): BoxPublic {
   const { box } = useBox();
   if (!box) throw new Error('useActiveBox sans box chargée');
@@ -79,7 +86,7 @@ export function BoxProvider({ children }: { children: ReactNode }) {
     if (!session) return 'signedOut';
     if (error && !box) return 'error';
     if (!box || box.status === 'suspended' || box.status === 'unpaid') return 'unavailable';
-    if (!box.my_status) return 'join';
+    if (!box.my_status) return box.my_coaching ? 'coaching' : 'join';
     return box.my_status;
   })();
 

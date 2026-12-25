@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { pageBottomInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
+import { membersOnly } from '@/components/MembersOnly';
 import { SessionRosterSheet } from '@/components/booking/SessionRosterSheet';
 import { SessionSlotRow } from '@/components/booking/SessionSlotRow';
 import { SessionTypeChips } from '@/components/booking/SessionTypeChips';
@@ -33,7 +34,7 @@ function targetHour(now = new Date()): string {
   return `${String(h).padStart(2, '0')}:00`;
 }
 
-export default function PlanningScreen() {
+function PlanningScreen() {
   const c = useBrand();
   const t = textStyles(c);
   const insets = useSafeAreaInsets();
@@ -264,3 +265,5 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.NORMAL,
   },
 });
+
+export default membersOnly(PlanningScreen);

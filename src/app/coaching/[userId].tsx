@@ -78,8 +78,8 @@ export default function CoachingClientScreen() {
       const [m, t] = await Promise.all([loadCoachee(box.id, userId), loadPersonalTrack(box.id, userId)]);
       setMember(m);
       setTrack(t);
-      // Secondaire : sans lui, la fiche reste utilisable. Un client hors box ne laisse pas de retour.
-      if (m && !m.external) loadLastFeedback(box.id, userId).then(setLast, () => setLast(null));
+      // Secondaire : sans lui, la fiche reste utilisable. Un client hors box sans l'app ne laisse pas de retour.
+      if (m?.account_id) loadLastFeedback(box.id, m.account_id).then(setLast, () => setLast(null));
     } catch (e) {
       setError(errMsg(e));
       setMember(null);
@@ -204,7 +204,7 @@ function MemberRow({ member }: { member: Coachee }) {
   const name = member.name;
   const category = member.sex === 'F' ? 'Femmes' : member.sex === 'H' ? 'Hommes' : 'Catégorie non précisée';
   if (member.external) {
-    // Pas de compte, donc pas de profil à ouvrir.
+    // Pas d'adhésion, donc pas de fiche adhérent à ouvrir.
     return (
       <View style={[styles.member, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Avatar name={name} uri={null} size={48} />
@@ -216,7 +216,9 @@ function MemberRow({ member }: { member: Coachee }) {
           <Text style={[styles.meta, { color: c.muted }]}>
             {boxLevel(box, member.default_level)} · {category}
           </Text>
-          <Text style={[styles.meta, { color: c.muted }]}>Pas d’accès à l’app</Text>
+          <Text style={[styles.meta, { color: c.muted }]}>
+            {member.app_access ? 'Accès à l’app' : member.account_id ? 'Accès à l’app retiré' : 'Pas d’accès à l’app'}
+          </Text>
         </View>
       </View>
     );
@@ -281,7 +283,7 @@ function TrackDay({
         const ids = days.flatMap((d) => d.blocks.map((b) => b.id));
         const [n, r] = await Promise.all([
           loadBlockNotes(track.id, ids),
-          member.external ? new Map<string, Result>() : loadBlockResults(member.user_id, ids),
+          member.account_id ? loadBlockResults(member.account_id, ids) : new Map<string, Result>(),
         ]);
         if (!live) return;
         setNotes(n);
@@ -296,7 +298,7 @@ function TrackDay({
     return () => {
       live = false;
     };
-  }, [box.id, track.id, member.user_id, member.external, monday]);
+  }, [box.id, track.id, member.account_id, monday]);
 
   const current = useMemo(() => week?.find((d) => d.day === day) ?? null, [week, day]);
   const blocks = current?.blocks ?? [];

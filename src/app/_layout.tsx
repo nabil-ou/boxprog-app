@@ -191,10 +191,9 @@ function RootStack() {
         <Stack.Protected guard={!recovering && waiting}>
           <Stack.Screen name="en-attente" />
         </Stack.Protected>
-        <Stack.Protected guard={!recovering && access === "active"}>
+        {/* Client coaché hors box : les onglets (réduits), le chrono et les scores de ses blocs. */}
+        <Stack.Protected guard={!recovering && (access === "active" || access === "coaching")}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="communications" />
-          <Stack.Screen name="reservations" />
 
           <Stack.Screen name="chrono-home" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="chrono-setup" options={{ animation: "slide_from_right" }} />
@@ -207,9 +206,6 @@ function RootStack() {
               contentStyle: { backgroundColor: LED.bg },
             }}
           />
-          <Stack.Screen name="adherent" />
-          <Stack.Screen name="coaching" />
-          <Stack.Screen name="tv" />
           <Stack.Screen
             name="scores/[blockId]"
             options={{
@@ -222,13 +218,20 @@ function RootStack() {
             }}
           />
         </Stack.Protected>
+        <Stack.Protected guard={!recovering && access === "active"}>
+          <Stack.Screen name="communications" />
+          <Stack.Screen name="reservations" />
+          <Stack.Screen name="adherent" />
+          <Stack.Screen name="coaching" />
+          <Stack.Screen name="tv" />
+        </Stack.Protected>
       </Stack>
-      {!recovering && access === "active" ? <ChronoMiniBar /> : null}
+      {!recovering && (access === "active" || access === "coaching") ? <ChronoMiniBar /> : null}
       {!recovering && access === "active" ? <TvMiniBar /> : null}
       <SystemNavBarBackdrop />
     </NavigationTheme>
   );
 
-  if (access === "active") return <RecordsProvider>{navigation}</RecordsProvider>;
+  if (access === "active" || access === "coaching") return <RecordsProvider>{navigation}</RecordsProvider>;
   return navigation;
 }

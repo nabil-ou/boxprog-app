@@ -5,16 +5,19 @@ import { useSessionReminderSync } from '@/hooks/useSessionReminderSync';
 import { tapLight } from '@/lib/haptics';
 import { FontSize, FontWeight, font } from '@/lib/theme';
 import { BadgeObjectivesProvider } from '@/providers/BadgeObjectivesProvider';
-import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useActiveBox, useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 
 export default function TabLayout() {
   const box = useActiveBox();
   const c = useBrand();
-  useSessionReminderSync(box.id, box.name);
+  const coaching = useIsCoachingClient();
+  useSessionReminderSync(box.id, box.name, !coaching);
 
   return (
     <BadgeObjectivesProvider>
       <Tabs
+        // Client coaché hors box : pas d'accueil (réservations, annonces), l'app s'ouvre sur son WOD.
+        initialRouteName={coaching ? 'wod' : undefined}
         tabBar={(props) => <AppTabBar {...props} />}
         screenListeners={{
           tabPress: () => {

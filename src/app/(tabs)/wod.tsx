@@ -17,7 +17,7 @@ import { mondayOf, todayIso } from '@/lib/dates';
 import { Spacing, textStyles } from '@/lib/theme';
 import { boxLevel, coachingEnded, feedbackOn, type Block, type Track } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
-import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useActiveBox, useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 import { useChronoConfig } from '@/providers/ChronoProvider';
 import { useChronoRun } from '@/providers/ChronoRunProvider';
 
@@ -36,6 +36,8 @@ export default function WodScreen() {
   const { session } = useAuth();
   const box = useActiveBox();
   const c = useBrand();
+  // Client coaché hors box : seule sa piste perso (member_id = id de sa fiche), sans classement de la box.
+  const coaching = useIsCoachingClient();
   const insets = useSafeAreaInsets();
   // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
   const tvBar = useTvBarSpace();
@@ -78,7 +80,7 @@ export default function WodScreen() {
   }, [paramDay, paramTrackId, box.id]);
 
   const monday = mondayOf(day);
-  const { tracks } = useTracks(box.id, session?.user.id);
+  const { tracks } = useTracks(box.id, coaching ? box.my_coaching : session?.user.id);
   const track = resolveTrack(tracks, selectedTrackId, box.id);
   const trackId = track?.id ?? null;
   const { days: week, loading, error } = useWeek(box.id, monday, trackId);
@@ -130,7 +132,9 @@ export default function WodScreen() {
         ) : error ? (
           <Text style={[t.body, styles.empty, { color: c.danger }]}>{error}</Text>
         ) : !blocks.length ? (
-          <Text style={[t.body, styles.empty]}>Pas de programmation publiée pour ce jour.</Text>
+          <Text style={[t.body, styles.empty]}>
+            {coaching ? 'Ton coach n’a pas publié de séance pour ce jour.' : 'Pas de programmation publiée pour ce jour.'}
+          </Text>
         ) : (
           blocks.map((b) => (
             <View key={b.id} onLayout={(e) => blockY.current.set(b.id, e.nativeEvent.layout.y)}>
@@ -143,7 +147,7 @@ export default function WodScreen() {
                 scoreCount={scores.count.get(b.id) || 0}
                 myFeedback={feedbacks.mine.get(b.id)}
                 onNote={() => setSheetBlock(b)}
-                onScores={() => router.push(`/scores/${b.id}`)}
+                onScores={coaching ? undefined : () => router.push(`/scores/${b.id}`)}
                 focus={focus}
               />
             </View>

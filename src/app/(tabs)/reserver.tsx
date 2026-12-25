@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { pageBottomInset } from '@/components/AppTabBar';
 import { HapticPressable } from '@/components/HapticPressable';
+import { membersOnly } from '@/components/MembersOnly';
 import { SessionDetailSheet } from '@/components/booking/SessionDetailSheet';
 import { SessionSlotRow } from '@/components/booking/SessionSlotRow';
 import { SessionTypeChips } from '@/components/booking/SessionTypeChips';
@@ -18,7 +19,7 @@ import { errMsg } from '@/lib/supabase';
 import { BorderRadius, FontSize, FontWeight, Spacing, font, textStyles } from '@/lib/theme';
 import { useBox, useBrand } from '@/providers/BoxProvider';
 
-export default function BookSessionScreen() {
+function BookSessionScreen() {
   const c = useBrand();
   const t = textStyles(c);
   const insets = useSafeAreaInsets();
@@ -213,3 +214,5 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.NORMAL,
   },
 });
+
+export default membersOnly(BookSessionScreen);

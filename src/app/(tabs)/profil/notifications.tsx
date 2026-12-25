@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Switch } from 'react-native';
 
+import { membersOnly } from '@/components/MembersOnly';
 import { SettingsItem, SettingsPage, SettingsSection } from '@/components/settings/SettingsList';
 import { openAppSettings } from '@/lib/avatar';
 import {
@@ -16,7 +17,7 @@ import {
 } from '@/lib/reminders';
 import { useActiveBox, useBrand } from '@/providers/BoxProvider';
 
-export default function NotificationsScreen() {
+function NotificationsScreen() {
   const box = useActiveBox();
   const c = useBrand();
   const [pref, setPref] = useState<SessionReminderPref>(loadSessionReminder);
@@ -105,3 +106,5 @@ export default function NotificationsScreen() {
     </SettingsPage>
   );
 }
+
+export default membersOnly(NotificationsScreen);

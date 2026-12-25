@@ -43,6 +43,11 @@ export interface BoxPublic {
   timezone: string;
   my_role: Role | null;
   my_status: MemberStatus | null;
+  /**
+   * Client coaché hors box relié au compte, accès ouvert : id de sa fiche, qui est aussi le member_id de sa piste.
+   * Il n'a pas d'adhésion (my_role et my_status nuls). Absent tant que la migration n'est pas appliquée.
+   */
+  my_coaching?: string | null;
   my_display_name: string | null;
   my_sex: 'F' | 'H' | null;
   my_level: Level | null;
@@ -116,6 +121,8 @@ export interface Block {
   /** Sens du classement d'une durée (desc : la plus longue gagne). Absent tant que la migration n'est pas appliquée. */
   score_order?: ScoreOrder;
   premium: boolean;
+  /** Programmation perso : séance en présentiel cachée au client ; seule l'équipe reçoit ces blocs. Absent avant la migration. */
+  hidden?: boolean;
   feedback?: boolean | null;
   /** Médias de la médiathèque (vidéos d'exercices), dans l'ordre du coach. Absent avant la migration. */
   media_ids?: string[];

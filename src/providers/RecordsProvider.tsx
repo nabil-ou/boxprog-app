@@ -10,7 +10,7 @@ import {
   type PrUnit,
 } from '@/lib/records';
 import { useAuth } from '@/providers/AuthProvider';
-import { useActiveBox } from '@/providers/BoxProvider';
+import { useActiveBox, useIsCoachingClient } from '@/providers/BoxProvider';
 
 interface NewRecord {
   movementId: string;
@@ -69,7 +69,10 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
   const [boxMovements, setBoxMovements] = useState<PrMovement[]>([]);
 
   // Table absente (migration pas encore appliquée) ou erreur réseau : on garde la liste connue.
+  // Client coaché hors box : il ne participe pas aux épreuves de la box (la base les lui refuse).
+  const coaching = useIsCoachingClient();
   const reloadBoxMovements = useCallback(async () => {
+    if (coaching) return;
     const { data, error: err } = await supabase
       .from('box_pr_events')
       .select('movement_id, name, unit, description, content, archived')
@@ -79,7 +82,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     setBoxMovements(
       ((data || []) as BoxPrEventRow[]).map(boxMovement).filter((m): m is PrMovement => m != null),
     );
-  }, [box.id]);
+  }, [box.id, coaching]);
 
   const load = useCallback(async () => {
     if (!userId) return;
