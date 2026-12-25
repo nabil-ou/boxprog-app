@@ -50,7 +50,7 @@ import {
   luminance,
   softShadow,
 } from '@/lib/theme';
-import { useActiveBox, useBrand } from '@/providers/BoxProvider';
+import { useActiveBox, useBrand, useIsCoachingClient } from '@/providers/BoxProvider';
 
 const BADGE_3D_HEIGHT = 300;
 /** Boutons ronds retour / partager, posés sur l'écran à la place d'un header. */
@@ -125,6 +125,8 @@ export function TrophyDetail({
 }) {
   const c = useBrand();
   const box = useActiveBox();
+  // Client coaché hors box : son sexe vient de sa fiche, que seul le coach modifie.
+  const coaching = useIsCoachingClient();
   const insets = useSafeAreaInsets();
   const mine = owner === 'me';
   const dark = luminance(c.background) < 0.2;
@@ -446,7 +448,11 @@ export function TrophyDetail({
           />
         ) : null}
         {badge.note ? <Text style={[styles.footnote, { color: c.muted }]}>{badge.note}</Text> : null}
-        {mine && badge.scale?.assumed ? (
+        {mine && badge.scale?.assumed && coaching ? (
+          <Text style={[styles.footnote, { color: c.muted }]}>
+            Barème hommes par défaut. Demande à ton coach d’indiquer ta catégorie sur ta fiche pour le barème adapté.
+          </Text>
+        ) : mine && badge.scale?.assumed ? (
           <Pressable
             accessibilityRole="link"
             onPress={() => router.push('/(tabs)/profil/informations')}

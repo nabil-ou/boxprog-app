@@ -40,7 +40,7 @@ export default function ProfileScreen() {
   const { session } = useAuth();
   const box = useActiveBox();
   const c = useBrand();
-  // Client coaché hors box : ni séances réservées, ni badges de présence, ni statistiques.
+  // Client coaché hors box : ni séances réservées ni statistiques ; sa collection et ses objectifs (tirés de ses PR) restent.
   const coaching = useIsCoachingClient();
   const insets = useSafeAreaInsets();
   // Barre « Sur la TV » (coachs) : le bas du contenu reste visible au-dessus.
@@ -241,13 +241,9 @@ export default function ProfileScreen() {
               )}
             </View>
 
-            {coaching ? null : (
-              <>
-                <SessionStatsCard boxId={box.id} />
-                <BadgesPreview />
-                <ObjectivesSection />
-              </>
-            )}
+            {coaching ? null : <SessionStatsCard boxId={box.id} />}
+            <BadgesPreview />
+            <ObjectivesSection />
           </>
         ) : null}
       </ScrollView>
