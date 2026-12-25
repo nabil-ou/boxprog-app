@@ -92,6 +92,8 @@ export interface Coachee {
   external: boolean;
   /** Compte qui saisit scores et retours : l'adhérent, ou le compte relié au client hors box (null : sans app). */
   account_id: string | null;
+  /** Client hors box : accès à l'app ouvert (relié mais fermé : account_id sans app_access). */
+  app_access: boolean;
 }
 
 const LEVELS: Level[] = ['Elite', 'RX', 'Inter', 'Scaled'];
@@ -113,6 +115,7 @@ export async function loadCoachee(boxId: string, userId: string): Promise<Coache
       sex: member.sex,
       external: false,
       account_id: member.user_id,
+      app_access: true,
     };
   }
   if (!ext) return null;
@@ -124,6 +127,7 @@ export async function loadCoachee(boxId: string, userId: string): Promise<Coache
     sex: (ext.sex as 'F' | 'H' | null) ?? null,
     external: true,
     account_id: (ext.user_id as string | null | undefined) ?? null,
+    app_access: ext.app_access === true,
   };
 }
 
@@ -134,7 +138,7 @@ const EXTERNAL_COLUMNS = 'id, first_name, last_name, sex, default_level';
  * n'existe pas ; sans celle de l'accès à l'app, la colonne user_id non plus.
  */
 async function loadExternal(boxId: string, id: string): Promise<Record<string, unknown> | null> {
-  const full = await supabase.from('coaching_externals').select(`${EXTERNAL_COLUMNS}, user_id`)
+  const full = await supabase.from('coaching_externals').select(`${EXTERNAL_COLUMNS}, user_id, app_access`)
     .eq('box_id', boxId).eq('id', id).maybeSingle();
   if (!full.error) return full.data;
   const old = await supabase.from('coaching_externals').select(EXTERNAL_COLUMNS)

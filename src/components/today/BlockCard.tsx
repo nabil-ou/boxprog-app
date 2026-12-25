@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CirclePlus,
   Eye,
+  EyeOff,
   Lightbulb,
   Crown,
   PlayCircle,
@@ -172,6 +173,9 @@ function Disclosure({
   );
 }
 
+/** Tirets du rail hachuré (assez pour la plus haute carte, le surplus est coupé). */
+const HATCH = Array.from({ length: 80 }, (_, i) => i);
+
 export function BlockCard({
   block,
   memberLevel,
@@ -303,7 +307,17 @@ export function BlockCard({
         { backgroundColor: c.surface, borderColor: c.border },
       ]}
     >
-      <View style={[styles.rail, { backgroundColor: kind }]} />
+      {block.hidden ? (
+        // Séance en présentiel cachée au client : rail hachuré, comme dans l'éditeur du site.
+        <View style={styles.rail}>
+          {/* Hors du flux : les tirets remplissent le rail sans imposer leur hauteur à la carte. */}
+          <View style={[StyleSheet.absoluteFill, styles.railHatched]}>
+            {HATCH.map((i) => <View key={i} style={[styles.hatch, { backgroundColor: kind }]} />)}
+          </View>
+        </View>
+      ) : (
+        <View style={[styles.rail, { backgroundColor: kind }]} />
+      )}
       <View style={styles.inner}>
         <View style={[styles.head, block.premium && styles.headPremium]}>
           <HapticPressable
@@ -324,6 +338,13 @@ export function BlockCard({
               ) : null}
             </View>
           </HapticPressable>
+          {/* Séance en présentiel (programmation perso) : visible ici par l'équipe seulement, la base la cache au client. */}
+          {block.hidden ? (
+            <View style={styles.hiddenRow} accessibilityLabel="Séance en présentiel, cachée au client">
+              <AppIcon icon={EyeOff} size={14} color={c.muted} />
+              <Text style={[styles.hiddenText, { color: c.muted }]}>Présentiel · cachée au client</Text>
+            </View>
+          ) : null}
           {subtitle ? (
             <View style={styles.metaRow}>
               <HapticPressable
@@ -511,6 +532,13 @@ const styles = StyleSheet.create({
   rail: {
     width: 3,
   },
+  railHatched: {
+    overflow: "hidden",
+    gap: 4,
+  },
+  hatch: {
+    height: 6,
+  },
   inner: {
     flex: 1,
     paddingHorizontal: Spacing.M,
@@ -551,6 +579,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.XS,
+  },
+  hiddenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.XS,
+  },
+  hiddenText: {
+    fontSize: FontSize.XS,
+    fontFamily: font.medium,
   },
   metaTap: {
     flex: 1,

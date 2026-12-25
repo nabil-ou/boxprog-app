@@ -121,6 +121,8 @@ export interface Block {
   /** Sens du classement d'une durée (desc : la plus longue gagne). Absent tant que la migration n'est pas appliquée. */
   score_order?: ScoreOrder;
   premium: boolean;
+  /** Programmation perso : séance en présentiel cachée au client ; seule l'équipe reçoit ces blocs. Absent avant la migration. */
+  hidden?: boolean;
   feedback?: boolean | null;
   /** Médias de la médiathèque (vidéos d'exercices), dans l'ordre du coach. Absent avant la migration. */
   media_ids?: string[];

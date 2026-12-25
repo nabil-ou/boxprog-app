@@ -204,7 +204,7 @@ function MemberRow({ member }: { member: Coachee }) {
   const name = member.name;
   const category = member.sex === 'F' ? 'Femmes' : member.sex === 'H' ? 'Hommes' : 'Catégorie non précisée';
   if (member.external) {
-    // Pas de compte, donc pas de profil à ouvrir.
+    // Pas d'adhésion, donc pas de fiche adhérent à ouvrir.
     return (
       <View style={[styles.member, softShadow, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Avatar name={name} uri={null} size={48} />
@@ -216,7 +216,9 @@ function MemberRow({ member }: { member: Coachee }) {
           <Text style={[styles.meta, { color: c.muted }]}>
             {boxLevel(box, member.default_level)} · {category}
           </Text>
-          <Text style={[styles.meta, { color: c.muted }]}>Pas d’accès à l’app</Text>
+          <Text style={[styles.meta, { color: c.muted }]}>
+            {member.app_access ? 'Accès à l’app' : member.account_id ? 'Accès à l’app retiré' : 'Pas d’accès à l’app'}
+          </Text>
         </View>
       </View>
     );
